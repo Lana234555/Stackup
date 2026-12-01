@@ -40,10 +40,25 @@ body{background:#fff}
 .pill{display:inline-block;padding:12px 26px;border-radius:99px;font:700 26px Montserrat;color:${C.ink}}
 .big{display:flex;align-items:center;justify-content:center;border-radius:50%;font-weight:800;letter-spacing:-.06em}
 .st{position:absolute;filter:drop-shadow(0 20px 40px rgba(0,0,0,.45))}
+.ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
+.phs{position:absolute;inset:0;z-index:1}
+.light{background:${C.paper};color:${C.ink}}
+.light .gls{background:rgba(255,255,255,.7);border-color:rgba(19,20,18,.08);box-shadow:0 30px 80px rgba(19,20,18,.12)}
+.light .ck{border-color:rgba(19,20,18,.1)}
+.light .lines{background-image:repeating-linear-gradient(90deg,rgba(19,20,18,.05) 0 1.5px,transparent 1.5px 180px)}
 .cross{position:absolute;left:-4%;right:-4%;top:50%;height:12px;border-radius:6px;background:${C.peach};transform:rotate(-12deg);box-shadow:0 0 30px rgba(253,170,126,.8)}
 `;
 
-function bg(i, c1, c2, W, H) {
+function bg(i, c1, c2, W, H, f, light) {
+  if (f && f.photo) {
+    // фото на весь кадр + затемнення, щоб текст читався (f.photo: {src, pos, dim})
+    const ph = typeof f.photo === 'string' ? { src: f.photo } : f.photo;
+    const file = path.resolve(ROOT, ph.src);
+    if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file)) throw new Error('photo not found: ' + ph.src);
+    const d = ph.dim == null ? .5 : ph.dim;
+    return `<img class="ph" src="file://${file}" style="object-position:${ph.pos || 'center'}"><div class="phs" style="background:linear-gradient(180deg,rgba(19,20,18,${d}) 0%,rgba(19,20,18,${d * .35}) 45%,rgba(19,20,18,${Math.min(.9, d * 1.3)}) 100%)"></div>`;
+  }
+  if (light) return `<div class="blob" style="left:${-260 + (i % 2) * 380}px;top:-300px;width:820px;height:820px;background:${c1};filter:blur(170px);opacity:.45"></div><div class="blob" style="left:520px;top:${H - 560}px;width:760px;height:760px;background:${c2};filter:blur(170px);opacity:.4"></div><div class="lines"></div>`;
   const blob = (x, y, d, c, o, b) => `<div class="blob" style="left:${x}px;top:${y}px;width:${d}px;height:${d}px;background:${c};filter:blur(${b}px);opacity:${o}"></div>`;
   return blob(-300 + (i % 2) * 380, -260, 900, c1, .9, 150) + blob(480, H - 670 - (i % 3) * 120, 900, c2, .85, 150) + blob(620, H * .3, 520, C.lav, .35, 140) + '<div class="lines"></div>';
 }
@@ -81,12 +96,14 @@ function frame(f, i, n, spec) {
   const st = (f.stickers || []).map(([p, x, y, w, r]) => {
     const [d, nn] = p.split('/');
     const file = path.join(__dirname, 'stickers', d, `sticker-${nn}.png`);
+    if (!fs.existsSync(file)) throw new Error('sticker not found: ' + p);
     return `<img class="st" src="file://${file}" style="left:${x}px;top:${y}px;width:${w}px;transform:rotate(${r || 0}deg);z-index:${f.stickerZ || 12}">`;
   }).join('');
   const foot = story && spec.foot !== false
     ? `<div class="abs ey" style="left:${pad}px;top:1655px;z-index:30;display:flex;align-items:center;gap:14px"><span style="width:16px;height:16px;border-radius:50%;background:${c1};box-shadow:0 0 14px ${c1}"></span>${esc(spec.foot || spec.title)}</div><div class="abs ey" style="right:${pad}px;top:1655px;z-index:30">${String(i + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}</div>`
     : (!story ? `<div class="abs ey" style="left:${pad}px;top:${H - 96}px;z-index:30;font-size:18px">${esc(spec.footLeft || 'stackup.studio')}</div>${n > 1 ? `<div class="abs ey" style="right:${pad}px;top:${H - 96}px;z-index:30;font-size:18px">${String(i + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}</div>` : ''}` : '');
-  return `<div class="fr" id="f${i}" style="width:${W}px;height:${H}px">${bg(i + (spec.seed || 0), c1, c2, W, H)}
+  const light = (f.theme || spec.theme) === 'light' && !f.photo;
+  return `<div class="fr${light ? ' light' : ''}" id="f${i}" style="width:${W}px;height:${H}px">${bg(i + (spec.seed || 0), c1, c2, W, H, f, light)}
     <div class="logo" style="top:${story ? 205 : 58}px">STACKUP<i></i></div>
     <div class="abs" style="left:${pad + (f.x || 0)}px;top:${top + (f.y || 0)}px;right:${pad}px;z-index:20">${body}</div>${st}${foot}</div>`;
 }
@@ -96,7 +113,10 @@ function frame(f, i, n, spec) {
   if (!specPath) { console.error('usage: node tools/event-kit/make.js <spec.json>'); process.exit(1); }
   const spec = JSON.parse(fs.readFileSync(specPath, 'utf8'));
   if (!/^[a-z0-9-]+$/.test(spec.id || '')) throw new Error('spec.id must be a-z 0-9 -');
-  const out = path.join(ROOT, 'content', 'ig', spec.id);
+  // варіант візуалу для існуючої публікації: dir = id публікації, prefix = 'v1-'
+  const dir = spec.dir || spec.id, prefix = spec.prefix || '';
+  if (!/^[a-z0-9-]+$/.test(dir) || !/^([a-z0-9]+-)?$/.test(prefix)) throw new Error('bad dir/prefix');
+  const out = path.join(ROOT, 'content', 'ig', dir);
   fs.mkdirSync(out, { recursive: true });
   const frames = spec.frames || [];
   const html = `<!doctype html><meta charset="utf-8"><style>${CSS}</style><body>${frames.map((f, i) => frame(f, i, frames.length, spec)).join('')}</body>`;
@@ -111,20 +131,21 @@ function frame(f, i, n, spec) {
   for (let i = 0; i < frames.length; i++) {
     const nn = String(i + 1).padStart(2, '0');
     const el = p.locator('#f' + i);
-    await el.screenshot({ path: path.join(out, nn + '.jpg'), type: 'jpeg', quality: 92 });
-    media.push(`ig/${spec.id}/${nn}.jpg`);
+    await el.screenshot({ path: path.join(out, prefix + nn + '.jpg'), type: 'jpeg', quality: 92 });
+    media.push(`ig/${dir}/${prefix}${nn}.jpg`);
   }
   // thumbnails 360px wide
   const tp = await b.newPage({ viewport: { width: 400, height: 700 } });
   for (let i = 0; i < frames.length; i++) {
     const nn = String(i + 1).padStart(2, '0');
-    const data = fs.readFileSync(path.join(out, nn + '.jpg')).toString('base64');
+    const data = fs.readFileSync(path.join(out, prefix + nn + '.jpg')).toString('base64');
     await tp.setContent(`<body style="margin:0"><img id="i" src="data:image/jpeg;base64,${data}" style="width:360px;display:block"></body>`);
-    await tp.locator('#i').screenshot({ path: path.join(out, 't' + nn + '.jpg'), type: 'jpeg', quality: 82 });
-    thumbs.push(`ig/${spec.id}/t${nn}.jpg`);
+    await tp.locator('#i').screenshot({ path: path.join(out, prefix + 't' + nn + '.jpg'), type: 'jpeg', quality: 82 });
+    thumbs.push(`ig/${dir}/${prefix}t${nn}.jpg`);
   }
   await b.close();
   fs.unlinkSync(tmp);
+  if (prefix) { console.log(JSON.stringify({ id: prefix.replace(/-$/, ''), label: spec.label || spec.title || '', media, thumbs, request: spec.request || '', created: new Date().toISOString().slice(0, 10) }, null, 1)); return; }
   const entry = { id: spec.id, kind: spec.format === 'post' ? (frames.length > 1 ? 'carousel' : 'post') : 'stories', title: spec.title, media, thumbs, caption: spec.caption || '', note: spec.note || '', proposedAt: spec.proposedAt || '', series: spec.series || 'Свята і події', event: spec.event || '', created: new Date().toISOString().slice(0, 10) };
   console.log(JSON.stringify(entry, null, 1));
 })().catch(e => { console.error(e); process.exit(1); });

@@ -417,7 +417,7 @@ t('старий аркуш «Контент» без нових колонок �
   const g = fresh(); const s = signIn(g); connected(g);
   g.sheets['Контент'] = [['id', 'status', 'at', 'caption', 'comment', 'container', 'children', 'igId', 'permalink', 'publishedAt', 'error', 'tries', 'updated']];
   g.post({ action: 'contentUpdate', token: s.token, id: 'c01-test', op: 'edit', title: 'X' });
-  eq(g.sheets['Контент'][0].length, 15); eq(g.post({ action: 'content', token: s.token }).state['c01-test'].title, 'X');
+  eq(g.sheets['Контент'][0].length, 16); eq(g.post({ action: 'content', token: s.token }).state['c01-test'].title, 'X');
 });
 t('задачі: лише з сесією; створити, змінити, виконати, видалити; погані дані відхиляються', () => {
   const g = fresh(); const s = signIn(g);
@@ -651,6 +651,77 @@ t('розсилки-кампанії: чернетка з аудиторією, 
   eq(g.post({ action: 'campaignDel', token: s.token, cid: c.campaign.id }).error, 'already sent');
   const d = g.post({ action: 'campaignSave', token: s.token, name: 'Чернетка' }); ok(g.post({ action: 'campaignDel', token: s.token, cid: d.campaign.id }).ok);
   eq(g.post({ action: 'mailMeta', token: s.token }).campaigns.length, 1);
+});
+
+/* ---------- банк постів і ШІ-переробка ---------- */
+const BANK = { sets: [{ id: 'a', title: 'Мікс А', items: [{ id: 'a1', title: 'Ваш сайт — найкращий продавець', media: 'bank/a/1.jpg', thumb: 'bank/a/t1.jpg' }, { id: 'a2', title: 'П’ять секунд', media: 'bank/a/2.jpg', thumb: 'bank/a/t2.jpg' }] }] };
+function bankWorld(g, extra = {}) {
+  const calls = connected(g), base = g.hooks.reply, seen = { gh: [], ai: [] };
+  g.hooks.reply = (url, o) => {
+    if (/bank\.json/.test(url)) return BANK;
+    if (/manifest\.json/.test(url) && extra.manifest) return extra.manifest;
+    if (/api\.github\.com/.test(url)) { seen.gh.push({ url, o }); return extra.ghFail ? { __code: 401, message: 'Bad credentials' } : { content: { path: 'x' }, permissions: { push: true }, full_name: 'Lana234555/Stackup' }; }
+    if (/api\.anthropic\.com/.test(url)) { seen.ai.push(JSON.parse(o.payload)); return { content: [{ type: 'text', text: 'Підпис від Claude #сайт' }], stop_reason: 'end_turn' }; }
+    return base(url, o);
+  };
+  return { calls, seen };
+}
+t('банк: «взяти в план» створює публікацію на затвердженні з підписом від Claude, і вона публікується', () => {
+  const g = fresh(); const s = signIn(g); const { calls, seen } = bankWorld(g); g.props.ANTHROPIC_KEY = 'sk-test';
+  eq(g.post({ action: 'contentAdopt', ids: ['bank-a1'] }).error, 'unauthorized');
+  eq(g.post({ action: 'contentAdopt', token: s.token, ids: ['bank-z9'] }).error, 'bad item');
+  eq(g.post({ action: 'contentAdopt', token: s.token, ids: ['../x'] }).error, 'bad item');
+  eq(g.post({ action: 'contentAdopt', token: s.token, ids: [] }).error, 'bad item');
+  const r = g.post({ action: 'contentAdopt', token: s.token, ids: ['bank-a1', 'bank-a2'] });
+  ok(r.ok, JSON.stringify(r)); eq(r.states['bank-a1'].status, 'review'); eq(r.states['bank-a1'].title, 'Ваш сайт — найкращий продавець'); eq(r.states['bank-a1'].caption, 'Підпис від Claude #сайт');
+  eq(seen.ai.length, 2); eq(seen.ai[0].messages[0].content[0].source.url, 'https://stackup.studio/content/bank/a/1.jpg', 'Claude бачить картинку');
+  ok(!JSON.stringify(r).includes('sk-test'), 'ключ не виходить');
+  // повторно — не дублюється і не перезаписує
+  g.post({ action: 'contentUpdate', token: s.token, id: 'bank-a1', op: 'edit', caption: 'Мій підпис' });
+  eq(g.post({ action: 'contentAdopt', token: s.token, ids: ['bank-a1'] }).states['bank-a1'].caption, 'Мій підпис'); eq(seen.ai.length, 2);
+  eq(g.sheets['Контент'].filter(x => x[0] === 'bank-a1').length, 1);
+  g.post({ action: 'contentUpdate', token: s.token, id: 'bank-a1', op: 'approve', at: new Date(Date.now() - MIN).toISOString() });
+  calls.length = 0; g.ctx.publishDue();
+  eq(calls.find(c => /\/media$/.test(c.path)).body.image_url, 'https://stackup.studio/content/bank/a/1.jpg');
+  eq(g.post({ action: 'content', token: s.token }).state['bank-a1'].status, 'published');
+});
+t('переробка візуалу: запит валідується, пишеться в GitHub лише в content/requests, токен не виходить', () => {
+  const g = fresh(); g.ctx.setupContent(); const s = signIn(g); const { seen } = bankWorld(g);
+  const req = { action: 'contentRequest', token: s.token, items: ['c01-test', 'bank-a2'], keep: 'text', changes: ['colors', 'evil', 'colors', 'photo'], wish: 'Більше повітря', count: 6 };
+  eq(g.post({ ...req, token: undefined }).error, 'unauthorized');
+  eq(g.post({ ...req, items: ['nope'] }).error, 'bad item');
+  eq(g.post({ ...req, items: ['../../x'] }).error, 'bad item');
+  // без токена GitHub запит зберігається, але не пишеться
+  let r = g.post(req); ok(r.ok, JSON.stringify(r)); eq(r.request.gh, ''); eq(r.request.changes.join(), 'colors,photo'); eq(r.request.count, 6); eq(seen.gh.length, 0);
+  ok(/^r\d{8}-\d{4}-[0-9a-f]{4}$/.test(r.request.id), r.request.id);
+  g.props.GH_TOKEN = 'github_pat_SECRET';
+  r = g.post({ ...req, count: 99, keep: 'evil' }); eq(r.request.gh, 'ok'); eq(r.request.count, 3); eq(r.request.keep, 'text');
+  eq(seen.gh.length, 1); const call = seen.gh[0];
+  ok(/\/repos\/Lana234555\/Stackup\/contents\/content\/requests\/r\d{8}-\d{4}-[0-9a-f]{4}\.json$/.test(call.url), call.url);
+  eq(call.o.method, 'put'); eq(call.o.headers.Authorization, 'Bearer github_pat_SECRET');
+  const body = JSON.parse(call.o.payload), file = JSON.parse(Buffer.from(body.content, 'base64').toString('utf8'));
+  eq(body.branch, 'main'); eq(file.items.join(), 'c01-test,bank-a2'); eq(file.items_info[1].media[0], 'bank/a/2.jpg'); eq(file.wish, 'Більше повітря'); eq(file.status, 'open');
+  const st = g.post({ action: 'content', token: s.token });
+  eq(st.requests.length, 2); eq(st.requests[0].gh, 'ok'); eq(st.github.connected, true);
+  ok(!JSON.stringify(st).includes('SECRET'), 'токен не виходить');
+  eq(g.ctx.ghPut.length, 3); let threw = ''; try { g.ctx.ghPut('backend/Code.gs', 'x', 'm'); } catch (e) { threw = e.message; } eq(threw, 'bad request', 'інші шляхи заборонені');
+  const fail = fresh(); fail.ctx.setupContent(); const s2 = signIn(fail); bankWorld(fail, { ghFail: true }); fail.props.GH_TOKEN = 'x';
+  eq(fail.post({ ...req, token: s2.token }).request.gh, 'error', 'помилка GitHub не ламає запит');
+});
+t('варіанти візуалу: вибір варіанту, публікуються його кадри, Telegram про нові варіанти', () => {
+  const g = fresh(); const s = signIn(g); g.props.TG_TOKEN = 't'; g.props.TG_CHAT = '1';
+  const man = JSON.parse(JSON.stringify(MANIFEST));
+  const { calls } = bankWorld(g, { manifest: man }); g.ctx.publishDue();
+  man.items[0].variants = [{ id: 'v1', label: 'Світлий', media: ['ig/c01/v1-01.jpg', 'ig/c01/v1-02.jpg'], thumbs: [] }];
+  const tg0 = g.fetches.filter(f => /api\.telegram\.org/.test(f.url)).length;
+  g.ctx.publishDue();
+  const tg = g.fetches.filter(f => /api\.telegram\.org/.test(f.url)); eq(tg.length, tg0 + 1); ok(/нові варіанти/.test(tg[tg.length - 1].o.payload.text || JSON.stringify(tg[tg.length - 1].o.payload)));
+  g.ctx.publishDue(); eq(g.fetches.filter(f => /api\.telegram\.org/.test(f.url)).length, tg0 + 1, 'не повторюється');
+  eq(g.post({ action: 'contentUpdate', token: s.token, id: 'c01-test', op: 'edit', variant: '../x' }).error, 'bad request');
+  const r = g.post({ action: 'contentUpdate', token: s.token, id: 'c01-test', op: 'edit', variant: 'v1' }); eq(r.state.variant, 'v1'); eq(r.state.slides, '');
+  g.post({ action: 'contentUpdate', token: s.token, id: 'c01-test', op: 'approve', at: new Date(Date.now() - MIN).toISOString() });
+  calls.length = 0; g.ctx.publishDue();
+  eq(calls.filter(c => c.body.is_carousel_item === 'true').map(c => c.body.image_url.split('/').pop()).join(), 'v1-01.jpg,v1-02.jpg');
 });
 for (const [m, n] of results) console.log(m, n);
 console.log(`\n${pass} passed, ${fail} failed`);

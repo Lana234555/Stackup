@@ -68,7 +68,7 @@ function create(codePath) {
       remove: k => { delete cacheStore[k]; } }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, tryLock() { return true; }, releaseLock() {} }) },
     Utilities: {
-      DigestAlgorithm: { SHA_256: 'sha256' },
+      DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
       computeDigest: (alg, v) => signed(crypto.createHash('sha256').update(toBuf(v)).digest()),
       computeHmacSha256Signature: (v, k) => signed(crypto.createHmac('sha256', toBuf(k)).update(toBuf(v)).digest()),
       base64Encode: v => toBuf(v).toString('base64'),
