@@ -501,6 +501,27 @@
    "series": "Свята і події",
    "event": "2026-12-06",
    "created": "2026-11-29"
+  },
+  {
+   "id": "blackout-2026-stories",
+   "kind": "stories",
+   "title": "Сторіс: Магазин без світла",
+   "media": [
+    "ig/blackout-2026-stories/01.jpg",
+    "ig/blackout-2026-stories/02.jpg",
+    "ig/blackout-2026-stories/03.jpg"
+   ],
+   "thumbs": [
+    "ig/blackout-2026-stories/t01.jpg",
+    "ig/blackout-2026-stories/t02.jpg",
+    "ig/blackout-2026-stories/t03.jpg"
+   ],
+   "caption": "",
+   "note": "Корисні сторіс для інтернет-магазинів на сезон відключень і гарячих грудневих продажів. Без знижок: чекліст і безкоштовна перевірка оформлення замовлення за словом «СВІТЛО». На 3-й сторіс можна додати стікер «Посилання» на stackup.studio.",
+   "proposedAt": "2026-12-08T10:00:00+02:00",
+   "series": "Свята і події",
+   "event": "2026-12-08",
+   "created": "2026-12-01"
   }
  ]
 }
