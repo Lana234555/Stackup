@@ -25,23 +25,27 @@ const STATUS = {
 };
 const SECS = ['home', 'chats', 'leads', 'content', 'tasks', 'mail', 'strategy', 'library', 'settings'];
 const TITLES = { home: 'Огляд', chats: 'Чати', leads: 'Заявки', content: 'Контент', tasks: 'Задачі', mail: 'Розсилки', strategy: 'Стратегія', library: 'Матеріали', settings: 'Налаштування' };
-const CTABS = [['review', 'На затвердженні'], ['changes', 'Правки'], ['scheduled', 'Заплановано'], ['published', 'Опубліковано'], ['all', 'Усе'], ['plan', 'Календар'], ['grid', 'Сітка профілю']];
+const CTABS = [['review', 'На затвердженні'], ['changes', 'Правки'], ['scheduled', 'Заплановано'], ['published', 'Опубліковано'], ['all', 'Усе'], ['bank', '✱ Банк постів'], ['plan', 'Календар'], ['grid', 'Сітка профілю']];
 
 let sec = SECS.includes(new URLSearchParams(location.search).get('s')) ? new URLSearchParams(location.search).get('s') : store.get('stackup-hub-sec', 'home');
 let ctab = store.get('stackup-hub-ctab', 'review');
 let manifest = { items: [] }, library = null, state = {}, ig = { connected: false }, ai = { connected: false }, loaded = false, busy = false, open = null, slide = 0, month = null, pollT = null, ed = null;
 let tasks = [], tasksLoaded = false, insights = null, cal = null;
+let bankData = null, bankSel = [], requests = [], github = { connected: false }, rq = null;
+const RQ_CHANGES = [['colors', 'Інші кольори'], ['photo', 'З моїм фото'], ['nophoto', 'Без фото'], ['minimal', 'Мінімалізм'], ['bright', 'Яскравіше'], ['dark', 'Темніше'], ['stickers', 'Мої стікери'], ['type', 'Інший шрифт'], ['layout', 'Інша композиція']];
 
 /* ---------- дані ---------- */
 async function fetchJson(u) { const r = await fetch(u + (u.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store', credentials: 'omit' }); if (!r.ok) throw new Error('http ' + r.status); return r.json(); }
 const demoState = () => store.get('stackup-demo-content', {});
 async function loadContent() {
-  const [m, s] = await Promise.all([
+  const [m, s, b] = await Promise.all([
     fetchJson(BASE + 'manifest.json').catch(() => ({ items: [] })),
-    C.demo ? Promise.resolve({ ok: true, state: demoState(), ig: { connected: false, demo: true } }) : C.call({ action: 'content' }).catch(e => { if (e.message === 'unauthorized') throw e; return null; })
+    C.demo ? Promise.resolve({ ok: true, state: demoState(), ig: { connected: false, demo: true } }) : C.call({ action: 'content' }).catch(e => { if (e.message === 'unauthorized') throw e; return null; }),
+    fetchJson(BASE + 'bank.json').catch(() => null)
   ]);
-  manifest = { items: (m.items || []).filter(x => x && /^[a-z0-9-]{1,80}$/.test(x.id)) };
-  if (s) { state = s.state || {}; ig = s.ig || { connected: false }; ai = s.ai || { connected: false }; loaded = true; }
+  manifest = { items: (m.items || []).filter(x => x && /^[a-z0-9-]{1,80}$/.test(x.id)), requests: m.requests && typeof m.requests === 'object' ? m.requests : {} };
+  if (b && Array.isArray(b.sets)) bankData = b;
+  if (s) { state = s.state || {}; ig = s.ig || { connected: false }; ai = s.ai || { connected: false }; requests = C.demo ? store.get('stackup-demo-requests', []) : s.requests || []; github = s.github || { connected: false }; loaded = true; }
   else loaded = loaded || false;
   await Promise.all([loadTasks(), loadStatic()]);
 }
@@ -62,7 +66,7 @@ async function act(id, op, extra) {
       st = { ...cur, status: { approve: 'scheduled', changes: 'changes', review: 'review', skip: 'skipped', now: 'scheduled' }[op], updated: new Date().toISOString() };
       if (op === 'edit') st.status = cur.status || 'review';
       if (extra.at) st.at = extra.at; if (extra.caption != null) st.caption = extra.caption; if (extra.comment != null) st.comment = extra.comment;
-      if (extra.title != null) st.title = extra.title; if (extra.slides != null) st.slides = extra.slides;
+      if (extra.title != null) st.title = extra.title; if (extra.slides != null) st.slides = extra.slides; if (extra.variant != null) { st.variant = extra.variant; if (extra.slides == null) st.slides = ''; }
       if (op === 'approve') st.comment = '';
       all[id] = st; store.set('stackup-demo-content', all);
       if (op === 'now') { C.toast('<span class="mono">ДЕМО</span> <b>У демо-режимі публікації в Instagram немає.</b>'); }
@@ -72,7 +76,7 @@ async function act(id, op, extra) {
       st = (await C.call({ action: 'contentUpdate', id, op, ...extra })).state;
     }
     state[id] = st;
-    const msg = { edit: 'Зміни збережено', approve: 'Заплановано на ' + when(st.at), changes: 'Повернуто на правки', review: 'Повернуто на затвердження', skip: 'Пропущено', now: st.status === 'published' ? 'Опубліковано в Instagram' : 'Публікується, відео ще обробляється' }[op];
+    const msg = { edit: extra.variant != null ? 'Обрано: ' + (extra.variant ? 'варіант ' + extra.variant.slice(1) : 'оригінал') : 'Зміни збережено', approve: 'Заплановано на ' + when(st.at), changes: 'Повернуто на правки', review: 'Повернуто на затвердження', skip: 'Пропущено', now: st.status === 'published' ? 'Опубліковано в Instagram' : 'Публікується, відео ще обробляється' }[op];
     C.toast('<span class="mono">ГОТОВО</span> <b>' + esc(msg) + '</b>');
     renderAll();
   } catch (e) {
@@ -88,13 +92,26 @@ function slideOrder(n, slides) {
   const seen = {}, a = String(slides).split(',').map(Number).filter(i => Number.isInteger(i) && i >= 0 && i < n && !seen[i] && (seen[i] = 1));
   return a.length ? a : range(n);
 }
+/* банк: id публікації bank-a1 → пост a1 */
+function bankIndex() {
+  const ix = {};
+  ((bankData && bankData.sets) || []).forEach(set => (set.items || []).forEach(b => { if (/^[a-z][1-9]$/.test(b.id)) ix['bank-' + b.id] = { ...b, set }; }));
+  return ix;
+}
+function bankAsItem(id, b) { return { id, kind: 'post', title: b.title, media: [b.media], thumbs: [b.thumb], caption: '', note: 'З банку постів · ' + b.set.title, series: 'Банк постів', bank: true }; }
+function allRaw() {
+  const have = new Set(manifest.items.map(x => x.id)), ix = bankIndex();
+  return manifest.items.concat(Object.keys(state).filter(id => !have.has(id) && ix[id]).map(id => bankAsItem(id, ix[id])));
+}
 function items() {
-  return manifest.items.map(x => {
+  return allRaw().map(x => {
     const s = state[x.id] || {};
     const status = s.status || 'review';
     const at = s.at || '';
-    const bm = x.media || [], bt = x.thumbs || bm, ord = slideOrder(bm.length, s.slides);
-    return { ...x, st: s, status, at, baseTitle: x.title || '', title: s.title || x.title || '', baseMedia: bm, baseThumbs: bt, order: ord,
+    const vars = (x.variants || []).filter(v => v && /^[a-z0-9-]{1,40}$/.test(v.id) && (v.media || []).length);
+    const vr = s.variant && vars.find(v => v.id === s.variant);
+    const bm = vr ? vr.media : x.media || [], bt = vr ? (vr.thumbs && vr.thumbs.length ? vr.thumbs : vr.media) : x.thumbs || bm, ord = slideOrder(bm.length, s.slides);
+    return { ...x, variants: vars, variant: vr ? vr.id : '', st: s, status, at, baseTitle: x.title || '', title: s.title || x.title || '', baseMedia: bm, baseThumbs: bt, order: ord,
       media: ord.map(i => bm[i]), thumbs: ord.map(i => bt[i] || bm[i]),
       baseCaption: x.caption || '', caption: s.caption || x.caption || '', time: at || x.proposedAt || '' };
   });
@@ -181,10 +198,11 @@ function renderHome() {
 function renderContent() {
   const it = items();
   const count = t => t === 'all' ? it.length : it.filter(x => x.status === t).length;
-  const tabs = CTABS.map(([k, l]) => `<button type="button" role="tab" data-ctab-only="${k}" aria-selected="${ctab === k}">${l}${['plan', 'grid'].includes(k) ? '' : ` <sup>${count(k)}</sup>`}</button>`).join('');
+  const tabs = CTABS.map(([k, l]) => `<button type="button" role="tab" data-ctab-only="${k}" aria-selected="${ctab === k}">${l}${['plan', 'grid', 'bank'].includes(k) ? '' : ` <sup>${count(k)}</sup>`}</button>`).join('');
   const tools = ctab === 'changes' && count('changes') ? '<button type="button" class="button ghost sm" id="copyChanges"><b>Скопіювати правки для Claude</b><span>⧉</span></button>' : '';
   let body;
-  if (ctab === 'plan') body = calendar(it);
+  if (ctab === 'bank') body = bankView();
+  else if (ctab === 'plan') body = calendar(it);
   else if (ctab === 'grid') body = grid(it);
   else {
     const list = (ctab === 'all' ? it : it.filter(x => x.status === ctab)).sort((a, b) => (new Date(a.time || 8e15)) - (new Date(b.time || 8e15)));
@@ -199,7 +217,7 @@ function card(x) {
   return `<article class="ccard s-${esc(x.status)}" data-item="${esc(x.id)}" tabindex="0">
     <div class="ccard-media k-${esc(x.kind)}">${thumbs.map(t => `<img src="${esc(path(t))}" alt="" loading="lazy">`).join('')}${x.kind === 'reel' ? '<i class="play">▶</i>' : ''}</div>
     <div class="ccard-body">
-      <div class="ccard-top"><span class="mono">${esc(KIND[x.kind] || '')}${(x.media || []).length > 1 ? ' · ' + x.media.length : ''}${x.highlight ? ' · ХАЙЛАЙТ ' + esc(x.highlight.toUpperCase()) : ''}</span>${chip(x.status)}</div>
+      <div class="ccard-top"><span class="mono">${esc(KIND[x.kind] || '')}${(x.media || []).length > 1 ? ' · ' + x.media.length : ''}${x.highlight ? ' · ХАЙЛАЙТ ' + esc(x.highlight.toUpperCase()) : ''}${(x.variants || []).length ? ' · ✱ ' + x.variants.length + ' ВАР.' : ''}${pendingFor(x.id).length ? ' · ✱ МАЛЮЮ' : ''}</span>${chip(x.status)}</div>
       <h3>${esc(x.title)}</h3>
       <p class="ccard-when mono">${x.status === 'published' ? 'ОПУБЛІКОВАНО ' + esc(when(x.st.publishedAt).toUpperCase()) : x.at ? 'ВИЙДЕ ' + esc(when(x.at).toUpperCase()) : x.proposedAt ? 'ПРОПОНУЮ ' + esc(when(x.proposedAt).toUpperCase()) : 'БЕЗ ДАТИ'}</p>
       ${x.status === 'changes' && x.st.comment ? `<p class="ccard-comment">«${esc(x.st.comment)}»</p>` : x.status === 'failed' ? `<p class="ccard-comment err">${esc(x.st.error)}</p>` : `<p class="ccard-note">${esc(x.note || '')}</p>`}
@@ -237,6 +255,113 @@ function grid(it) {
   </div>`;
 }
 
+/* ---------- банк постів: 9 стилів × 9 постів, обираєш що зробити ---------- */
+const reqDone = r => !!(manifest.requests && manifest.requests[r.id]) || manifest.items.some(x => (x.variants || []).some(v => v && v.request === r.id));
+const pendingFor = id => requests.filter(r => !reqDone(r) && (r.items || []).includes(id));
+function bankView() {
+  if (!bankData) return '<p class="empty big">Банк постів завантажується…</p>';
+  const inPlan = id => state['bank-' + id] && state['bank-' + id].status && state['bank-' + id].status !== 'skipped';
+  const rows = bankData.sets.map(set => `<section class="bk-set">
+      <div class="bk-h"><h3>${esc(set.title)}</h3><span class="mono">${esc(String(set.style || '').toUpperCase())}</span><button type="button" class="link mono" data-bset="${esc(set.id)}">${set.items.every(b => bankSel.includes(b.id)) ? 'ЗНЯТИ ВСІ' : 'ОБРАТИ ВСІ'}</button></div>
+      <div class="bk-row">${set.items.map((b, k) => `<div class="bk-cell${bankSel.includes(b.id) ? ' on' : ''}${inPlan(b.id) ? ' used' : ''}">
+        <div class="bk-img"><button type="button" class="bk-pick" data-bpick="${esc(b.id)}" aria-pressed="${bankSel.includes(b.id)}" aria-label="${esc(b.title)}"><img src="${esc(path(b.thumb))}" alt="" loading="lazy"><i class="bk-n mono">${k + 1}</i><i class="bk-ok">✓</i>${inPlan(b.id) ? '<i class="bk-used mono">У ПЛАНІ</i>' : ''}</button>
+        <button type="button" class="bk-zoom" data-bzoom="${esc(b.id)}" aria-label="Подивитись великим">⤢</button></div>
+        <span class="bk-t">${esc(b.title)}</span></div>`).join('')}</div></section>`).join('');
+  const reqs = requests.slice(0, 8);
+  const ix = bankIndex(), titleOf = id => { const x = allRaw().find(a => a.id === id) || (ix[id] && bankAsItem(id, ix[id])); return x ? x.title : id; };
+  const rqList = reqs.length ? `<details class="panel bk-reqs"${requests.some(r => !reqDone(r)) ? ' open' : ''}><summary><b>Мої запити до Claude</b><span class="mono">${requests.filter(r => !reqDone(r)).length} В РОБОТІ</span></summary>
+    ${reqs.map(r => `<div class="bk-rq"><span class="pill ${reqDone(r) ? 'mint' : 'peach'}">${reqDone(r) ? 'Готово' : 'Малюю'}</span><div><b>${esc(r.items.map(titleOf).join(', '))}</b><small class="mono">${esc(when(r.created).toUpperCase())} · ${r.count} ВАР. · ${r.keep === 'topic' ? 'ЛИШЕ ТЕМА' : 'ТЕКСТ І ТЕМА'}${r.changes.length ? ' · ' + esc(r.changes.map(c => (RQ_CHANGES.find(x => x[0] === c) || [, c])[1]).join(', ').toUpperCase()) : ''}</small>${r.wish ? `<small>«${esc(r.wish)}»</small>` : ''}</div>${!reqDone(r) && r.gh !== 'ok' ? `<button type="button" class="link mono" data-rqcopy="${esc(r.id)}">СКОПІЮВАТИ ДЛЯ CLAUDE</button>` : ''}</div>`).join('')}</details>` : '';
+  const n = bankSel.length;
+  return `<p class="bk-lead">Обери пости, які відгукуються. <b>Взяти в план</b> — пост іде на затвердження як є${ai.connected ? ', підпис напише Claude' : ''}. <b>Переробити під мене</b> — зберігаю тему й текст, а Claude малює нові варіанти візуалу, з яких обереш.</p>
+    ${rqList}${rows}
+    <div class="bk-bar${n ? ' in' : ''}" aria-live="polite"><span><b>${n}</b> <span class="mono">ОБРАНО${n > 9 ? ' · МАКСИМУМ 9' : ''}</span></span>
+      <button type="button" class="link mono" data-bclear>СКИНУТИ</button>
+      <button type="button" class="button ghost sm" data-badopt${n && n <= 9 ? '' : ' disabled'}><b>Взяти в план як є</b><span>✓</span></button>
+      <button type="button" class="button primary sm" data-brq${n && n <= 9 ? '' : ' disabled'}><b>Переробити під мене</b><span>✱</span></button></div>`;
+}
+async function adoptBank() {
+  const ids = bankSel.map(b => 'bank-' + b);
+  if (!ids.length || busy) return;
+  busy = true;
+  C.toast('<span class="mono">БАНК</span> <b>Додаю в план' + (ai.connected && !C.demo ? ', Claude пише підписи…' : '…') + '</b>', 20000);
+  try {
+    let states;
+    if (C.demo) {
+      const all = demoState(); states = {};
+      ids.forEach(id => { if (!all[id] || all[id].status === 'skipped') all[id] = { status: 'review', title: bankIndex()[id].title, caption: '', updated: new Date().toISOString() }; states[id] = all[id]; });
+      store.set('stackup-demo-content', all);
+    } else states = (await C.call({ action: 'contentAdopt', ids })).states || {};
+    Object.assign(state, states);
+    bankSel = []; ctab = 'review'; store.set('stackup-hub-ctab', ctab);
+    C.toast('<span class="mono">ГОТОВО</span> <b>' + ids.length + ' ' + (ids.length === 1 ? 'пост чекає' : 'пости чекають') + ' на затвердження. Постав дату й затверди.</b>', 6000);
+    renderAll();
+  } catch (e) { C.toast('<span class="mono">ПОМИЛКА</span> <b>' + esc(e.message === 'too many requests' ? 'Забагато запитів, спробуй за годину.' : 'Не вдалося додати. Спробуй ще раз.') + '</b>', 6000); }
+  finally { busy = false; }
+}
+/* вікно «Переробити візуал» */
+function openRq(ids) {
+  rq = { ids, keep: 'text', changes: [], wish: '', count: 3 };
+  let box = $('#rqBox'); if (!box) { box = document.createElement('div'); box.id = 'rqBox'; box.className = 'rq-wrap'; document.body.appendChild(box); }
+  renderRq(); box.hidden = false; document.documentElement.classList.add('noscroll'); setTimeout(() => { const w = $('#rqWish'); w && w.focus(); }, 50);
+}
+function closeRq() { rq = null; const box = $('#rqBox'); if (box) { box.hidden = true; box.innerHTML = ''; } if ($('#viewer').hidden) document.documentElement.classList.remove('noscroll'); }
+function rqItem(id) { const x = items().find(a => a.id === id); if (x) return x; const b = bankIndex()[id]; return b ? { ...bankAsItem(id, b), thumbs: [b.thumb] } : null; }
+function renderRq() {
+  if (!rq) return;
+  const its = rq.ids.map(rqItem).filter(Boolean);
+  $('#rqBox').innerHTML = `<div class="rq" role="dialog" aria-modal="true" aria-labelledby="rqH">
+    <div class="rq-top"><h2 id="rqH">✱ Переробити візуал</h2><button type="button" class="icon-btn" data-rqclose aria-label="Закрити">×</button></div>
+    <div class="rq-items">${its.map(x => `<figure><img src="${esc(path((x.thumbs || x.media || [])[0]))}" alt=""><figcaption>${esc(x.title)}</figcaption></figure>`).join('')}</div>
+    <p class="v-label mono">ЩО ЗБЕРЕГТИ</p>
+    <div class="rq-seg" role="radiogroup">${[['text', 'Тему і текст', 'слово в слово'], ['topic', 'Лише тему', 'текст можна переписати']].map(([k, l, h]) => `<button type="button" role="radio" aria-checked="${rq.keep === k}" data-rqkeep="${k}"><b>${l}</b><small>${h}</small></button>`).join('')}</div>
+    <p class="v-label mono">ЩО ЗМІНИТИ <em>МОЖНА КІЛЬКА</em></p>
+    <div class="rq-chips">${RQ_CHANGES.map(([k, l]) => `<button type="button" aria-pressed="${rq.changes.includes(k)}" data-rqch="${k}">${l}</button>`).join('')}</div>
+    <label class="v-label mono" for="rqWish">ПОБАЖАННЯ СВОЇМИ СЛОВАМИ</label>
+    <textarea id="rqWish" rows="3" maxlength="1000" placeholder="Наприклад: як у пості «Тут народжуються сайти», але світліше і з моїм фото в парку">${esc(rq.wish)}</textarea>
+    <p class="v-label mono">СКІЛЬКИ ВАРІАНТІВ НА КОЖЕН ПОСТ</p>
+    <div class="rq-seg n">${[3, 6, 9].map(n => `<button type="button" role="radio" aria-checked="${rq.count === n}" data-rqn="${n}"><b>${n}</b></button>`).join('')}</div>
+    <p class="rq-hint">${github.connected || C.demo ? 'Claude візьметься протягом години. Коли варіанти будуть готові, прийде сповіщення в Telegram, а у пості з’явиться вибір.' : 'Автоматичну передачу Claude ще не підключено (див. Налаштування → GitHub). Запит збережеться, і я скопіюю його тобі, щоб надіслати мені в чат.'}</p>
+    <div class="v-acts"><button type="button" class="button primary" data-rqsend><b>Надіслати Claude</b><span>→</span></button><button type="button" class="button ghost" data-rqclose><b>Скасувати</b></button></div>
+  </div>`;
+}
+function rqText(r) {
+  const ix = bankIndex();
+  return 'Переробити візуал постів Stackup (запит ' + r.id + '):\n' + r.items.map(id => { const x = rqItem(id) || {}; return '• ' + (x.title || id) + ' [' + id + ']' + (ix[id] ? ' — content/' + ix[id].media : ''); }).join('\n') +
+    '\nЗберегти: ' + (r.keep === 'topic' ? 'лише тему' : 'тему і текст') + '\nЗмінити: ' + (r.changes.map(c => (RQ_CHANGES.find(x => x[0] === c) || [, c])[1]).join(', ') || 'на твій смак') + (r.wish ? '\nПобажання: ' + r.wish : '') + '\nВаріантів: ' + r.count;
+}
+async function sendRq() {
+  if (!rq || busy) return;
+  rq.wish = $('#rqWish').value.trim();
+  busy = true;
+  try {
+    let r;
+    if (C.demo) {
+      r = { id: 'r' + new Date().toISOString().replace(/\D/g, '').slice(0, 12).replace(/(\d{8})/, '$1-') + '-demo', items: rq.ids, keep: rq.keep, changes: rq.changes, wish: rq.wish, count: rq.count, created: new Date().toISOString(), gh: 'ok' };
+      requests = [r].concat(requests); store.set('stackup-demo-requests', requests.slice(0, 20));
+    } else { r = (await C.call({ action: 'contentRequest', items: rq.ids, keep: rq.keep, changes: rq.changes, wish: rq.wish, count: rq.count })).request; requests = [r].concat(requests); }
+    if (r.gh === 'ok') C.toast('<span class="mono">У CLAUDE</span> <b>Запит прийнято. Варіанти з’являться протягом години.</b>', 6000);
+    else { navigator.clipboard && navigator.clipboard.writeText(rqText(r)).catch(() => {}); C.toast('<span class="mono">СКОПІЙОВАНО</span> <b>Запит збережено і скопійовано. Встав його в чат зі мною.</b>', 7000); }
+    bankSel = []; closeRq(); renderAll(); if (open) renderViewer();
+  } catch (e) { C.toast('<span class="mono">ПОМИЛКА</span> <b>' + esc(e.message === 'too many requests' ? 'Забагато запитів, спробуй за годину.' : e.message === 'bad item' ? 'Цей пост ще не опубліковано на сайті. Спробуй за кілька хвилин.' : 'Не вдалося надіслати. Спробуй ще раз.') + '</b>', 6000); }
+  finally { busy = false; }
+}
+function bankZoom(id) {
+  const b = (bankData.sets || []).flatMap(s => s.items.map(x => ({ ...x, set: s }))).find(x => x.id === id); if (!b) return;
+  let z = $('#bkZoom'); if (!z) { z = document.createElement('div'); z.id = 'bkZoom'; z.className = 'bk-zoomer'; document.body.appendChild(z); }
+  z.innerHTML = `<figure><img src="${esc(path(b.media))}" alt="${esc(b.title)}"><figcaption><b>${esc(b.title)}</b><span class="mono">${esc(b.set.title.toUpperCase())}</span><button type="button" class="button ${bankSel.includes(id) ? 'ghost' : 'primary'} sm" data-bpick="${esc(id)}" data-bzclose><b>${bankSel.includes(id) ? 'Зняти вибір' : 'Обрати'}</b><span>✓</span></button></figcaption></figure>`;
+  z.hidden = false;
+}
+function variantsBlock(x, locked) {
+  const pend = pendingFor(x.id);
+  const v = x.variants || [];
+  const orig = (allRaw().find(a => a.id === x.id) || x);
+  const tiles = [{ id: '', label: 'Оригінал', thumb: (orig.thumbs || orig.media || [])[0] }].concat(v.map((y, k) => ({ id: y.id, label: y.label || 'Варіант ' + (k + 1), thumb: (y.thumbs && y.thumbs[0]) || y.media[0] })));
+  return `${v.length ? `<p class="v-label mono">ВАРІАНТИ ВІЗУАЛУ <em>${v.length} ВІД CLAUDE</em></p>
+    <div class="v-vars">${tiles.map(t => `<button type="button" data-variant="${esc(t.id)}" aria-pressed="${(x.variant || '') === t.id}"${locked ? ' disabled' : ''}><img src="${esc(path(t.thumb))}" alt="" loading="lazy"><span>${esc(t.label)}</span></button>`).join('')}</div>` : ''}
+    ${pend.length ? `<p class="v-note"><span class="mono">✱ CLAUDE МАЛЮЄ НОВІ ВАРІАНТИ</span>Запит від ${esc(when(pend[0].created))}. Коли будуть готові, прийде сповіщення.</p>` : ''}
+    ${locked || x.kind === 'reel' ? '' : `<button type="button" class="button ghost sm v-redo" data-rqopen="${esc(x.id)}"><b>Переробити візуал з ШІ</b><span>✱</span></button>`}`;
+}
+
 /* ---------- перегляд публікації ---------- */
 function startEdit(x) { const n = x.baseMedia.length; ed = { id: x.id, order: x.order.concat(range(n).filter(i => !x.order.includes(i))), off: {} }; range(n).forEach(i => { if (!x.order.includes(i)) ed.off[i] = 1; }); }
 function openItem(id) { open = id; slide = 0; ed = null; renderViewer(); $('#viewer').hidden = false; document.documentElement.classList.add('noscroll'); requestAnimationFrame(() => $('#viewer').classList.add('in')); }
@@ -271,6 +396,7 @@ function renderViewer() {
       <div class="v-head"><span class="mono">${esc(KIND[x.kind] || '')}${n > 1 ? ' · ' + n + ' КАДРІВ' : ''}${x.series ? ' · ' + esc(x.series.toUpperCase()) : ''}</span>${chip(x.status)}</div>
       ${locked ? `<h2>${esc(x.title)}</h2>` : `<label class="v-label mono" for="vTitle">НАЗВА (ДЛЯ ТЕБЕ, В INSTAGRAM НЕ ПОТРАПЛЯЄ)</label><input type="text" id="vTitle" class="v-title" data-id="${esc(x.id)}" maxlength="120" value="${esc(draftTitle)}">`}
       ${x.note ? `<p class="v-note"><span class="mono">ВІД CLAUDE</span>${esc(x.note)}</p>` : ''}
+      ${variantsBlock(x, locked)}
       ${x.status === 'changes' && x.st.comment ? `<p class="v-note rose"><span class="mono">ТВОЇ ПРАВКИ</span>${esc(x.st.comment)}</p>` : ''}
       ${x.status === 'failed' ? `<p class="v-note err"><span class="mono">ПОМИЛКА ПУБЛІКАЦІЇ</span>${esc(x.st.error)}</p>` : ''}
       ${x.status === 'published' ? `<p class="v-note mint"><span class="mono">ОПУБЛІКОВАНО ${esc(when(x.st.publishedAt).toUpperCase())}</span>${safeHttp(x.st.permalink) ? `<a href="${esc(x.st.permalink)}" target="_blank" rel="noopener noreferrer">Відкрити в Instagram ↗</a>` : 'Готово.'}${x.highlight ? ` Додай ці сторіс у хайлайт «${esc(x.highlight)}» у застосунку Instagram.` : ''}</p>` : ''}
@@ -360,6 +486,9 @@ function renderSettings() {
     <section class="panel"><div class="panel-h"><h2>Claude в адмінці</h2>${ai.connected ? '<span class="pill mint">ПІДКЛЮЧЕНО</span>' : C.demo ? '<span class="pill line">ДЕМО</span>' : '<span class="pill peach">ПОТРІБЕН КЛЮЧ</span>'}</div>
       <p class="lib-note">Аналіз заявок, чернетки відповідей і нагадувань. Claude нічого не надсилає сам: чернетка з’являється в полі листа, а надсилаєш ти після підтвердження.</p>
       ${ai.connected ? '' : `<ol class="steps"><li>Зайди на console.anthropic.com, увійди і поповни баланс (вистачить $5–10 на місяці).</li><li>API keys → Create key, скопіюй ключ (починається з sk-ant-).</li><li>Google Apps Script → Project Settings → Script properties: <code>ANTHROPIC_KEY</code> = ключ.</li><li>Онови сторінку. Ключ не потрапляє в адмінку і в браузер.</li></ol>`}</section>
+    <section class="panel"><div class="panel-h"><h2>Claude малює варіанти постів</h2>${github.connected ? '<span class="pill mint">ПІДКЛЮЧЕНО</span>' : C.demo ? '<span class="pill line">ДЕМО</span>' : '<span class="pill peach">ПОТРІБЕН КЛЮЧ</span>'}</div>
+      <p class="lib-note">Кнопка «Переробити візуал» передає запит Claude через репозиторій сайту. Щогодини з 9:00 до 22:00 Claude малює варіанти, і вони з’являються в пості для вибору.</p>
+      ${github.connected ? '' : `<ol class="steps"><li>GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token.</li><li>Repository access: лише <code>Stackup</code>. Permissions → Contents: <b>Read and write</b>. Більше нічого.</li><li>Google Apps Script → Script properties: <code>GH_TOKEN</code> = токен. Запусти <code>connectGitHub</code> для перевірки.</li><li>Без ключа запит теж зберігається: адмінка скопіює його, і ти надішлеш мені в чат.</li></ol>`}</section>
     <section class="panel"><div class="panel-h"><h2>Пошта і нагадування</h2></div>
       <p class="lib-note">Листи клієнтам ідуть з твоєї Gmail лише після кнопки «Підтверджую, надіслати». Кожен лист записується в аркуш «Листування».</p>
       <p class="lib-note">Щоранку о 9:00 у Telegram приходить дайджест: що сьогодні виходить, що чекає затвердження, задачі, нові заявки, свята тижня. У понеділок нагадування про розбір стратегії.</p></section>
@@ -591,7 +720,25 @@ document.addEventListener('click', e => {
   const lj = t.closest('[data-libjump]'); if (lj) { e.preventDefault(); const target = document.getElementById('lib-' + lj.dataset.libjump); if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   const cl = t.closest('[data-copylink]'); if (cl) { e.preventDefault(); const u = location.origin + cl.dataset.copylink; navigator.clipboard && navigator.clipboard.writeText(u).then(() => C.toast('<span class="mono">СКОПІЙОВАНО</span> <b>' + esc(u) + '</b>')); return; }
   const px = t.closest('[data-proxy]'); if (px) { const b = document.getElementById(px.dataset.proxy); if (b) b.click(); return; }
+  if (t.closest('#bkZoom')) { const p = t.closest('[data-bpick]'); if (p) { const id = p.dataset.bpick; bankSel = bankSel.includes(id) ? bankSel.filter(x => x !== id) : bankSel.concat(id); renderContent(); } $('#bkZoom').hidden = true; return; }
+  if (t.closest('#rqBox')) {
+    if (t.closest('[data-rqclose]') || t.id === 'rqBox') { closeRq(); return; }
+    const k = t.closest('[data-rqkeep]'); if (k && rq) { rq.wish = $('#rqWish').value; rq.keep = k.dataset.rqkeep; renderRq(); return; }
+    const c = t.closest('[data-rqch]'); if (c && rq) { rq.wish = $('#rqWish').value; const v = c.dataset.rqch; rq.changes = rq.changes.includes(v) ? rq.changes.filter(x => x !== v) : rq.changes.concat(v); renderRq(); return; }
+    const n = t.closest('[data-rqn]'); if (n && rq) { rq.wish = $('#rqWish').value; rq.count = +n.dataset.rqn; renderRq(); return; }
+    if (t.closest('[data-rqsend]')) { sendRq(); return; }
+    return;
+  }
+  const bp = t.closest('[data-bpick]'); if (bp) { const id = bp.dataset.bpick; bankSel = bankSel.includes(id) ? bankSel.filter(x => x !== id) : bankSel.concat(id); renderContent(); return; }
+  const bz = t.closest('[data-bzoom]'); if (bz) { bankZoom(bz.dataset.bzoom); return; }
+  const bs = t.closest('[data-bset]'); if (bs) { const set = bankData.sets.find(x => x.id === bs.dataset.bset); const ids = set.items.map(b => b.id); const all = ids.every(i => bankSel.includes(i)); bankSel = all ? bankSel.filter(i => !ids.includes(i)) : bankSel.concat(ids.filter(i => !bankSel.includes(i))); renderContent(); return; }
+  if (t.closest('[data-bclear]')) { bankSel = []; renderContent(); return; }
+  if (t.closest('[data-badopt]')) { adoptBank(); return; }
+  if (t.closest('[data-brq]')) { openRq(bankSel.map(b => 'bank-' + b)); return; }
+  const rc = t.closest('[data-rqcopy]'); if (rc) { const r = requests.find(x => x.id === rc.dataset.rqcopy); if (r && navigator.clipboard) navigator.clipboard.writeText(rqText(r)).then(() => C.toast('<span class="mono">СКОПІЙОВАНО</span> <b>Встав це в чат зі мною.</b>')); return; }
   if (t.closest('#viewer')) {
+    const ro = t.closest('[data-rqopen]'); if (ro) { openRq([ro.dataset.rqopen]); return; }
+    const va = t.closest('[data-variant]'); if (va) { const x = items().find(i => i.id === open); if (x && (x.variant || '') !== va.dataset.variant) { slide = 0; ed = null; act(x.id, 'edit', { variant: va.dataset.variant }).then(() => { ed = null; if (open) renderViewer(); }); } return; }
     if (t.closest('#vClose') || t === $('#viewer') || t.classList.contains('v-in')) { closeItem(); return; }
     const sl = t.closest('[data-slide]'); if (sl) { slide += +sl.dataset.slide; renderViewer(); return; }
     const go = t.closest('[data-goto]'); if (go) { slide = +go.dataset.goto; renderViewer(); return; }
@@ -603,6 +750,8 @@ document.addEventListener('click', e => {
   }
 }, true);
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('#rqBox') && !$('#rqBox').hidden) { e.stopPropagation(); closeRq(); return; }
+  if (e.key === 'Escape' && $('#bkZoom') && !$('#bkZoom').hidden) { e.stopPropagation(); $('#bkZoom').hidden = true; return; }
   if ($('#viewer').hidden) { if (e.key === 'Enter' && e.target.matches && e.target.matches('.ccard[data-item]')) openItem(e.target.dataset.item); return; }
   if (e.key === 'Escape') { e.stopPropagation(); closeItem(); }
   if (e.target.matches('textarea,input')) return;

@@ -32,3 +32,17 @@ node tools/event-kit/make.js tools/event-kit/specs/<id>.json
 ```
 Стікери: `stickers/01-type-en … 06-humor`, по 12 у кожній (`sticker-01.png …`). Українські написи в `02-type-uk`.
 Кольори: peach, lav, sky, mint, rose, stone або hex.
+
+## Фото, світла тема, варіанти візуалу
+```jsonc
+{ "theme": "light",                                  // світлий фон paper, темний текст (або у кадрі "theme")
+  "frames": [{ "photo": { "src": "content/bank/photos/park-portrait.jpg", "pos": "center 30%", "dim": 0.45 } }] }
+```
+Фото Лани для постів: `content/bank/photos/` (список у `content/bank.json → photos`). Готові пости-референси: `content/bank/<набір>/<n>.jpg`.
+
+Варіант візуалу для вже існуючої публікації (кнопка «Переробити візуал» в адмінці):
+```jsonc
+{ "id": "bank-q8", "dir": "bank-q8", "prefix": "v4-", "label": "Світлий, пастель", "request": "r20261201-1248-ab12", "format": "post", "frames": [ … ] }
+```
+Скрипт пише `content/ig/<dir>/v4-01.jpg` і друкує запис для `variants` цієї публікації в `manifest.json`.
+Приклади: `specs/variants/bank-q8-v*.json`.

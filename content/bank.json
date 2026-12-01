@@ -1,0 +1,582 @@
+{
+ "updated": "2026-12-01",
+ "sets": [
+  {
+   "id": "n",
+   "title": "Головні 9",
+   "style": "Пастельні кольори, фото Лани, рукописні акценти",
+   "items": [
+    {
+     "id": "n1",
+     "title": "Хто ми такі?",
+     "media": "bank/n/1.jpg",
+     "thumb": "bank/n/t1.jpg"
+    },
+    {
+     "id": "n2",
+     "title": "Привіт, я Лана",
+     "media": "bank/n/2.jpg",
+     "thumb": "bank/n/t2.jpg"
+    },
+    {
+     "id": "n3",
+     "title": "Ми запустились",
+     "media": "bank/n/3.jpg",
+     "thumb": "bank/n/t3.jpg"
+    },
+    {
+     "id": "n4",
+     "title": "Ваш сайт втрачає клієнтів?",
+     "media": "bank/n/4.jpg",
+     "thumb": "bank/n/t4.jpg"
+    },
+    {
+     "id": "n5",
+     "title": "Що підготувати до сайту?",
+     "media": "bank/n/5.jpg",
+     "thumb": "bank/n/t5.jpg"
+    },
+    {
+     "id": "n6",
+     "title": "6 сайтів за 15 секунд",
+     "media": "bank/n/6.jpg",
+     "thumb": "bank/n/t6.jpg"
+    },
+    {
+     "id": "n7",
+     "title": "Від ідеї до запуску",
+     "media": "bank/n/7.jpg",
+     "thumb": "bank/n/t7.jpg"
+    },
+    {
+     "id": "n8",
+     "title": "Який сайт вам потрібен?",
+     "media": "bank/n/8.jpg",
+     "thumb": "bank/n/t8.jpg"
+    },
+    {
+     "id": "n9",
+     "title": "Є ідея? Перетворимо її на сайт",
+     "media": "bank/n/9.jpg",
+     "thumb": "bank/n/t9.jpg"
+    }
+   ]
+  },
+  {
+   "id": "a",
+   "title": "Мікс А",
+   "style": "Яскраві плашки, макбук, Telegram-заявки",
+   "items": [
+    {
+     "id": "a1",
+     "title": "Ваш сайт — найкращий продавець",
+     "media": "bank/a/1.jpg",
+     "thumb": "bank/a/t1.jpg"
+    },
+    {
+     "id": "a2",
+     "title": "Що клієнт бачить за перші 5 секунд",
+     "media": "bank/a/2.jpg",
+     "thumb": "bank/a/t2.jpg"
+    },
+    {
+     "id": "a3",
+     "title": "Без сайту і з сайтом",
+     "media": "bank/a/3.jpg",
+     "thumb": "bank/a/t3.jpg"
+    },
+    {
+     "id": "a4",
+     "title": "Ваш тиждень з новим сайтом",
+     "media": "bank/a/4.jpg",
+     "thumb": "bank/a/t4.jpg"
+    },
+    {
+     "id": "a5",
+     "title": "Поки ви спите",
+     "media": "bank/a/5.jpg",
+     "thumb": "bank/a/t5.jpg"
+    },
+    {
+     "id": "a6",
+     "title": "Ви спілкуєтесь напряму",
+     "media": "bank/a/6.jpg",
+     "thumb": "bank/a/t6.jpg"
+    },
+    {
+     "id": "a7",
+     "title": "Колір продає",
+     "media": "bank/a/7.jpg",
+     "thumb": "bank/a/t7.jpg"
+    },
+    {
+     "id": "a8",
+     "title": "Стоп: досі немає сайту?",
+     "media": "bank/a/8.jpg",
+     "thumb": "bank/a/t8.jpg"
+    },
+    {
+     "id": "a9",
+     "title": "3-2-1 запуск",
+     "media": "bank/a/9.jpg",
+     "thumb": "bank/a/t9.jpg"
+    }
+   ]
+  },
+  {
+   "id": "p",
+   "title": "Фото Лани",
+   "style": "Темні кадри, живі фото, серифні акценти",
+   "items": [
+    {
+     "id": "p1",
+     "title": "Тут народжуються сайти",
+     "media": "bank/p/1.jpg",
+     "thumb": "bank/p/t1.jpg"
+    },
+    {
+     "id": "p2",
+     "title": "Сайт, яким хочеться хизуватися",
+     "media": "bank/p/2.jpg",
+     "thumb": "bank/p/t2.jpg"
+    },
+    {
+     "id": "p3",
+     "title": "Ви у відпустці. Сайт працює",
+     "media": "bank/p/3.jpg",
+     "thumb": "bank/p/t3.jpg"
+    },
+    {
+     "id": "p4",
+     "title": "Працюємо з будь-якої точки світу",
+     "media": "bank/p/4.jpg",
+     "thumb": "bank/p/t4.jpg"
+    },
+    {
+     "id": "p5",
+     "title": "Деталі, яких ніхто не помічає",
+     "media": "bank/p/5.jpg",
+     "thumb": "bank/p/t5.jpg"
+    },
+    {
+     "id": "p6",
+     "title": "Коли сайт «майже готовий» пів року",
+     "media": "bank/p/6.jpg",
+     "thumb": "bank/p/t6.jpg"
+    },
+    {
+     "id": "p7",
+     "title": "Натхнення всюди",
+     "media": "bank/p/7.jpg",
+     "thumb": "bank/p/t7.jpg"
+    },
+    {
+     "id": "p8",
+     "title": "Настрій: запускаємо новий сайт",
+     "media": "bank/p/8.jpg",
+     "thumb": "bank/p/t8.jpg"
+    },
+    {
+     "id": "p9",
+     "title": "Свіжий погляд на ваш сайт",
+     "media": "bank/p/9.jpg",
+     "thumb": "bank/p/t9.jpg"
+    }
+   ]
+  },
+  {
+   "id": "q",
+   "title": "Тихий преміум",
+   "style": "Мінімум тексту, атмосферні фото",
+   "items": [
+    {
+     "id": "q1",
+     "title": "Мінімум зайвого. Максимум сенсу",
+     "media": "bank/q/1.jpg",
+     "thumb": "bank/q/t1.jpg"
+    },
+    {
+     "id": "q2",
+     "title": "Кава, блокнот і план вашого сайту",
+     "media": "bank/q/2.jpg",
+     "thumb": "bank/q/t2.jpg"
+    },
+    {
+     "id": "q3",
+     "title": "Чистий аркуш",
+     "media": "bank/q/3.jpg",
+     "thumb": "bank/q/t3.jpg"
+    },
+    {
+     "id": "q4",
+     "title": "Ми пишемо код. Ви займаєтесь бізнесом",
+     "media": "bank/q/4.jpg",
+     "thumb": "bank/q/t4.jpg"
+    },
+    {
+     "id": "q5",
+     "title": "Перевіряємо кожен піксель",
+     "media": "bank/q/5.jpg",
+     "thumb": "bank/q/t5.jpg"
+    },
+    {
+     "id": "q6",
+     "title": "Відчуття, коли сайт нарешті запущено",
+     "media": "bank/q/6.jpg",
+     "thumb": "bank/q/t6.jpg"
+    },
+    {
+     "id": "q7",
+     "title": "Простий. Зрозумілий. Ваш",
+     "media": "bank/q/7.jpg",
+     "thumb": "bank/q/t7.jpg"
+    },
+    {
+     "id": "q8",
+     "title": "Хороший сайт не кричить",
+     "media": "bank/q/8.jpg",
+     "thumb": "bank/q/t8.jpg"
+    },
+    {
+     "id": "q9",
+     "title": "Ідеї приходять несподівано",
+     "media": "bank/q/9.jpg",
+     "thumb": "bank/q/t9.jpg"
+    }
+   ]
+  },
+  {
+   "id": "r",
+   "title": "Корисне і питання",
+   "style": "Залучення: питання, чеклісти, голосування",
+   "items": [
+    {
+     "id": "r1",
+     "title": "Запитайте нас про сайти",
+     "media": "bank/r/1.jpg",
+     "thumb": "bank/r/t1.jpg"
+    },
+    {
+     "id": "r2",
+     "title": "3 питання до себе",
+     "media": "bank/r/2.jpg",
+     "thumb": "bank/r/t2.jpg"
+    },
+    {
+     "id": "r3",
+     "title": "Темна тема чи світла?",
+     "media": "bank/r/3.jpg",
+     "thumb": "bank/r/t3.jpg"
+    },
+    {
+     "id": "r4",
+     "title": "Скільки коштує сайт?",
+     "media": "bank/r/4.jpg",
+     "thumb": "bank/r/t4.jpg"
+    },
+    {
+     "id": "r5",
+     "title": "Чекліст перед запуском",
+     "media": "bank/r/5.jpg",
+     "thumb": "bank/r/t5.jpg"
+    },
+    {
+     "id": "r6",
+     "title": "Ваш сайт — ваша вітрина",
+     "media": "bank/r/6.jpg",
+     "thumb": "bank/r/t6.jpg"
+    },
+    {
+     "id": "r7",
+     "title": "Ви розповідаєте. Ми слухаємо",
+     "media": "bank/r/7.jpg",
+     "thumb": "bank/r/t7.jpg"
+    },
+    {
+     "id": "r8",
+     "title": "Менше слів. Більше сенсу",
+     "media": "bank/r/8.jpg",
+     "thumb": "bank/r/t8.jpg"
+    },
+    {
+     "id": "r9",
+     "title": "Добраніч, ваш сайт не спить",
+     "media": "bank/r/9.jpg",
+     "thumb": "bank/r/t9.jpg"
+    }
+   ]
+  },
+  {
+   "id": "z",
+   "title": "Формати",
+   "style": "Порівняння, міфи, чеки, стікери",
+   "items": [
+    {
+     "id": "z1",
+     "title": "Instagram чи сайт?",
+     "media": "bank/z/1.jpg",
+     "thumb": "bank/z/t1.jpg"
+    },
+    {
+     "id": "z2",
+     "title": "Ваш бізнес у кишені клієнта",
+     "media": "bank/z/2.jpg",
+     "thumb": "bank/z/t2.jpg"
+    },
+    {
+     "id": "z3",
+     "title": "Міф: сайт — це дорого",
+     "media": "bank/z/3.jpg",
+     "thumb": "bank/z/t3.jpg"
+    },
+    {
+     "id": "z4",
+     "title": "Думка дня",
+     "media": "bank/z/4.jpg",
+     "thumb": "bank/z/t4.jpg"
+    },
+    {
+     "id": "z5",
+     "title": "4 етапи сайту",
+     "media": "bank/z/5.jpg",
+     "thumb": "bank/z/t5.jpg"
+    },
+    {
+     "id": "z6",
+     "title": "Анатомія лендингу",
+     "media": "bank/z/6.jpg",
+     "thumb": "bank/z/t6.jpg"
+    },
+    {
+     "id": "z7",
+     "title": "Наш тиждень у стікерах",
+     "media": "bank/z/7.jpg",
+     "thumb": "bank/z/t7.jpg"
+    },
+    {
+     "id": "z8",
+     "title": "Чек: сайт, який працює",
+     "media": "bank/z/8.jpg",
+     "thumb": "bank/z/t8.jpg"
+    },
+    {
+     "id": "z9",
+     "title": "Поставте нам питання",
+     "media": "bank/z/9.jpg",
+     "thumb": "bank/z/t9.jpg"
+    }
+   ]
+  },
+  {
+   "id": "x",
+   "title": "Журнал",
+   "style": "Великі шрифти, природа, обкладинки",
+   "items": [
+    {
+     "id": "x1",
+     "title": "Ваш сайт — це ваша репутація",
+     "media": "bank/x/1.jpg",
+     "thumb": "bank/x/t1.jpg"
+    },
+    {
+     "id": "x2",
+     "title": "Як виділитися серед конкурентів",
+     "media": "bank/x/2.jpg",
+     "thumb": "bank/x/t2.jpg"
+    },
+    {
+     "id": "x3",
+     "title": "Листопад: тренди вебдизайну",
+     "media": "bank/x/3.jpg",
+     "thumb": "bank/x/t3.jpg"
+    },
+    {
+     "id": "x4",
+     "title": "Один день з життя веб-студії",
+     "media": "bank/x/4.jpg",
+     "thumb": "bank/x/t4.jpg"
+    },
+    {
+     "id": "x5",
+     "title": "Лана: засновниця",
+     "media": "bank/x/5.jpg",
+     "thumb": "bank/x/t5.jpg"
+    },
+    {
+     "id": "x6",
+     "title": "Ваш сайт, ваші правила",
+     "media": "bank/x/6.jpg",
+     "thumb": "bank/x/t6.jpg"
+    },
+    {
+     "id": "x7",
+     "title": "Ідеї в результат",
+     "media": "bank/x/7.jpg",
+     "thumb": "bank/x/t7.jpg"
+    },
+    {
+     "id": "x8",
+     "title": "Сайт — це інвестиція",
+     "media": "bank/x/8.jpg",
+     "thumb": "bank/x/t8.jpg"
+    },
+    {
+     "id": "x9",
+     "title": "Часті питання",
+     "media": "bank/x/9.jpg",
+     "thumb": "bank/x/t9.jpg"
+    }
+   ]
+  },
+  {
+   "id": "s",
+   "title": "Сітка і лайм",
+   "style": "Світлий фон, сітка, наліпки (є лайм)",
+   "items": [
+    {
+     "id": "s1",
+     "title": "Хто ми такі?",
+     "media": "bank/s/1.jpg",
+     "thumb": "bank/s/t1.jpg"
+    },
+    {
+     "id": "s2",
+     "title": "Що ми робимо",
+     "media": "bank/s/2.jpg",
+     "thumb": "bank/s/t2.jpg"
+    },
+    {
+     "id": "s3",
+     "title": "5 причин, чому сайт не приносить заявок",
+     "media": "bank/s/3.jpg",
+     "thumb": "bank/s/t3.jpg"
+    },
+    {
+     "id": "s4",
+     "title": "Тренди, які варто взяти",
+     "media": "bank/s/4.jpg",
+     "thumb": "bank/s/t4.jpg"
+    },
+    {
+     "id": "s5",
+     "title": "Кейс Reelly",
+     "media": "bank/s/5.jpg",
+     "thumb": "bank/s/t5.jpg"
+    },
+    {
+     "id": "s6",
+     "title": "Ідея сайту для кав'ярні",
+     "media": "bank/s/6.jpg",
+     "thumb": "bank/s/t6.jpg"
+    }
+   ]
+  },
+  {
+   "id": "v",
+   "title": "Фото + плашки",
+   "style": "Фото Лани з чатами і тегами",
+   "items": [
+    {
+     "id": "v1",
+     "title": "Наші послуги",
+     "media": "bank/v/1.jpg",
+     "thumb": "bank/v/t1.jpg"
+    },
+    {
+     "id": "v2",
+     "title": "5 ідей сайтів для бізнесу",
+     "media": "bank/v/2.jpg",
+     "thumb": "bank/v/t2.jpg"
+    },
+    {
+     "id": "v3",
+     "title": "4 речі, що впливають на ціну",
+     "media": "bank/v/3.jpg",
+     "thumb": "bank/v/t3.jpg"
+    },
+    {
+     "id": "v4",
+     "title": "Сайти, які справді працюють",
+     "media": "bank/v/4.jpg",
+     "thumb": "bank/v/t4.jpg"
+    },
+    {
+     "id": "v5",
+     "title": "Привіт, мене звати Лана",
+     "media": "bank/v/5.jpg",
+     "thumb": "bank/v/t5.jpg"
+    },
+    {
+     "id": "v6",
+     "title": "Як зробити сайт, який продає",
+     "media": "bank/v/6.jpg",
+     "thumb": "bank/v/t6.jpg"
+    }
+   ]
+  },
+  {
+   "id": "w",
+   "title": "Сміливий шрифт",
+   "style": "Великі жовті й рожеві написи на фото",
+   "items": [
+    {
+     "id": "w1",
+     "title": "Так і ні",
+     "media": "bank/w/1.jpg",
+     "thumb": "bank/w/t1.jpg"
+    },
+    {
+     "id": "w2",
+     "title": "Нове повідомлення",
+     "media": "bank/w/2.jpg",
+     "thumb": "bank/w/t2.jpg"
+    },
+    {
+     "id": "w3",
+     "title": "Перше враження — це сайт",
+     "media": "bank/w/3.jpg",
+     "thumb": "bank/w/t3.jpg"
+    },
+    {
+     "id": "w4",
+     "title": "Створюю сайт разом",
+     "media": "bank/w/4.jpg",
+     "thumb": "bank/w/t4.jpg"
+    },
+    {
+     "id": "w5",
+     "title": "Сайт — ваш найкращий менеджер",
+     "media": "bank/w/5.jpg",
+     "thumb": "bank/w/t5.jpg"
+    },
+    {
+     "id": "w6",
+     "title": "До і після",
+     "media": "bank/w/6.jpg",
+     "thumb": "bank/w/t6.jpg"
+    }
+   ]
+  }
+ ],
+ "photos": [
+  "black-notebook.jpg",
+  "bw-lake.jpg",
+  "cafe-notebook.jpg",
+  "cut-yellow.png",
+  "desk.jpg",
+  "gallery.jpg",
+  "glasses-laptop.jpg",
+  "lake-glasses.jpg",
+  "lamp-table.jpg",
+  "macbook-hands.jpg",
+  "palace-coat.jpg",
+  "palace-hat.jpg",
+  "palace-sun.jpg",
+  "park-daffodils.jpg",
+  "park-hair.jpg",
+  "park-portrait.jpg",
+  "selfie-bus.jpg",
+  "sunset.jpg",
+  "yellow-glasses.jpg"
+ ]
+}
