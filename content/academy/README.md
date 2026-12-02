@@ -1,0 +1,49 @@
+# content/academy — Академія Stackup
+
+Розділ адмінки «Стратегія → Академія» (`academy.js`, `academy.css`). Щодня один новий урок на 15–30 хвилин.
+
+- `curriculum.json` — програма: `tracks[{id,name,tone,about}]` (tone: blue|peach|rose|mint|lav|stone|sky), `plan[{topic,track,title,focus}]` у порядку публікації, `start`.
+- `index.json` — опубліковані уроки: `lessons[{id,n,topic,track,date,title,subtitle,minutes,level}]`.
+- `lessons/<id>.json` — урок (id `a001`, `a002`…):
+
+```json
+{
+ "id": "a002", "n": 2, "topic": "mkt-01", "track": "mkt", "date": "YYYY-MM-DD",
+ "minutes": 25, "level": "Основа | Поглиблено | Практика",
+ "title": "…", "subtitle": "одне речення",
+ "goals": ["Після уроку ти зможеш …"],
+ "prep": {"minutes": 8, "items": [{"kind": "watch|read|listen", "title", "source", "url": "https://…", "minutes", "why"}]},
+ "slides": [ … ],
+ "summary": ["конспект, 5–7 пунктів"],
+ "glossary": [{"term", "en", "meaning", "example"}],
+ "quiz": [{"q", "options": ["…"], "answer": 0, "why"}],
+ "homework": {"minutes": 15, "tasks": [{"title", "text", "deliverable"}], "review": "…"},
+ "sources": [{"title", "url"}]
+}
+```
+
+## Типи слайдів (візуал малює код, тексти — дані)
+
+| type | поля | що показує |
+|---|---|---|
+| cover | kicker, title, text | обкладинка з градієнтом |
+| case | title, company, text, question, reveal | кейс-метод: ситуація → «твоє рішення?» → кнопка «що сталося насправді» |
+| idea | title, text | одна велика думка |
+| compare | title, left{title,items[]}, right{title,items[]} | два стовпці «VS», правий підсвічений |
+| list | title, items[] | великі номери 01 02 03 |
+| steps | title, items[] | чек-лист з галочками |
+| quote | text, translation, author | цитата |
+| stat | value, label, note | велика цифра |
+| bars | title, data[{label,value}], unit, suffix, note | горизонтальна діаграма |
+| matrix | title, x, y, cells[4]{title,text} | матриця 2×2 (верхні дві підсвічені) |
+| cycle | title, center, steps[] (4–8), note | коло з вузлами |
+| funnel | title, steps[{label,value,note}] | воронка |
+| pyramid | title, levels[{label,note}] (згори вниз) | піраміда |
+| timeline | title, steps[{when,what}] (3–6) | часова шкала |
+| equation | title, parts["LTV","=","чек","×","кількість"], note | формула |
+| dialog | title, lines[{who: client|bad|good|you, text}] | діалог з клієнтом: як не варто / як краще |
+| term | term, en, meaning, example | слово з мови індустрії |
+| question | title, text | пауза «подумай» |
+
+У тексті можна `**жирний**` (підсвічується кольором напряму). Ніякого HTML.
+Прогрес, відповіді на тест і домашку адмінка зберігає на пристрої Лани.

@@ -186,9 +186,9 @@ function taskSubnav() {
 }
 // Стратегія: вкладки, згруповані за змістом
 function stratSubnav() {
-  const I = { trends: '✺', dates: '▤', clients: '◎', week: '◷', market: '◈', learn: '✎' }, L = Object.fromEntries(STABS);
+  const I = { trends: '✺', dates: '▤', clients: '◎', week: '◷', market: '◈', learn: '✎', basics: '❏' }, L = Object.fromEntries(STABS);
   const b = k => `<button type="button" data-stab="${k}" aria-pressed="${stab === k}"><span class="ico">${I[k]}</span>${esc(L[k])}</button>`;
-  return `<div class="sn-h">Стратегія</div><div class="sn-g mono">ЩОДНЯ</div>${b('trends')}${b('dates')}<div class="sn-g mono">РІСТ</div>${b('clients')}${b('week')}${b('market')}<div class="sn-g mono">НАВЧАННЯ</div>${b('learn')}`;
+  return `<div class="sn-h">Стратегія</div><div class="sn-g mono">ЩОДНЯ</div>${b('trends')}${b('dates')}<div class="sn-g mono">РІСТ</div>${b('clients')}${b('week')}${b('market')}<div class="sn-g mono">НАВЧАННЯ</div>${b('learn')}${b('basics')}`;
 }
 // Огляд і Налаштування: перехід до блоків сторінки
 function jumpSubnav(title, root) {
@@ -658,7 +658,7 @@ const validEmail = e => /^[^\s@<>"'(),;:\\]+@[^\s@<>"'(),;:\\]+\.[a-z]{2,}$/i.te
 function renderMail() { if (window.StackupMail) window.StackupMail.render(); }
 
 /* ---------- стратегія ---------- */
-const STABS = [['trends', 'Тренди дня'], ['clients', 'Пошук клієнтів'], ['week', 'Стратегія тижня'], ['market', 'Ринок і конкуренти'], ['learn', 'Навчання'], ['dates', 'Свята і можливості']];
+const STABS = [['trends', 'Тренди дня'], ['clients', 'Пошук клієнтів'], ['week', 'Стратегія тижня'], ['market', 'Ринок і конкуренти'], ['learn', 'Академія'], ['basics', 'Базові уроки'], ['dates', 'Свята і можливості']];
 let stab = store.get('stackup-hub-stab', 'trends');
 const learnDone = () => store.get('stackup-learn-done', {});
 const text = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
@@ -690,7 +690,8 @@ function renderStrategy() {
   const I = insights || {};
   const tabs = STABS.map(([k, l]) => `<button type="button" role="tab" data-stab="${k}" aria-selected="${stab === k}">${l}</button>`).join('');
   let body = '';
-  if (!insights && stab !== 'dates') body = '<p class="empty big">Звіти ще готуються. Перший з’явиться тут найближчим часом.</p>';
+  if (stab === 'learn') body = '<div id="academy"></div>';
+  else if (!insights && stab !== 'dates') body = '<p class="empty big">Звіти ще готуються. Перший з’явиться тут найближчим часом.</p>';
   else if (stab === 'trends') {
     const list = I.trends || [];
     body = list.length ? list.slice(0, 14).map((d, k) => `<section class="panel tr-day${k ? '' : ' fresh'}"><div class="panel-h"><h2>${esc(d.title)}</h2><span class="mono">${esc(dayName(d.date + 'T12:00:00').toUpperCase())}</span></div>${d.summary ? `<p class="lib-note">${text(d.summary)}</p>` : ''}
@@ -715,7 +716,7 @@ function renderStrategy() {
       ${(m.gaps || []).length ? `<section class="panel"><div class="panel-h"><h2>Де ми можемо виграти</h2></div>${ul(m.gaps)}</section>` : ''}
       ${m.positioning ? `<section class="panel acid-p"><div class="panel-h"><h2>Наше позиціювання</h2></div><p class="big-quote">${text(m.positioning)}</p></section>` : ''}
       ${(m.sources || []).length ? `<p class="mono v-hint">ДЖЕРЕЛА: ${m.sources.map(esc).join(' · ')}</p>` : ''}`;
-  } else if (stab === 'learn') {
+  } else if (stab === 'basics') {
     const L = I.lessons || [], done = learnDone(), n = L.filter(l => done[l.id]).length;
     body = `<section class="panel"><div class="panel-h"><h2>Бізнес і маркетинг без болю</h2><span class="mono">${n} / ${L.length} ПРОЙДЕНО</span></div><p class="lib-note">${text(I.learnIntro || 'Короткі уроки по 5–10 хвилин. Кожен закінчується однією дією для Stackup.')}</p><div class="lr-bar"><i style="width:${L.length ? Math.round(n / L.length * 100) : 0}%"></i></div></section>
       ${L.map((l, k) => `<details class="panel lesson${done[l.id] ? ' done' : ''}"${!done[l.id] && L.findIndex(x => !done[x.id]) === k ? ' open' : ''}><summary><span class="mono">${String(k + 1).padStart(2, '0')} · ${esc(String(l.module || '').toUpperCase())} · ${esc(l.minutes || 5)} ХВ</span><b>${esc(l.title)}</b>${done[l.id] ? '<i class="pill mint">ПРОЙДЕНО</i>' : ''}</summary>
@@ -727,6 +728,7 @@ function renderStrategy() {
     body = list.length ? Object.entries(byMonth).map(([k, l]) => `<section class="panel"><div class="panel-h"><h2>${esc(fmt(k + '-15T12:00:00', { month: 'long', year: 'numeric' }))}</h2><span class="mono">${l.length}</span></div><ul class="evs">${l.map(evRow).join('')}</ul></section>`).join('') : '<p class="empty big">Календар свят ще не завантажено.</p>';
   }
   $('#secStrategy').innerHTML = head('Стратегія', insights && insights.updated ? 'ОНОВЛЕНО ' + esc(when(insights.updated).toUpperCase()) : 'ГОТУЄ CLAUDE') + `<div class="ctabs" role="tablist">${tabs}</div>${body}`;
+  const ac = $('#academy'); if (ac && window.StackupAcademy) window.StackupAcademy.mount(ac, { toast: C.toast, saveTask });
 }
 
 /* ---------- огляд: задачі, свята, тренд ---------- */
