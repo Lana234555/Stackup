@@ -33,7 +33,7 @@ let libOnly = store.get('stackup-hub-lib', 'all');
 let manifest = { items: [] }, library = null, state = {}, ig = { connected: false }, ai = { connected: false }, loaded = false, busy = false, open = null, slide = 0, month = null, pollT = null, ed = null;
 let tasks = [], tasksLoaded = false, insights = null, cal = null, growth = null;
 let bankData = null, bankSel = [], requests = [], github = { connected: false }, rq = null;
-const RQ_CHANGES = [['colors', 'Інші кольори'], ['photo', 'З моїм фото'], ['nophoto', 'Без фото'], ['minimal', 'Мінімалізм'], ['bright', 'Яскравіше'], ['dark', 'Темніше'], ['stickers', 'Мої стікери'], ['type', 'Інший шрифт'], ['layout', 'Інша композиція']];
+const RQ_CHANGES = [['copy', 'Новий текст на картинці'], ['colors', 'Інші кольори'], ['photo', 'З моїм фото'], ['nophoto', 'Без фото'], ['minimal', 'Мінімалізм'], ['bright', 'Яскравіше'], ['dark', 'Темніше'], ['stickers', 'Мої стікери'], ['type', 'Інший шрифт'], ['layout', 'Інша композиція']];
 
 /* ---------- дані ---------- */
 async function fetchJson(u) { const r = await fetch(u + (u.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store', credentials: 'omit' }); if (!r.ok) throw new Error('http ' + r.status); return r.json(); }
@@ -349,11 +349,12 @@ function bankView() {
   const rqList = reqs.length ? `<details class="panel bk-reqs"${requests.some(r => !reqDone(r)) ? ' open' : ''}><summary><b>Мої запити до Claude</b><span class="mono">${requests.filter(r => !reqDone(r)).length} В РОБОТІ</span></summary>
     ${reqs.map(r => `<div class="bk-rq"><span class="pill ${reqDone(r) ? 'mint' : 'peach'}">${reqDone(r) ? 'Готово' : 'Малюю'}</span><div><b>${esc(r.items.map(titleOf).join(', '))}</b><small class="mono">${esc(when(r.created).toUpperCase())} · ${r.count} ВАР. · ${r.keep === 'topic' ? 'ЛИШЕ ТЕМА' : 'ТЕКСТ І ТЕМА'}${r.changes.length ? ' · ' + esc(r.changes.map(c => (RQ_CHANGES.find(x => x[0] === c) || [, c])[1]).join(', ').toUpperCase()) : ''}</small>${r.wish ? `<small>«${esc(r.wish)}»</small>` : ''}</div>${!reqDone(r) && r.gh !== 'ok' ? `<button type="button" class="link mono" data-rqcopy="${esc(r.id)}">СКОПІЮВАТИ ДЛЯ CLAUDE</button>` : ''}</div>`).join('')}</details>` : '';
   const n = bankSel.length;
-  return `<p class="bk-lead">Обери пости, які відгукуються. <b>Взяти в план</b> — пост іде на затвердження як є${ai.connected ? ', підпис напише Claude' : ''}. <b>Переробити під мене</b> — зберігаю тему й текст, а Claude малює нові варіанти візуалу, з яких обереш.</p>
+  return `<p class="bk-lead">Обери пости, які відгукуються. <b>Взяти в план</b> — пост іде на затвердження як є${ai.connected ? ', підпис напише Claude' : ''}. <b>Переробити під мене</b> — зберігаю тему й текст, а Claude малює нові варіанти візуалу, з яких обереш. <b>Переписати текст</b> — та сама тема, але Claude пише новий текст на картинці.</p>
     ${rqList}${rows}
     <div class="bk-bar${n ? ' in' : ''}" aria-live="polite"><span><b>${n}</b> <span class="mono">ОБРАНО${n > 9 ? ' · МАКСИМУМ 9' : ''}</span></span>
       <button type="button" class="link mono" data-bclear>СКИНУТИ</button>
       <button type="button" class="button ghost sm" data-badopt${n && n <= 9 ? '' : ' disabled'}><b>Взяти в план як є</b><span>✓</span></button>
+      <button type="button" class="button ghost sm" data-brqtext${n && n <= 9 ? '' : ' disabled'}><b>Переписати текст</b><span>✎</span></button>
       <button type="button" class="button primary sm" data-brq${n && n <= 9 ? '' : ' disabled'}><b>Переробити під мене</b><span>✱</span></button></div>`;
 }
 async function adoptBank() {
@@ -376,8 +377,8 @@ async function adoptBank() {
   finally { busy = false; }
 }
 /* вікно «Переробити візуал» */
-function openRq(ids) {
-  rq = { ids, keep: 'text', changes: [], wish: '', count: 3 };
+function openRq(ids, opt) {
+  rq = { ids, keep: 'text', changes: [], wish: '', count: 3, ...(opt || {}) };
   let box = $('#rqBox'); if (!box) { box = document.createElement('div'); box.id = 'rqBox'; box.className = 'rq-wrap'; document.body.appendChild(box); }
   renderRq(); box.hidden = false; document.documentElement.classList.add('noscroll'); setTimeout(() => { const w = $('#rqWish'); w && w.focus(); }, 50);
 }
@@ -387,7 +388,7 @@ function renderRq() {
   if (!rq) return;
   const its = rq.ids.map(rqItem).filter(Boolean);
   $('#rqBox').innerHTML = `<div class="rq" role="dialog" aria-modal="true" aria-labelledby="rqH">
-    <div class="rq-top"><h2 id="rqH">✱ Переробити візуал</h2><button type="button" class="icon-btn" data-rqclose aria-label="Закрити">×</button></div>
+    <div class="rq-top"><h2 id="rqH">${rq.changes.includes('copy') ? '✎ Переписати текст на картинці' : '✱ Переробити візуал'}</h2><button type="button" class="icon-btn" data-rqclose aria-label="Закрити">×</button></div>
     <div class="rq-items">${its.map(x => `<figure><img src="${esc(path((x.thumbs || x.media || [])[0]))}" alt=""><figcaption>${esc(x.title)}</figcaption></figure>`).join('')}</div>
     <p class="v-label mono">ЩО ЗБЕРЕГТИ</p>
     <div class="rq-seg" role="radiogroup">${[['text', 'Тему і текст', 'слово в слово'], ['topic', 'Лише тему', 'текст можна переписати']].map(([k, l, h]) => `<button type="button" role="radio" aria-checked="${rq.keep === k}" data-rqkeep="${k}"><b>${l}</b><small>${h}</small></button>`).join('')}</div>
@@ -425,31 +426,47 @@ async function sendRq() {
 function bankZoom(id) {
   const b = (bankData.sets || []).flatMap(s => s.items.map(x => ({ ...x, set: s }))).find(x => x.id === id); if (!b) return;
   let z = $('#bkZoom'); if (!z) { z = document.createElement('div'); z.id = 'bkZoom'; z.className = 'bk-zoomer'; document.body.appendChild(z); }
-  z.innerHTML = `<figure><img src="${esc(path(b.media))}" alt="${esc(b.title)}"><figcaption><b>${esc(b.title)}</b><span class="mono">${esc(b.set.title.toUpperCase())}</span><button type="button" class="button ${bankSel.includes(id) ? 'ghost' : 'primary'} sm" data-bpick="${esc(id)}" data-bzclose><b>${bankSel.includes(id) ? 'Зняти вибір' : 'Обрати'}</b><span>✓</span></button></figcaption></figure>`;
+  z.innerHTML = `<figure><img src="${esc(path(b.media))}" alt="${esc(b.title)}"><figcaption><b>${esc(b.title)}</b><span class="mono">${esc(b.set.title.toUpperCase())}</span><button type="button" class="button ${bankSel.includes(id) ? 'ghost' : 'primary'} sm" data-bpick="${esc(id)}" data-bzclose><b>${bankSel.includes(id) ? 'Зняти вибір' : 'Обрати'}</b><span>✓</span></button><button type="button" class="button ghost sm" data-bztext="${esc(id)}"><b>Переписати текст</b><span>✎</span></button></figcaption></figure>`;
   z.hidden = false;
 }
+const TEXT_RQ = { keep: 'topic', changes: ['copy'] };
+function varTiles(x) {
+  const orig = (allRaw().find(a => a.id === x.id) || x);
+  return [{ id: '', label: 'Оригінал', thumb: (orig.thumbs || orig.media || [])[0], n: (orig.media || []).length }].concat((x.variants || []).map((y, k) => ({ id: y.id, label: y.label || 'Варіант ' + (k + 1), thumb: (y.thumbs && y.thumbs[0]) || y.media[0], n: y.media.length })));
+}
+/* попередній перегляд варіанта: нічого не зберігає, поки не натиснеш «Обрати» */
+function withVariant(x, vid) {
+  const raw = allRaw().find(a => a.id === x.id) || x, vr = (x.variants || []).find(v => v.id === vid);
+  const bm = vr ? vr.media : raw.media || [], bt = vr ? (vr.thumbs && vr.thumbs.length ? vr.thumbs : vr.media) : raw.thumbs || bm;
+  return { ...x, baseMedia: bm, baseThumbs: bt, order: range(bm.length) };
+}
+const previewOf = x => ed && ed.id === x.id && ed.pv != null && ed.pv !== (x.variant || '') ? ed.pv : null;
 function variantsBlock(x, locked) {
   const pend = pendingFor(x.id);
   const v = x.variants || [];
-  const orig = (allRaw().find(a => a.id === x.id) || x);
-  const tiles = [{ id: '', label: 'Оригінал', thumb: (orig.thumbs || orig.media || [])[0] }].concat(v.map((y, k) => ({ id: y.id, label: y.label || 'Варіант ' + (k + 1), thumb: (y.thumbs && y.thumbs[0]) || y.media[0] })));
-  return `${v.length ? `<p class="v-label mono">ВАРІАНТИ ВІЗУАЛУ <em>${v.length} ВІД CLAUDE</em></p>
-    <div class="v-vars">${tiles.map(t => `<button type="button" data-variant="${esc(t.id)}" aria-pressed="${(x.variant || '') === t.id}"${locked ? ' disabled' : ''}><img src="${esc(path(t.thumb))}" alt="" loading="lazy"><span>${esc(t.label)}</span></button>`).join('')}</div>` : ''}
+  const tiles = varTiles(x), pv = previewOf(x), cur = pv != null ? pv : (x.variant || '');
+  const pt = pv != null && tiles.find(t => t.id === pv);
+  return `${v.length ? `<p class="v-label mono">ВАРІАНТИ ВІЗУАЛУ <em>${v.length} ВІД CLAUDE · НАТИСНИ, ЩОБ ПОДИВИТИСЬ</em></p>
+    <div class="v-vars">${tiles.map(t => `<button type="button" data-variant="${esc(t.id)}" aria-pressed="${cur === t.id}"${(x.variant || '') === t.id ? ' class="chosen"' : ''}><img src="${esc(path(t.thumb))}" alt="" loading="lazy"><span>${esc(t.label)}${t.n > 1 ? ' · ' + t.n : ''}</span>${(x.variant || '') === t.id ? '<i class="mono">ОБРАНО</i>' : ''}</button>`).join('')}</div>
+    ${pt ? `<div class="v-pv"><p><span class="mono">ПЕРЕГЛЯДАЄШ</span><b>${esc(pt.label)}</b>${locked ? ' Пост уже опубліковано, змінити візуал не можна.' : ' Поки що нічого не змінено.'}</p>
+      ${locked ? '' : `<div class="v-acts"><button type="button" class="button primary sm" data-vpick="approve"><b>Затвердити цей варіант</b><span>✓</span></button><button type="button" class="button ghost sm" data-vpick="edit"><b>Обрати без затвердження</b><span>✎</span></button></div>`}
+      <button type="button" class="link mono" data-vpick="cancel">ПОВЕРНУТИСЯ ДО ОБРАНОГО</button></div>` : ''}` : ''}
     ${pend.length ? `<p class="v-note"><span class="mono">✱ CLAUDE МАЛЮЄ НОВІ ВАРІАНТИ</span>Запит від ${esc(when(pend[0].created))}. Коли будуть готові, прийде сповіщення.</p>` : ''}
     ${locked || x.kind === 'reel' ? '' : `<button type="button" class="button ghost sm v-redo" data-rqopen="${esc(x.id)}"><b>Переробити візуал з ШІ</b><span>✱</span></button>`}`;
 }
 
 /* ---------- перегляд публікації ---------- */
 function startEdit(x) { const n = x.baseMedia.length; ed = { id: x.id, order: x.order.concat(range(n).filter(i => !x.order.includes(i))), off: {} }; range(n).forEach(i => { if (!x.order.includes(i)) ed.off[i] = 1; }); }
-function openItem(id) { markSeen([id]); open = id; slide = 0; ed = null; renderViewer(); $('#viewer').hidden = false; document.documentElement.classList.add('noscroll'); requestAnimationFrame(() => $('#viewer').classList.add('in')); }
+function openItem(id) { markSeen([id]); rwUndo = null; open = id; slide = 0; ed = null; renderViewer(); $('#viewer').hidden = false; document.documentElement.classList.add('noscroll'); requestAnimationFrame(() => $('#viewer').classList.add('in')); }
 function closeItem() { open = null; $('#viewer').classList.remove('in'); document.documentElement.classList.remove('noscroll'); setTimeout(() => { if (!open) { $('#viewer').hidden = true; $('#viewer').innerHTML = ''; } }, 220); renderAll(); }
 function renderViewer() {
   const x = items().find(i => i.id === open); if (!x) return closeItem();
   if (!ed || ed.id !== x.id) startEdit(x);
   const locked = ['published', 'publishing'].includes(x.status);
-  const canOrder = !locked && x.kind !== 'reel' && x.baseMedia.length > 1;
-  const ordIdx = canOrder ? ed.order : x.order;
-  const media = ordIdx.map(i => x.baseMedia[i]), thumbsAll = ordIdx.map(i => x.baseThumbs[i] || x.baseMedia[i]), n = media.length;
+  const pv = previewOf(x), vx = pv != null ? withVariant(x, pv) : x;
+  const canOrder = pv == null && !locked && x.kind !== 'reel' && x.baseMedia.length > 1;
+  const ordIdx = canOrder ? ed.order : vx.order;
+  const media = ordIdx.map(i => vx.baseMedia[i]), thumbsAll = ordIdx.map(i => vx.baseThumbs[i] || vx.baseMedia[i]), n = media.length;
   slide = Math.max(0, Math.min(slide, n - 1));
   const off = canOrder && ed.off[ordIdx[slide]];
   const stage = x.kind === 'reel' && x.video
@@ -461,7 +478,7 @@ function renderViewer() {
   const all = items(), i = all.findIndex(a => a.id === x.id);
   $('#viewer').innerHTML = `<div class="v-in" role="dialog" aria-modal="true" aria-label="${esc(x.title)}">
     <div class="v-stage k-${esc(x.kind)}">
-      <div class="v-frame">${stage}
+      <div class="v-frame">${stage}${pv != null ? `<span class="v-pvtag mono">ПЕРЕГЛЯД · ${esc((varTiles(x).find(t => t.id === pv) || {}).label || '')}</span>` : ''}
         ${n > 1 && x.kind !== 'reel' ? `<button type="button" class="v-arrow l" data-slide="-1" aria-label="Назад"${slide ? '' : ' disabled'}>‹</button><button type="button" class="v-arrow r" data-slide="1" aria-label="Далі"${slide < n - 1 ? '' : ' disabled'}>›</button>` : ''}
       </div>
       ${n > 1 && x.kind !== 'reel' ? `<div class="v-dots">${media.map((_, k) => `<button type="button" data-goto="${k}" aria-label="Кадр ${k + 1}"${k === slide ? ' aria-current="true"' : ''}></button>`).join('')}</div>
@@ -479,6 +496,7 @@ function renderViewer() {
       ${x.status === 'published' ? `<p class="v-note mint"><span class="mono">ОПУБЛІКОВАНО ${esc(when(x.st.publishedAt).toUpperCase())}</span>${safeHttp(x.st.permalink) ? `<a href="${esc(x.st.permalink)}" target="_blank" rel="noopener noreferrer">Відкрити в Instagram ↗</a>` : 'Готово.'}${x.highlight ? ` Додай ці сторіс у хайлайт «${esc(x.highlight)}» у застосунку Instagram.` : ''}</p>` : ''}
       ${x.kind !== 'stories' ? `<label class="v-label mono" for="vCaption">ПІДПИС <em id="capLen">${draftCap.length} / 2200</em></label>
       <textarea id="vCaption" data-id="${esc(x.id)}" rows="9" maxlength="2200"${locked ? ' readonly' : ''}>${esc(draftCap)}</textarea>
+      ${locked ? '' : `<div class="v-rw"><span class="mono">✱ ПЕРЕПИСАТИ З CLAUDE</span>${RW_MODES.map(([k, l]) => `<button type="button" data-rw="${k}">${l}</button>`).join('')}${rwUndo && rwUndo.id === x.id ? '<button type="button" class="link mono" data-rwundo>↶ ПОВЕРНУТИ ПОПЕРЕДНІЙ</button>' : ''}</div>`}
       <button type="button" class="link mono" id="copyCap">КОПІЮВАТИ ПІДПИС</button>` : `<p class="v-label mono">СТОРІС ВИЙДУТЬ ПО ЧЕРЗІ, КАДР ЗА КАДРОМ</p>`}
       ${locked ? '' : `<label class="v-label mono" for="vAt">ДАТА І ЧАС ПУБЛІКАЦІЇ ${x.proposedAt && !x.at ? '<em>ПРОПОНУЮ ' + esc(when(x.proposedAt).toUpperCase()) + '</em>' : ''}</label>
       <input type="datetime-local" id="vAt" data-id="${esc(x.id)}" value="${esc(draftAt)}">
@@ -495,19 +513,50 @@ function renderViewer() {
     </div>
   </div>`;
 }
-function viewerAct(op) {
+/* «Переписати з Claude»: текст підставляється в поле, зберігається лише коли натиснеш «Зберегти» або «Затвердити» */
+const RW_MODES = [['fresh', 'Новий варіант'], ['short', 'Коротше'], ['live', 'Живіше'], ['hook', 'Сильніший гачок'], ['sell', 'Продаючий'], ['en', 'English']];
+let rwUndo = null, rwBusy = false;
+async function rewriteCaption(mode) {
+  const x = items().find(i => i.id === open), box = $('#vCaption'); if (!x || !box || rwBusy) return;
+  if (!ai.connected && !C.demo) return C.toast('<span class="mono">CLAUDE</span> <b>Claude ще не підключено (Налаштування → Claude).</b>', 6000);
+  rwBusy = true; const before = box.value;
+  $$('#viewer [data-rw]').forEach(b => { b.disabled = true; if (b.dataset.rw === mode) b.classList.add('busy'); });
+  try {
+    let cap;
+    if (C.demo) { await new Promise(ok => setTimeout(ok, 700)); cap = demoRewrite(mode, before, x); }
+    else cap = (await C.call({ action: 'contentRewrite', id: x.id, mode, caption: before, variant: previewOf(x) != null ? previewOf(x) : x.variant })).caption;
+    if (!cap) throw new Error('empty');
+    rwUndo = { id: x.id, text: before };
+    box.value = cap; renderViewer();
+    C.toast('<span class="mono">CLAUDE</span> <b>Новий підпис у полі. Збережи або затверди, якщо подобається.</b>', 5000);
+  } catch (e) { C.toast('<span class="mono">ПОМИЛКА</span> <b>' + esc(e.message === 'too many requests' ? 'Забагато запитів до Claude, спробуй за годину.' : 'Claude не відповів. Спробуй ще раз.') + '</b>', 6000); renderViewer(); }
+  finally { rwBusy = false; }
+}
+function demoRewrite(mode, cur, x) {
+  const t = x.title || 'цей пост';
+  return { fresh: 'Сайт, який працює, поки ти спиш ✨\n\n' + t + ' — про те, як дрібниці вирішують, чи напише клієнт.\n\nПишіть «САЙТ» у Direct, покажемо, що можна покращити вже цього тижня.\n\n#stackup #вебдизайн #сайтпідключ #малийбізнес',
+    short: t + '. Коротко: гарний сайт = більше заявок.\nПишіть у Direct 👋\n\n#stackup #вебдизайн',
+    live: 'Чесно? Ми теж колись думали, що «і так норм» 😅\n\n' + (cur || t) .split('\n')[0] + '\n\nНапиши нам, поговоримо по-людськи.\n\n#stackup #вебстудія',
+    hook: 'Стоп. Твій сайт втрачає клієнтів прямо зараз.\n\n' + (cur || t).split('\n').slice(1).join('\n'),
+    sell: 'Клієнти йдуть з сайту за 3 секунди? Ми це виправляємо.\n\nStackup робить сайти, які продають: швидкі, зрозумілі, з чіткою кнопкою «Замовити».\n\nНапиши «АУДИТ» у Direct, і ми безкоштовно покажемо 5 точок росту.\n\n#stackup #сайтпідключ #продажі #вебдизайн',
+    en: 'Your website should work as hard as you do.\n\n' + t + ' — small details decide whether a client reaches out.\n\nDM us “SITE” and we’ll show what to fix this week.\n\n#stackup #webdesign #smallbusiness' }[mode] || cur;
+}
+function viewerAct(op, variant) {
   const x = items().find(i => i.id === open); if (!x) return;
+  if (variant == null && previewOf(x) != null && op !== 'changes' && op !== 'skip' && op !== 'review') variant = previewOf(x); // що бачиш, те й затверджуєш
   const cap = $('#vCaption') ? $('#vCaption').value : undefined;
   const capOut = cap == null ? undefined : cap.trim() === x.baseCaption.trim() ? '' : cap; // '' = підпис від Claude
   const tv = $('#vTitle') ? $('#vTitle').value.trim() : undefined;
   const titleOut = tv == null ? undefined : !tv || tv === x.baseTitle ? '' : tv;
   let slidesOut;
-  if (ed && ed.id === x.id && x.kind !== 'reel' && x.baseMedia.length > 1) {
+  if (variant != null) slidesOut = ''; // у варіанта свої кадри, всі по порядку
+  else if (ed && ed.id === x.id && x.kind !== 'reel' && x.baseMedia.length > 1) {
     const inc = ed.order.filter(i => !ed.off[i]);
     if (!inc.length) return C.toast('<b>Залиш хоча б один кадр.</b>');
     slidesOut = inc.join(',') === range(x.baseMedia.length).join(',') ? '' : inc.join(',');
   }
   const edits = { caption: capOut, title: titleOut, slides: slidesOut };
+  if (variant != null) edits.variant = variant;
   if (op === 'approve') {
     const v = $('#vAt').value, d = new Date(v);
     if (!v || isNaN(d)) return C.toast('<b>Вкажіть дату і час.</b>');
@@ -933,6 +982,7 @@ document.addEventListener('click', e => {
   const lj = t.closest('[data-libjump]'); if (lj) { e.preventDefault(); const target = document.getElementById('lib-' + lj.dataset.libjump); if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   const cl = t.closest('[data-copylink]'); if (cl) { e.preventDefault(); const u = location.origin + cl.dataset.copylink; navigator.clipboard && navigator.clipboard.writeText(u).then(() => C.toast('<span class="mono">СКОПІЙОВАНО</span> <b>' + esc(u) + '</b>')); return; }
   const px = t.closest('[data-proxy]'); if (px) { const b = document.getElementById(px.dataset.proxy); if (b) b.click(); return; }
+  const bzt = t.closest('[data-bztext]'); if (bzt) { $('#bkZoom').hidden = true; openRq(['bank-' + bzt.dataset.bztext], TEXT_RQ); return; }
   if (t.closest('#bkZoom')) { const p = t.closest('[data-bpick]'); if (p) { const id = p.dataset.bpick; bankSel = bankSel.includes(id) ? bankSel.filter(x => x !== id) : bankSel.concat(id); renderContent(); } $('#bkZoom').hidden = true; return; }
   if (t.closest('#rqBox')) {
     if (t.closest('[data-rqclose]') || t.id === 'rqBox') { closeRq(); return; }
@@ -948,10 +998,16 @@ document.addEventListener('click', e => {
   if (t.closest('[data-bclear]')) { bankSel = []; renderContent(); return; }
   if (t.closest('[data-badopt]')) { adoptBank(); return; }
   if (t.closest('[data-brq]')) { openRq(bankSel.map(b => 'bank-' + b)); return; }
+  if (t.closest('[data-brqtext]')) { openRq(bankSel.map(b => 'bank-' + b), TEXT_RQ); return; }
   const rc = t.closest('[data-rqcopy]'); if (rc) { const r = requests.find(x => x.id === rc.dataset.rqcopy); if (r && navigator.clipboard) navigator.clipboard.writeText(rqText(r)).then(() => C.toast('<span class="mono">СКОПІЙОВАНО</span> <b>Встав це в чат зі мною.</b>')); return; }
   if (t.closest('#viewer')) {
     const ro = t.closest('[data-rqopen]'); if (ro) { openRq([ro.dataset.rqopen]); return; }
-    const va = t.closest('[data-variant]'); if (va) { const x = items().find(i => i.id === open); if (x && (x.variant || '') !== va.dataset.variant) { slide = 0; ed = null; act(x.id, 'edit', { variant: va.dataset.variant }).then(() => { ed = null; if (open) renderViewer(); }); } return; }
+    const va = t.closest('[data-variant]'); if (va) { const x = items().find(i => i.id === open); if (x) { if (!ed || ed.id !== x.id) startEdit(x); ed.pv = va.dataset.variant; slide = 0; renderViewer(); const f = $('#viewer .v-frame'); if (f && window.innerWidth < 900) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
+    const vp = t.closest('[data-vpick]'); if (vp) { const x = items().find(i => i.id === open); if (!x || !ed) return; const v = ed.pv, k = vp.dataset.vpick;
+      if (k === 'cancel' || v == null) { ed.pv = null; slide = 0; renderViewer(); return; }
+      const p = viewerAct(k, v); if (p && p.then) p.then(() => { ed = null; slide = 0; if (open) renderViewer(); }); return; }
+    const rw = t.closest('[data-rw]'); if (rw) { rewriteCaption(rw.dataset.rw); return; }
+    if (t.closest('[data-rwundo]')) { const x = items().find(i => i.id === open); if (rwUndo && x && rwUndo.id === x.id) { $('#vCaption').value = rwUndo.text; rwUndo = null; renderViewer(); } return; }
     if (t.closest('#vClose') || t === $('#viewer') || t.classList.contains('v-in')) { closeItem(); return; }
     const sl = t.closest('[data-slide]'); if (sl) { slide += +sl.dataset.slide; renderViewer(); return; }
     const go = t.closest('[data-goto]'); if (go) { slide = +go.dataset.goto; renderViewer(); return; }
