@@ -1,0 +1,40 @@
+{
+ "id": "bf-2026-post",
+ "dir": "bf-2026-post",
+ "prefix": "v1-",
+ "label": "Без фото: закреслені −50%",
+ "format": "post",
+ "frames": [
+  {
+   "eyebrow": "Black Friday · Stackup",
+   "h1": "Знижка",
+   "upper": true,
+   "size": 120,
+   "h2": "не врятує сайт.",
+   "hl": "peach",
+   "big": {
+    "text": "−50%",
+    "cross": true,
+    "font": 140,
+    "size": 320,
+    "x": 380
+   },
+   "body": "Замість знижки даруємо **аудит сайту**: 10 місць до 3 грудня.",
+   "bodyWidth": 900,
+   "button": "Напишіть «АУДИТ»",
+   "colors": [
+    "peach",
+    "sky"
+   ],
+   "stickers": [
+    [
+     "02-type-uk/01",
+     80,
+     700,
+     280,
+     -8
+    ]
+   ]
+  }
+ ]
+}

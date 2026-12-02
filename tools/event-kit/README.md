@@ -46,3 +46,27 @@ node tools/event-kit/make.js tools/event-kit/specs/<id>.json
 ```
 Скрипт пише `content/ig/<dir>/v4-01.jpg` і друкує запис для `variants` цієї публікації в `manifest.json`.
 Приклади: `specs/variants/bank-q8-v*.json`.
+
+## Фото: правило міксу (Лана, 2026-12-02)
+Пости й сторіс не мають бути всі на одному градієнтному фоні. Правило:
+- у кожній серії (сторіс, карусель, набір варіантів) щонайменше **кожен другий кадр з фото**, а розкладки фото різні;
+- фото підбираємо за темою: люди, процес, робота за ноутбуком → фото Лани з `content/bank/photos/`;
+  свята, ЗСУ, відключення, покупки, волонтери тощо → стокові з `content/bank/stock/` (автор і ліцензія в `credits.json`);
+- для ЗСУ лише українські військові; без водяних знаків і чужих логотипів;
+- **текст ніколи не на обличчі**: для портретів беремо `top`, `card`, `arch` або `split`.
+
+```jsonc
+"photo": {
+  "src": "content/bank/stock/zsu-soldier-smile.jpg",
+  "layout": "top",          // full (на весь кадр, за замовч.) | top | card | arch | split
+  "pos": "60% center",      // object-position
+  "dim": 0.2,               // затемнення
+  "h": 1120,                // top: висота фото; card/arch: w, h, x, y, rot; split: side "right"|"left", w
+  "credit": "Сухопутні війська ЗСУ · CC BY 4.0",   // обовʼязково для CC BY / CC BY-SA
+  "bw": false               // чорно-біле
+}
+```
+Нове стокове фото: Wikimedia Commons API (`commons.wikimedia.org/w/api.php`, generator=search, gsrnamespace=6,
+prop=imageinfo, iiprop=url|size|extmetadata), качати з `upload.wikimedia.org` розміром 1920px.
+Лише CC0, Public domain, CC BY, CC BY-SA. Зберегти в `content/bank/stock/<назва>.jpg` і додати запис у `credits.json`.
+Для CC BY / CC BY-SA також рядок «Фото: автор, ліцензія» в підписі до поста.
