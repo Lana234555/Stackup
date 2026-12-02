@@ -439,7 +439,21 @@
    "proposedAt": "2026-11-30T12:00:00+02:00",
    "series": "Свята і події",
    "event": "2026-11-27",
-   "created": "2026-11-28"
+   "created": "2026-11-28",
+   "variants": [
+    {
+     "id": "v1",
+     "label": "Без фото: закреслені −50%",
+     "media": [
+      "ig/bf-2026-post/v1-01.jpg"
+     ],
+     "thumbs": [
+      "ig/bf-2026-post/v1-t01.jpg"
+     ],
+     "request": "",
+     "created": "2026-12-02"
+    }
+   ]
   },
   {
    "id": "gt-2026-stories",
