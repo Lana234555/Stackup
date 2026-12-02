@@ -140,7 +140,8 @@ function setSec(s, tab) {
 function applySec() {
   $('#app').dataset.sec = sec;
   $$('.sec').forEach(el => { el.hidden = el.dataset.section !== sec; });
-  $$('[data-sec]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sec === sec && (!b.dataset.ctab || b.dataset.ctab === ctab || (b.dataset.ctab === 'review' && !['plan', 'grid'].includes(ctab))))));
+  const isLearn = ['learn', 'basics'].includes(stab);
+  $$('[data-sec]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.sec !== 'strategy' || !b.closest('.side-nav, .tabbar, .more-nav') || (b.dataset.stab === 'learn') === isLearn) && b.dataset.sec === sec && (!b.dataset.ctab || b.dataset.ctab === ctab || (b.dataset.ctab === 'review' && !['plan', 'grid'].includes(ctab))))));
   const r = byStatus('review').length, ch = byStatus('changes').length;
   $('#cntReview').textContent = r || ''; $('#tabReview').textContent = r || '';
   const nNew = C.leads().filter(C.isUnread).length; $('#tabNew').textContent = nNew || '';
@@ -200,8 +201,9 @@ function taskSubnav() {
 function stratSubnav() {
   const I = { trends: '✺', dates: '▤', clients: '◎', week: '◷', market: '◈', learn: '✎', basics: '❏' }, L = Object.fromEntries(STABS);
   const b = k => `<button type="button" data-stab="${k}" aria-pressed="${stab === k}"><span class="ico">${I[k]}</span>${esc(L[k])}</button>`;
+  if (['learn', 'basics'].includes(stab)) return `<div class="sn-h">Навчання</div><div class="sn-g mono">УРОКИ</div>${b('learn')}${b('basics')}`;
   const nav = stab === 'trends' && trDays().length ? `<div class="sn-tr">${trCal()}</div>` : '';
-  return `<div class="sn-h">Стратегія</div><div class="sn-g mono">ЩОДНЯ</div>${b('trends')}${nav}${b('dates')}<div class="sn-g mono">РІСТ</div>${b('clients')}${b('week')}${b('market')}<div class="sn-g mono">НАВЧАННЯ</div>${b('learn')}${b('basics')}`;
+  return `<div class="sn-h">Стратегія</div><div class="sn-g mono">ЩОДНЯ</div>${b('trends')}${nav}${b('dates')}<div class="sn-g mono">РІСТ</div>${b('clients')}${b('week')}${b('market')}`;
 }
 // Огляд і Налаштування: перехід до блоків сторінки
 function jumpSubnav(title, root) {
@@ -559,7 +561,7 @@ function openLib(gid, k) {
 /* ---------- налаштування ---------- */
 function renderSettings() {
   const exp = ig.tokenExp ? new Date(ig.tokenExp) : null;
-  $('#secSettings').innerHTML = head('Налаштування', '') + `<nav class="more-nav">${[['tasks', '☐', 'Задачі', 'Що зробити і коли'], ['strategy', '◎', 'Стратегія', 'Тренди, ринок, навчання'], ['mail', '✉', 'Розсилки', 'Листи клієнтам'], ['library', '❒', 'Матеріали', 'Бренд, логотипи, фото']].map(([k, i, l, d]) => `<button type="button" data-sec="${k}"><span>${i}</span><b>${l}</b><small>${d}</small></button>`).join('')}</nav><div class="set-grid">
+  $('#secSettings').innerHTML = head('Налаштування', '') + `<nav class="more-nav">${[['tasks', '☐', 'Задачі', 'Що зробити і коли'], ['strategy', '◎', 'Стратегія', 'Тренди, ринок, клієнти'], ['learn', '✎', 'Навчання', 'Урок щодня'], ['mail', '✉', 'Розсилки', 'Листи клієнтам'], ['library', '❒', 'Матеріали', 'Бренд, логотипи, фото']].map(([k, i, l, d]) => `<button type="button" ${k === 'learn' ? 'data-sec="strategy" data-stab="learn"' : `data-sec="${k}"`}><span>${i}</span><b>${l}</b><small>${d}</small></button>`).join('')}</nav><div class="set-grid">
     <section class="panel"><div class="panel-h"><h2>Claude в адмінці</h2>${ai.connected ? '<span class="pill mint">ПІДКЛЮЧЕНО</span>' : C.demo ? '<span class="pill line">ДЕМО</span>' : '<span class="pill peach">ПОТРІБЕН КЛЮЧ</span>'}</div>
       <p class="lib-note">Аналіз заявок, чернетки відповідей і нагадувань. Claude нічого не надсилає сам: чернетка з’являється в полі листа, а надсилаєш ти після підтвердження.</p>
       ${ai.connected ? '' : `<ol class="steps"><li>Зайди на console.anthropic.com, увійди і поповни баланс (вистачить $5–10 на місяці).</li><li>API keys → Create key, скопіюй ключ (починається з sk-ant-).</li><li>Google Apps Script → Project Settings → Script properties: <code>ANTHROPIC_KEY</code> = ключ.</li><li>Онови сторінку. Ключ не потрапляє в адмінку і в браузер.</li></ol>`}</section>
@@ -810,7 +812,7 @@ function renderStrategy() {
     const byMonth = {}; list.forEach(e => { const k = e.date.slice(0, 7); (byMonth[k] = byMonth[k] || []).push(e); });
     body = list.length ? Object.entries(byMonth).map(([k, l]) => `<section class="panel"><div class="panel-h"><h2>${esc(fmt(k + '-15T12:00:00', { month: 'long', year: 'numeric' }))}</h2><span class="mono">${l.length}</span></div><ul class="evs">${l.map(evRow).join('')}</ul></section>`).join('') : '<p class="empty big">Календар свят ще не завантажено.</p>';
   }
-  $('#secStrategy').innerHTML = head('Стратегія', insights && insights.updated ? 'ОНОВЛЕНО ' + esc(when(insights.updated).toUpperCase()) : 'ГОТУЄ CLAUDE') + `<div class="ctabs" role="tablist">${tabs}</div>${body}`;
+  $('#secStrategy').innerHTML = head(['learn', 'basics'].includes(stab) ? 'Навчання' : 'Стратегія', insights && insights.updated ? 'ОНОВЛЕНО ' + esc(when(insights.updated).toUpperCase()) : 'ГОТУЄ CLAUDE') + `<div class="ctabs" role="tablist">${tabs}</div>${body}`;
   const ac = $('#academy'); if (ac && window.StackupAcademy) window.StackupAcademy.mount(ac, { toast: C.toast, saveTask });
 }
 
@@ -848,7 +850,7 @@ document.addEventListener('click', e => {
   if ($('#app').hidden) return;
   const t = e.target;
   if (t.closest('#detail')) { detailClick(t); return; }
-  const s = t.closest('button[data-sec], a[data-sec]'); if (s) { e.preventDefault(); if (s.dataset.sec === 'content' && s.dataset.ctab) month = null; if (s.dataset.stab) { stab = s.dataset.stab; store.set('stackup-hub-stab', stab); } setSec(s.dataset.sec, s.dataset.ctab); return; }
+  const s = t.closest('button[data-sec], a[data-sec]'); if (s) { e.preventDefault(); if (s.dataset.sec === 'content' && s.dataset.ctab) month = null; if (s.dataset.stab) { stab = s.dataset.stab; store.set('stackup-hub-stab', stab); } else if (s.dataset.sec === 'strategy' && ['learn', 'basics'].includes(stab)) { stab = 'trends'; store.set('stackup-hub-stab', stab); } setSec(s.dataset.sec, s.dataset.ctab); return; }
   if (t.closest('.side-nav [data-view], .side-nav [data-quick], .kpis:not(.hub-kpis) [data-quick], #newBadge')) { if (sec !== 'leads') { sec = 'leads'; store.set('stackup-hub-sec', sec); applySec(); } return; }
   if (t.closest('#seenAll')) { markSeen(freshItems().map(x => x.id)); renderAll(); return; }
   const ct = t.closest('[data-ctab-only]'); if (ct) { ctab = ct.dataset.ctabOnly; store.set('stackup-hub-ctab', ctab); renderAll(); return; }
