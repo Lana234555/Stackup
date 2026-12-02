@@ -31,7 +31,7 @@ let sec = SECS.includes(new URLSearchParams(location.search).get('s')) ? new URL
 let ctab = store.get('stackup-hub-ctab', 'review');
 let libOnly = store.get('stackup-hub-lib', 'all');
 let manifest = { items: [] }, library = null, state = {}, ig = { connected: false }, ai = { connected: false }, loaded = false, busy = false, open = null, slide = 0, month = null, pollT = null, ed = null;
-let tasks = [], tasksLoaded = false, insights = null, cal = null;
+let tasks = [], tasksLoaded = false, insights = null, cal = null, growth = null;
 let bankData = null, bankSel = [], requests = [], github = { connected: false }, rq = null;
 const RQ_CHANGES = [['colors', 'Інші кольори'], ['photo', 'З моїм фото'], ['nophoto', 'Без фото'], ['minimal', 'Мінімалізм'], ['bright', 'Яскравіше'], ['dark', 'Темніше'], ['stickers', 'Мої стікери'], ['type', 'Інший шрифт'], ['layout', 'Інша композиція']];
 
@@ -55,8 +55,8 @@ async function loadTasks() {
   try { tasks = (await C.call({ action: 'tasks' })).items || []; tasksLoaded = true; } catch (e) { if (e.message === 'unauthorized') throw e; }
 }
 async function loadStatic() {
-  const [a, b] = await Promise.all([fetchJson(BASE + 'insights.json').catch(() => null), fetchJson(BASE + 'calendar.json').catch(() => null)]);
-  if (a) insights = a; if (b) cal = b;
+  const [a, b, g] = await Promise.all([fetchJson(BASE + 'insights.json').catch(() => null), fetchJson(BASE + 'calendar.json').catch(() => null), fetchJson(BASE + 'growth.json').catch(() => null)]);
+  if (a) insights = a; if (b) cal = b; if (g) growth = g;
 }
 async function act(id, op, extra) {
   if (busy) return; busy = true;
@@ -199,11 +199,11 @@ function taskSubnav() {
 }
 // Стратегія: вкладки, згруповані за змістом
 function stratSubnav() {
-  const I = { trends: '✺', dates: '▤', clients: '◎', week: '◷', market: '◈', learn: '✎', basics: '❏' }, L = Object.fromEntries(STABS);
+  const I = { trends: '✺', dates: '▤', free: '$', clients: '◎', week: '◷', market: '◈', learn: '✎', basics: '❏' }, L = Object.fromEntries(STABS);
   const b = k => `<button type="button" data-stab="${k}" aria-pressed="${stab === k}"><span class="ico">${I[k]}</span>${esc(L[k])}</button>`;
   if (['learn', 'basics'].includes(stab)) return `<div class="sn-h">Навчання</div><div class="sn-g mono">УРОКИ</div>${b('learn')}${b('basics')}`;
   const nav = stab === 'trends' && trDays().length ? `<div class="sn-tr">${trCal()}</div>` : '';
-  return `<div class="sn-h">Стратегія</div><div class="sn-g mono">ЩОДНЯ</div>${b('trends')}${nav}${b('dates')}<div class="sn-g mono">РІСТ</div>${b('clients')}${b('week')}${b('market')}`;
+  return `<div class="sn-h">Стратегія</div><div class="sn-g mono">ЩОДНЯ</div>${b('trends')}${nav}${b('dates')}<div class="sn-g mono">РІСТ</div>${b('free')}${b('clients')}${b('week')}${b('market')}`;
 }
 // Огляд і Налаштування: перехід до блоків сторінки
 function jumpSubnav(title, root) {
@@ -694,7 +694,7 @@ const validEmail = e => /^[^\s@<>"'(),;:\\]+@[^\s@<>"'(),;:\\]+\.[a-z]{2,}$/i.te
 function renderMail() { if (window.StackupMail) window.StackupMail.render(); }
 
 /* ---------- стратегія ---------- */
-const STABS = [['trends', 'Тренди дня'], ['clients', 'Пошук клієнтів'], ['week', 'Стратегія тижня'], ['market', 'Ринок і конкуренти'], ['learn', 'Академія'], ['basics', 'Базові уроки'], ['dates', 'Свята і можливості']];
+const STABS = [['trends', 'Тренди дня'], ['free', 'Маркетинг 0 $'], ['clients', 'Пошук клієнтів'], ['week', 'Стратегія тижня'], ['market', 'Ринок і конкуренти'], ['learn', 'Академія'], ['basics', 'Базові уроки'], ['dates', 'Свята і можливості']];
 let stab = store.get('stackup-hub-stab', 'trends');
 const learnDone = () => store.get('stackup-learn-done', {});
 const text = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
@@ -775,11 +775,59 @@ function renderClients(I) {
     ${(c.scripts || []).length ? `<h3 class="sub-h">Готові повідомлення</h3>${c.scripts.map((x, k) => `<details class="panel wk-old"><summary><b>${esc(x.title)}</b><span class="mono">${esc(x.when || '')}</span></summary><p class="cl-script">${text(x.text)}</p><div class="v-acts"><button type="button" class="button ghost sm" data-clscript="${k}"><b>Скопіювати</b><span>⧉</span></button></div></details>`).join('')}` : ''}
     ${(c.avoid || []).length ? `<section class="panel minus"><div class="panel-h"><h2>Чого не робимо</h2></div>${ul(c.avoid)}</section>` : ''}`;
 }
+/* Маркетинг 0 $: банк безкоштовних ідей з content/growth.json, сортування за «результат / зусилля» */
+const MKT = [['all', 'Усі ринки'], ['ua', 'Україна'], ['eu', 'Європа'], ['us', 'США']];
+const MKT_FLAG = { ua: 'UA', eu: 'EU', us: 'US' };
+const LVL = ['', 'мало', 'середньо', 'багато'];
+const PHASE = { now: ['ЗАРАЗ, У ГРУДНІ', 'mint'], launch: ['ПІСЛЯ ЗАПУСКУ', 'peach'], always: ['ЩОТИЖНЯ', 'blue'], later: ['КОЛИ БУДЕ ЧАС', 'lav'] };
+let gMkt = store.get('stackup-growth-mkt', 'all');
+const gDone = () => store.get('stackup-growth-done', {});
+const gScore = x => (x.impact || 1) * 2 - (x.effort || 1);
+const gFresh = x => x.added && Date.now() - new Date(x.added + 'T12:00:00').getTime() < 8 * DAY;
+function gCard(x) {
+  const done = gDone()[x.id], ph = PHASE[x.phase];
+  const dots = (n, cls) => `<i class="g-dots ${cls}">${[1, 2, 3].map(k => `<b${k <= n ? ' class="on"' : ''}></b>`).join('')}</i>`;
+  return `<details class="panel g-card${done ? ' done' : ''}" id="g-${esc(x.id)}"${gOpen.has('g-' + x.id) ? ' open' : ''}><summary>
+    <div class="g-top"><span class="mono">${esc(String(x.channel || '').toUpperCase())}</span>${(x.market || []).map(m => `<em class="g-flag mono">${MKT_FLAG[m] || esc(m)}</em>`).join('')}${gFresh(x) ? '<i class="pill acid g-new">НОВЕ</i>' : ''}${done ? '<i class="pill mint">ЗРОБЛЕНО</i>' : ''}</div>
+    <h3>${esc(x.title)}</h3>
+    <div class="g-meta"><span>Результат ${dots(x.impact, 'imp')}</span><span>Зусилля ${dots(x.effort, 'eff')}</span>${x.time ? `<span class="mono">⏱ ${esc(x.time)}</span>` : ''}</div></summary>
+    ${x.why ? `<p>${text(x.why)}</p>` : ''}
+    ${(x.steps || []).length ? `<p class="mono g-l">ЯК ЗРОБИТИ</p><ol class="g-steps">${x.steps.map(s => `<li>${text(s)}</li>`).join('')}</ol>` : ''}
+    ${x.metric ? `<p class="tr-use"><span class="mono">ЯК ЗРОЗУМІТИ, ЩО СПРАЦЮВАЛО</span>${text(x.metric)}</p>` : ''}
+    ${x.script ? `<p class="mono g-l">ГОТОВИЙ ТЕКСТ</p><p class="cl-script">${text(x.script)}</p>` : ''}
+    ${ph ? `<small class="mono g-ph">КОЛИ: ${ph[0]}</small>` : ''}
+    <div class="v-acts">${done ? '' : `<button type="button" class="button primary sm" data-gtask="${esc(x.id)}"><b>＋ Задача</b><span>☐</span></button>`}${x.script ? `<button type="button" class="button ghost sm" data-gscript="${esc(x.id)}"><b>Скопіювати текст</b><span>⧉</span></button>` : ''}<button type="button" class="button ghost sm" data-gdone="${esc(x.id)}"><b>${done ? 'Повернути' : 'Зроблено'}</b><span>✓</span></button></div></details>`;
+}
+const gOpen = new Set();
+document.addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('g-card')) { if (d.open) gOpen.add(d.id); else gOpen.delete(d.id); } }, true);
+function gRerender() { renderStrategy(); renderSubnav(); }
+function renderGrowth() {
+  const G = growth;
+  if (!G) return '<p class="empty big">Банк ідей ще завантажується.</p>';
+  const all = (G.ideas || []).filter(x => gMkt === 'all' || (x.market || []).includes(gMkt)).sort((a, b) => gScore(b) - gScore(a) || (a.effort || 1) - (b.effort || 1));
+  const done = gDone(), left = all.filter(x => !done[x.id]);
+  const quick = left.filter(x => (x.effort || 1) === 1 && (x.impact || 1) >= 2), big = left.filter(x => (x.effort || 1) >= 2 && (x.impact || 1) === 3), rest = left.filter(x => !quick.includes(x) && !big.includes(x)), fin = all.filter(x => done[x.id]);
+  const F = G.focus || {}, fl = (F.ids || []).map(id => (G.ideas || []).find(x => x.id === id)).filter(Boolean);
+  const grp = (t, sub, l) => l.length ? `<h3 class="sub-h">${t} <sup class="mono">${l.length}</sup></h3>${sub ? `<p class="g-sub">${sub}</p>` : ''}<div class="g-grid">${l.map(gCard).join('')}</div>` : '';
+  const fresh = (G.ideas || []).filter(gFresh).length;
+  return `<section class="panel acid-p"><div class="panel-h"><h2>Маркетинг 0 $</h2><span class="mono">ОНОВЛЕНО ${esc(String(G.updated || '').toUpperCase())}${fresh ? ` · НОВИХ ІДЕЙ: ${fresh}` : ''}</span></div>${G.intro ? `<p class="lib-note">${text(G.intro)}</p>` : ''}
+      <div class="mk-facts g-facts"><div><b>${(G.ideas || []).length}</b><span>ідей у банку</span></div><div><b>${Object.keys(done).length}</b><span>зроблено</span></div><div><b>${quick.length}</b><span>швидких перемог</span></div></div></section>
+    ${F.title ? `<section class="panel"><div class="panel-h"><h2>Головне зараз</h2></div><div class="tr-focus"><span class="mono">ФОКУС</span><b>${text(F.title)}</b>${F.why ? `<p>${text(F.why)}</p>` : ''}</div>${fl.length ? `<ol class="g-focus">${fl.map(x => `<li${done[x.id] ? ' class="done"' : ''} data-gjump="${esc(x.id)}" role="link" tabindex="0"><span class="g-fl">${esc(x.title)}</span>${done[x.id] ? ' <i class="pill mint">✓</i>' : ''}</li>`).join('')}</ol>` : ''}</section>` : ''}
+    <div class="chips g-mkt" role="group" aria-label="Ринок">${MKT.map(([k, l]) => `<button type="button" data-gmkt="${k}" aria-pressed="${gMkt === k}">${l}</button>`).join('')}</div>
+    ${grp('Швидкі перемоги', 'Мало часу, помітний результат. Почни з них.', quick)}
+    ${grp('Великі ставки', 'Більше часу, але саме вони можуть принести постійний потік заявок.', big)}
+    ${grp('Фоном і на потім', '', rest)}
+    ${grp('Зроблено', '', fin)}
+    ${(G.principles || []).length ? `<section class="panel plus"><div class="panel-h"><h2>Правила безкоштовного маркетингу</h2></div>${ul(G.principles)}</section>` : ''}
+    ${(G.avoid || []).length ? `<section class="panel minus"><div class="panel-h"><h2>Чого не робимо</h2></div>${ul(G.avoid)}</section>` : ''}
+    <p class="mono v-hint">НОВІ ІДЕЇ З’ЯВЛЯЮТЬСЯ З ПОЗНАЧКОЮ «НОВЕ»</p>`;
+}
 function renderStrategy() {
   const I = insights || {};
   const tabs = STABS.map(([k, l]) => `<button type="button" role="tab" data-stab="${k}" aria-selected="${stab === k}">${l}</button>`).join('');
   let body = '';
   if (stab === 'learn') body = '<div id="academy"></div>';
+  else if (stab === 'free') body = renderGrowth();
   else if (!insights && stab !== 'dates') body = '<p class="empty big">Звіти ще готуються. Перший з’явиться тут найближчим часом.</p>';
   else if (stab === 'trends') {
     body = renderTrend();
@@ -869,6 +917,11 @@ document.addEventListener('click', e => {
   if (t.closest('#tCancel')) { tedit = null; renderTasks(); return; }
   const sb = t.closest('[data-stab]'); if (sb) { stab = sb.dataset.stab; store.set('stackup-hub-stab', stab); renderStrategy(); renderSubnav(); return; }
   const lr = t.closest('[data-learn]'); if (lr) { const d = learnDone(); if (d[lr.dataset.learn]) delete d[lr.dataset.learn]; else d[lr.dataset.learn] = new Date().toISOString(); store.set('stackup-learn-done', d); renderStrategy(); return; }
+  const gm = t.closest('[data-gmkt]'); if (gm) { gMkt = gm.dataset.gmkt; store.set('stackup-growth-mkt', gMkt); gRerender(); return; }
+  const gj = t.closest('[data-gjump]'); if (gj) { const p = document.getElementById('g-' + gj.dataset.gjump); if (p) { p.open = true; p.scrollIntoView({ behavior: 'smooth', block: 'start' }); p.classList.remove('sn-flash'); void p.offsetWidth; p.classList.add('sn-flash'); } return; }
+  const gd = t.closest('[data-gdone]'); if (gd) { const d = gDone(); if (d[gd.dataset.gdone]) delete d[gd.dataset.gdone]; else d[gd.dataset.gdone] = new Date().toISOString(); store.set('stackup-growth-done', d); gRerender(); return; }
+  const gs = t.closest('[data-gscript]'); if (gs) { const x = ((growth && growth.ideas) || []).find(k => k.id === gs.dataset.gscript); if (x && navigator.clipboard) navigator.clipboard.writeText(x.script.replace(/\*\*/g, '')).then(() => C.toast('<span class="mono">СКОПІЙОВАНО</span> <b>Підстав імʼя і деталі перед відправкою.</b>')); return; }
+  const gt = t.closest('[data-gtask]'); if (gt) { const x = ((growth && growth.ideas) || []).find(k => k.id === gt.dataset.gtask); if (x) saveTask({ title: x.title.slice(0, 200), priority: x.impact === 3 && x.effort === 1 ? 'high' : 'normal', status: 'open', due: localInput(new Date(Date.now() + (x.effort || 1) * 2 * DAY).toISOString()).slice(0, 10), lead: '', note: 'Маркетинг 0 $ · ' + (x.time || '') + '\n' + (x.steps || []).map((s, k) => (k + 1) + '. ' + s.replace(/\*\*/g, '')).join('\n') + (x.metric ? '\nМета: ' + x.metric : '') }).then(r => r && C.toast('<span class="mono">ЗАДАЧІ</span> <b>Додано з кроками.</b>')); return; }
   const tt = t.closest('[data-trtask]'); if (tt) { const [dt, k, j] = tt.dataset.trtask.split(':'); const d = ((insights && insights.trends) || []).find(x => x.date === dt); const a = d && trAction(d, +k, +j); if (a) saveTask({ title: a.replace(/\*\*/g, '').slice(0, 200), priority: 'normal', status: 'open', due: localInput(new Date(Date.now() + 2 * DAY).toISOString()).slice(0, 10), lead: '', note: 'Тренд дня: ' + ((d.items[+k] || {}).title || ''), area: areaOf({ title: a, note: (d.items[+k] || {}).tag || '' }) }).then(x => x && C.toast('<span class="mono">ЗАДАЧІ</span> <b>Додано.</b>')); return; }
   const cs = t.closest('[data-clscript]'); if (cs) { const x = ((insights && insights.clients && insights.clients.scripts) || [])[+cs.dataset.clscript]; if (x && navigator.clipboard) navigator.clipboard.writeText(x.text.replace(/\*\*/g, '')).then(() => C.toast('<span class="mono">СКОПІЙОВАНО</span> <b>Підстав імʼя і деталі перед відправкою.</b>')); return; }
   const lt = t.closest('[data-learntask]'); if (lt) { const l = ((insights && insights.lessons) || []).find(x => x.id === lt.dataset.learntask); if (l) saveTask({ title: l.task.replace(/\*\*/g, '').slice(0, 200), priority: 'normal', status: 'open', due: localInput(new Date(Date.now() + 3 * DAY).toISOString()).slice(0, 10), lead: '', note: 'Урок: ' + l.title }).then(x => x && C.toast('<span class="mono">ЗАДАЧІ</span> <b>Додано.</b>')); return; }
