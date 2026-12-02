@@ -25,7 +25,7 @@ const STATUS = {
 };
 const SECS = ['home', 'chats', 'leads', 'content', 'tasks', 'mail', 'strategy', 'library', 'settings'];
 const TITLES = { home: 'Огляд', chats: 'Чати', leads: 'Заявки', content: 'Контент', tasks: 'Задачі', mail: 'Розсилки', strategy: 'Стратегія', library: 'Матеріали', settings: 'Налаштування' };
-const CTABS = [['review', 'На затвердженні'], ['changes', 'Правки'], ['scheduled', 'Заплановано'], ['published', 'Опубліковано'], ['all', 'Усе'], ['bank', '✱ Банк постів'], ['plan', 'Календар'], ['grid', 'Сітка профілю']];
+const CTABS = [['fresh', '✱ Нове'], ['review', 'На затвердженні'], ['changes', 'Правки'], ['scheduled', 'Заплановано'], ['published', 'Опубліковано'], ['all', 'Усе'], ['bank', '✱ Банк постів'], ['plan', 'Календар'], ['grid', 'Сітка профілю']];
 
 let sec = SECS.includes(new URLSearchParams(location.search).get('s')) ? new URLSearchParams(location.search).get('s') : store.get('stackup-hub-sec', 'home');
 let ctab = store.get('stackup-hub-ctab', 'review');
@@ -99,7 +99,7 @@ function bankIndex() {
   ((bankData && bankData.sets) || []).forEach(set => (set.items || []).forEach(b => { if (/^[a-z][1-9]$/.test(b.id)) ix['bank-' + b.id] = { ...b, set }; }));
   return ix;
 }
-function bankAsItem(id, b) { return { id, kind: 'post', title: b.title, media: [b.media], thumbs: [b.thumb], caption: '', note: 'З банку постів · ' + b.set.title, series: 'Банк постів', bank: true }; }
+function bankAsItem(id, b) { return { id, kind: 'post', title: b.title, media: [b.media], thumbs: [b.thumb], caption: '', note: 'З банку постів · ' + b.set.title, series: 'Банк постів', bank: true, added: b.added || '' }; }
 function allRaw() {
   const have = new Set(manifest.items.map(x => x.id)), ix = bankIndex();
   return manifest.items.concat(Object.keys(state).filter(id => !have.has(id) && ix[id]).map(id => bankAsItem(id, ix[id])));
@@ -118,6 +118,15 @@ function items() {
   });
 }
 const byStatus = st => items().filter(x => x.status === st);
+/* «Нове»: що Claude створив або оновив, а ти ще не відкривала (на цьому пристрої) */
+let seen = store.get('stackup-seen', null);
+if (!seen || typeof seen !== 'object') { seen = { _base: Date.now() - 2 * DAY }; store.set('stackup-seen', seen); }
+const tsOf = v => { const t = Date.parse(v || ''); return isNaN(t) ? 0 : t; };
+function stampOf(x) { return Math.max(tsOf(x.updated), tsOf(x.created), tsOf(x.added), ...(x.variants || []).map(v => tsOf(v && (v.updated || v.created)))); }
+const isFresh = x => { const t = stampOf(x); return t > 0 && t > (seen[x.id] || seen._base || 0); };
+function markSeen(ids) { const now = Date.now(); ids.forEach(id => { seen[id] = now; }); store.set('stackup-seen', seen); }
+const freshItems = () => items().filter(isFresh);
+const newTag = x => isFresh(x) ? '<em class="new-tag">НОВЕ</em>' : '';
 const feed = x => x.kind !== 'stories';
 
 /* ---------- розділи ---------- */
@@ -139,7 +148,8 @@ function applySec() {
   document.title = TITLES[sec] + ' — Stackup';
   const nChat = window.StackupChat ? window.StackupChat.unread() : 0;
   $('#cntChats').textContent = nChat || ''; $('#tabChats').textContent = nChat || '';
-  $('#grpLeads').textContent = (nNew + nChat) || ''; $('#grpContent').textContent = r || ''; $('#grpWork').textContent = hot || '';
+  const nFresh = freshItems().length;
+  $('#grpLeads').textContent = (nNew + nChat) || ''; $('#grpContent').textContent = (r + nFresh) || ''; $('#grpWork').textContent = hot || '';
   sideGroups();
   void ch;
 }
@@ -162,10 +172,10 @@ function renderSubnav() {
   let html = '';
   if (sec === 'leads' && C.subnav) html = C.subnav();
   if (sec === 'content') {
-    const it = items(), count = t => t === 'all' ? it.length : it.filter(x => x.status === t).length;
-    const CI = { review: '◉', changes: '✎', scheduled: '◷', published: '✓', all: '❏', plan: '▤', grid: '⊞', bank: '✦' };
-    const btn = ([k, l]) => `<button type="button" data-ctab-only="${k}" aria-pressed="${ctab === k}"><span class="ico">${CI[k] || '•'}</span>${esc(l.replace('✱ ', ''))}${['plan', 'grid', 'bank'].includes(k) ? '' : `<em${k === 'review' && count(k) ? ' class="hot"' : ''}>${count(k) || ''}</em>`}</button>`;
-    html = `<div class="sn-h">Контент</div><div class="sn-g mono">ПУБЛІКАЦІЇ</div>${CTABS.filter(([k]) => ['review', 'changes', 'scheduled', 'published', 'all'].includes(k)).map(btn).join('')}
+    const it = items(), count = t => t === 'all' ? it.length : t === 'fresh' ? it.filter(isFresh).length : it.filter(x => x.status === t).length;
+    const CI = { fresh: '✱', review: '◉', changes: '✎', scheduled: '◷', published: '✓', all: '❏', plan: '▤', grid: '⊞', bank: '✦' };
+    const btn = ([k, l]) => `<button type="button" data-ctab-only="${k}" aria-pressed="${ctab === k}"><span class="ico">${CI[k] || '•'}</span>${esc(l.replace('✱ ', ''))}${['plan', 'grid', 'bank'].includes(k) ? '' : `<em${(k === 'review' || k === 'fresh') && count(k) ? ' class="hot"' : ''}>${count(k) || ''}</em>`}</button>`;
+    html = `<div class="sn-h">Контент</div><div class="sn-g mono">ПУБЛІКАЦІЇ</div>${CTABS.filter(([k]) => ['fresh', 'review', 'changes', 'scheduled', 'published', 'all'].includes(k)).map(btn).join('')}
       <div class="sn-g mono">ПЛАНУВАННЯ</div>${CTABS.filter(([k]) => ['plan', 'grid'].includes(k)).map(btn).join('')}
       <div class="sn-g mono">ІДЕЇ</div>${CTABS.filter(([k]) => k === 'bank').map(btn).join('')}`;
   }
@@ -228,7 +238,7 @@ function tile(x, big) {
   const n = x.kind === 'reel' ? '▶' : (x.media || []).length > 1 ? '❐ ' + x.media.length : '';
   return `<button type="button" class="ctile${big ? ' big' : ''} k-${esc(x.kind)}" data-item="${esc(x.id)}">
     <span class="ctile-img"><img src="${esc(thumbOf(x))}" alt="" loading="lazy">${n ? `<i>${n}</i>` : ''}</span>
-    <span class="ctile-meta"><span class="mono">${esc(KIND[x.kind] || x.kind)}${x.time ? ' · ' + esc(when(x.time)) : ''}</span><b>${esc(x.title)}</b>${chip(x.status)}</span>
+    <span class="ctile-meta"><span class="mono">${esc(KIND[x.kind] || x.kind)}${x.time ? ' · ' + esc(when(x.time)) : ''} ${newTag(x)}</span><b>${esc(x.title)}</b>${chip(x.status)}</span>
   </button>`;
 }
 function igBanner() {
@@ -246,7 +256,7 @@ function renderHome() {
   const kp = (l, n, t, sec2, tab) => `<button type="button" class="kpi ${t}" data-sec="${sec2}"${tab ? ` data-ctab="${tab}"` : ''}><span class="mono">${l}</span><b>${n}</b></button>`;
   $('#secHome').innerHTML = head(esc(hello) + '<span class="serif">, Лано.</span>', esc(fmt(new Date(), { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase())) +
     igBanner() +
-    `<div class="kpis hub-kpis">${kp('НОВІ ЗАЯВКИ', unread.length, unread.length ? 'acid' : '', 'leads')}${kp('ЗАЯВКИ В РОБОТІ', work.length, '', 'leads')}${kp('НА ЗАТВЕРДЖЕННІ', review.length, review.length ? 'acid' : '', 'content', 'review')}${kp('ПУБЛІКАЦІЙ ЗА 7 ДНІВ', week, '', 'content', 'plan')}${kp('ТЕРМІНОВІ ЗАДАЧІ', hotTasks().length, hotTasks().length ? 'acid' : '', 'tasks')}</div>
+    `<div class="kpis hub-kpis">${kp('НОВІ ЗАЯВКИ', unread.length, unread.length ? 'acid' : '', 'leads')}${kp('ЗАЯВКИ В РОБОТІ', work.length, '', 'leads')}${kp('НОВЕ ВІД CLAUDE', it.filter(isFresh).length, it.filter(isFresh).length ? 'acid' : '', 'content', 'fresh')}${kp('НА ЗАТВЕРДЖЕННІ', review.length, review.length ? 'acid' : '', 'content', 'review')}${kp('ПУБЛІКАЦІЙ ЗА 7 ДНІВ', week, '', 'content', 'plan')}${kp('ТЕРМІНОВІ ЗАДАЧІ', hotTasks().length, hotTasks().length ? 'acid' : '', 'tasks')}</div>
     <div class="home-grid">
       <section class="panel wide"><div class="panel-h"><h2>Чекає на тебе</h2><button type="button" class="link mono" data-sec="content" data-ctab="review">УСІ ${review.length} →</button></div>
         ${review.length ? `<div class="strip-row">${review.slice(0, 8).map(x => tile(x)).join('')}</div>` : '<p class="empty">Усе затверджено. Нові пости з’являться тут, щойно я їх підготую.</p>'}
@@ -262,16 +272,16 @@ function renderHome() {
 /* ---------- контент ---------- */
 function renderContent() {
   const it = items();
-  const count = t => t === 'all' ? it.length : it.filter(x => x.status === t).length;
+  const count = t => t === 'all' ? it.length : t === 'fresh' ? it.filter(isFresh).length : it.filter(x => x.status === t).length;
   const tabs = CTABS.map(([k, l]) => `<button type="button" role="tab" data-ctab-only="${k}" aria-selected="${ctab === k}">${l}${['plan', 'grid', 'bank'].includes(k) ? '' : ` <sup>${count(k)}</sup>`}</button>`).join('');
-  const tools = ctab === 'changes' && count('changes') ? '<button type="button" class="button ghost sm" id="copyChanges"><b>Скопіювати правки для Claude</b><span>⧉</span></button>' : '';
+  const tools = ctab === 'fresh' && count('fresh') ? '<button type="button" class="button ghost sm" id="seenAll"><b>Позначити все переглянутим</b><span>✓</span></button>' : ctab === 'changes' && count('changes') ? '<button type="button" class="button ghost sm" id="copyChanges"><b>Скопіювати правки для Claude</b><span>⧉</span></button>' : '';
   let body;
   if (ctab === 'bank') body = bankView();
   else if (ctab === 'plan') body = calendar(it);
   else if (ctab === 'grid') body = grid(it);
   else {
-    const list = (ctab === 'all' ? it : it.filter(x => x.status === ctab)).sort((a, b) => (new Date(a.time || 8e15)) - (new Date(b.time || 8e15)));
-    const empty = { review: 'Усе затверджено. Коли я підготую нове, воно з’явиться тут, а в Telegram прийде сповіщення.', changes: 'Немає публікацій на правках.', scheduled: 'Нічого не заплановано.', published: 'Ще нічого не опубліковано.', all: 'Контенту поки немає.' }[ctab] || '';
+    const list = ctab === 'fresh' ? it.filter(isFresh).sort((a, b) => stampOf(b) - stampOf(a)) : (ctab === 'all' ? it : it.filter(x => x.status === ctab)).sort((a, b) => (new Date(a.time || 8e15)) - (new Date(b.time || 8e15)));
+    const empty = { fresh: 'Нового немає: усе нове ти вже переглянула.', review: 'Усе затверджено. Коли я підготую нове, воно з’явиться тут, а в Telegram прийде сповіщення.', changes: 'Немає публікацій на правках.', scheduled: 'Нічого не заплановано.', published: 'Ще нічого не опубліковано.', all: 'Контенту поки немає.' }[ctab] || '';
     body = list.length ? `<div class="cgrid">${list.map(x => card(x)).join('')}</div>` : `<p class="empty big">${empty}</p>`;
   }
   $('#secContent').innerHTML = head('Instagram', ig.connected ? '@' + esc(ig.username).toUpperCase() + ' · АВТОПУБЛІКАЦІЯ УВІМКНЕНА' : 'АВТОПУБЛІКАЦІЮ НЕ ПІДКЛЮЧЕНО', tools) + igBanner() +
@@ -279,10 +289,10 @@ function renderContent() {
 }
 function card(x) {
   const thumbs = (x.thumbs || x.media || []).slice(0, x.kind === 'stories' ? 4 : 3);
-  return `<article class="ccard s-${esc(x.status)}" data-item="${esc(x.id)}" tabindex="0">
+  return `<article class="ccard s-${esc(x.status)}${isFresh(x) ? ' fresh' : ''}" data-item="${esc(x.id)}" tabindex="0">
     <div class="ccard-media k-${esc(x.kind)}">${thumbs.map(t => `<img src="${esc(path(t))}" alt="" loading="lazy">`).join('')}${x.kind === 'reel' ? '<i class="play">▶</i>' : ''}</div>
     <div class="ccard-body">
-      <div class="ccard-top"><span class="mono">${esc(KIND[x.kind] || '')}${(x.media || []).length > 1 ? ' · ' + x.media.length : ''}${x.highlight ? ' · ХАЙЛАЙТ ' + esc(x.highlight.toUpperCase()) : ''}${(x.variants || []).length ? ' · ✱ ' + x.variants.length + ' ВАР.' : ''}${pendingFor(x.id).length ? ' · ✱ МАЛЮЮ' : ''}</span>${chip(x.status)}</div>
+      <div class="ccard-top"><span class="mono">${esc(KIND[x.kind] || '')}${(x.media || []).length > 1 ? ' · ' + x.media.length : ''}${x.highlight ? ' · ХАЙЛАЙТ ' + esc(x.highlight.toUpperCase()) : ''}${(x.variants || []).length ? ' · ✱ ' + x.variants.length + ' ВАР.' : ''}${pendingFor(x.id).length ? ' · ✱ МАЛЮЮ' : ''} ${newTag(x)}</span>${chip(x.status)}</div>
       <h3>${esc(x.title)}</h3>
       <p class="ccard-when mono">${x.status === 'published' ? 'ОПУБЛІКОВАНО ' + esc(when(x.st.publishedAt).toUpperCase()) : x.at ? 'ВИЙДЕ ' + esc(when(x.at).toUpperCase()) : x.proposedAt ? 'ПРОПОНУЮ ' + esc(when(x.proposedAt).toUpperCase()) : 'БЕЗ ДАТИ'}</p>
       ${x.status === 'changes' && x.st.comment ? `<p class="ccard-comment">«${esc(x.st.comment)}»</p>` : x.status === 'failed' ? `<p class="ccard-comment err">${esc(x.st.error)}</p>` : `<p class="ccard-note">${esc(x.note || '')}</p>`}
@@ -301,7 +311,7 @@ function calendar(it) {
   for (let i = 0; i < shift; i++) cells += '<div class="cal-d pad"></div>';
   for (let d = 1; d <= days; d++) {
     const dt = new Date(y, m, d), list = map[key(dt)] || [], today = key(dt) === key(now);
-    cells += `<div class="cal-d${today ? ' today' : ''}${list.length ? ' has' : ''}${dt < new Date(now.getFullYear(), now.getMonth(), now.getDate()) ? ' past' : ''}"><span class="cal-n">${d}<em>${esc(fmt(dt, { weekday: 'short' }))}</em></span>${list.map(x => `<button type="button" class="cal-i s-${esc(x.status)}" data-item="${esc(x.id)}" title="${esc(x.title)}"><img src="${esc(thumbOf(x))}" alt="" loading="lazy"><span><span class="mono">${esc(fmt(x.time, { hour: '2-digit', minute: '2-digit' }))} · ${esc(KIND[x.kind] || '')}</span>${esc(x.title)}</span></button>`).join('')}</div>`;
+    cells += `<div class="cal-d${today ? ' today' : ''}${list.length ? ' has' : ''}${dt < new Date(now.getFullYear(), now.getMonth(), now.getDate()) ? ' past' : ''}"><span class="cal-n">${d}<em>${esc(fmt(dt, { weekday: 'short' }))}</em></span>${list.map(x => `<button type="button" class="cal-i s-${esc(x.status)}" data-item="${esc(x.id)}" title="${esc(x.title)}"><img src="${esc(thumbOf(x))}" alt="" loading="lazy"><span><span class="mono">${esc(fmt(x.time, { hour: '2-digit', minute: '2-digit' }))} · ${esc(KIND[x.kind] || '')} ${newTag(x)}</span>${esc(x.title)}</span></button>`).join('')}</div>`;
   }
   const noDate = it.filter(x => !x.time && !['skipped', 'published'].includes(x.status));
   return `<div class="cal-bar"><button type="button" class="icon-btn" data-month="-1" aria-label="Попередній місяць">‹</button><h2>${esc(fmt(month, { month: 'long', year: 'numeric' }))}</h2><button type="button" class="icon-btn" data-month="1" aria-label="Наступний місяць">›</button>
@@ -316,7 +326,7 @@ function grid(it) {
   return `<div class="ig-phone">
     <div class="ig-prof"><img src="${avatar}" alt=""><div><b>${esc(ig.username || 'stackup.studio')}</b><span>Веб-студія · Київ<br>Сайти, які справді працюють ✦</span></div></div>
     <p class="mono ig-hint">ТАК БУДЕ ВИГЛЯДАТИ ПРОФІЛЬ. НАПІВПРОЗОРІ ЩЕ ЧЕКАЮТЬ НА ЗАТВЕРДЖЕННЯ.</p>
-    <div class="ig-grid">${list.map(x => `<button type="button" class="ig-cell s-${esc(x.status)}" data-item="${esc(x.id)}"><img src="${esc(thumbOf(x))}" alt="${esc(x.title)}" loading="lazy">${x.kind === 'reel' ? '<i>▶</i>' : (x.media || []).length > 1 ? '<i>❐</i>' : ''}${x.pin ? '<s>📌</s>' : ''}</button>`).join('') || '<p class="empty">Поки порожньо.</p>'}</div>
+    <div class="ig-grid">${list.map(x => `<button type="button" class="ig-cell s-${esc(x.status)}" data-item="${esc(x.id)}"><img src="${esc(thumbOf(x))}" alt="${esc(x.title)}" loading="lazy">${x.kind === 'reel' ? '<i>▶</i>' : (x.media || []).length > 1 ? '<i>❐</i>' : ''}${x.pin ? '<s>📌</s>' : ''}${isFresh(x) ? '<em class="new-tag">НОВЕ</em>' : ''}</button>`).join('') || '<p class="empty">Поки порожньо.</p>'}</div>
   </div>`;
 }
 
@@ -429,8 +439,8 @@ function variantsBlock(x, locked) {
 
 /* ---------- перегляд публікації ---------- */
 function startEdit(x) { const n = x.baseMedia.length; ed = { id: x.id, order: x.order.concat(range(n).filter(i => !x.order.includes(i))), off: {} }; range(n).forEach(i => { if (!x.order.includes(i)) ed.off[i] = 1; }); }
-function openItem(id) { open = id; slide = 0; ed = null; renderViewer(); $('#viewer').hidden = false; document.documentElement.classList.add('noscroll'); requestAnimationFrame(() => $('#viewer').classList.add('in')); }
-function closeItem() { open = null; $('#viewer').classList.remove('in'); document.documentElement.classList.remove('noscroll'); setTimeout(() => { if (!open) { $('#viewer').hidden = true; $('#viewer').innerHTML = ''; } }, 220); }
+function openItem(id) { markSeen([id]); open = id; slide = 0; ed = null; renderViewer(); $('#viewer').hidden = false; document.documentElement.classList.add('noscroll'); requestAnimationFrame(() => $('#viewer').classList.add('in')); }
+function closeItem() { open = null; $('#viewer').classList.remove('in'); document.documentElement.classList.remove('noscroll'); setTimeout(() => { if (!open) { $('#viewer').hidden = true; $('#viewer').innerHTML = ''; } }, 220); renderAll(); }
 function renderViewer() {
   const x = items().find(i => i.id === open); if (!x) return closeItem();
   if (!ed || ed.id !== x.id) startEdit(x);
@@ -840,6 +850,7 @@ document.addEventListener('click', e => {
   if (t.closest('#detail')) { detailClick(t); return; }
   const s = t.closest('button[data-sec], a[data-sec]'); if (s) { e.preventDefault(); if (s.dataset.sec === 'content' && s.dataset.ctab) month = null; if (s.dataset.stab) { stab = s.dataset.stab; store.set('stackup-hub-stab', stab); } setSec(s.dataset.sec, s.dataset.ctab); return; }
   if (t.closest('.side-nav [data-view], .side-nav [data-quick], .kpis:not(.hub-kpis) [data-quick], #newBadge')) { if (sec !== 'leads') { sec = 'leads'; store.set('stackup-hub-sec', sec); applySec(); } return; }
+  if (t.closest('#seenAll')) { markSeen(freshItems().map(x => x.id)); renderAll(); return; }
   const ct = t.closest('[data-ctab-only]'); if (ct) { ctab = ct.dataset.ctabOnly; store.set('stackup-hub-ctab', ctab); renderAll(); return; }
   const it = t.closest('[data-item]'); if (it && !t.closest('#viewer')) { openItem(it.dataset.item); return; }
   const ld = t.closest('[data-lead]'); if (ld) { C.open(ld.dataset.lead); return; }
@@ -889,7 +900,7 @@ document.addEventListener('click', e => {
     if (t.closest('#vClose') || t === $('#viewer') || t.classList.contains('v-in')) { closeItem(); return; }
     const sl = t.closest('[data-slide]'); if (sl) { slide += +sl.dataset.slide; renderViewer(); return; }
     const go = t.closest('[data-goto]'); if (go) { slide = +go.dataset.goto; renderViewer(); return; }
-    const st = t.closest('[data-step]'); if (st) { const all = items(), i = all.findIndex(a => a.id === open) + +st.dataset.step; if (all[i]) { open = all[i].id; slide = 0; ed = null; renderViewer(); } return; }
+    const st = t.closest('[data-step]'); if (st) { const all = items(), i = all.findIndex(a => a.id === open) + +st.dataset.step; if (all[i]) { markSeen([all[i].id]); open = all[i].id; slide = 0; ed = null; renderViewer(); } return; }
     const mv = t.closest('[data-move]'); if (mv && ed) { const k = +mv.dataset.move, j = k + +mv.dataset.dir; if (j >= 0 && j < ed.order.length) { [ed.order[k], ed.order[j]] = [ed.order[j], ed.order[k]]; slide = j; renderViewer(); } return; }
     const hd = t.closest('[data-hide]'); if (hd && ed) { const i = ed.order[+hd.dataset.hide]; if (ed.off[i]) delete ed.off[i]; else ed.off[i] = 1; slide = +hd.dataset.hide; renderViewer(); return; }
     const op = t.closest('[data-op]'); if (op) { viewerAct(op.dataset.op); return; }

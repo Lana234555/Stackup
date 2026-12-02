@@ -1,0 +1,95 @@
+{
+ "id": "c01-hto-my",
+ "dir": "01-hto-my",
+ "format": "post",
+ "title": "Хто ми такі?",
+ "footLeft": "stackup.studio",
+ "frames": [
+  {
+   "photo": {
+    "src": "content/bank/photos/palace-sun.jpg",
+    "pos": "center 30%",
+    "dim": 0.6,
+    "shade": "bottom"
+   },
+   "place": "bottom",
+   "eyebrow": "Знайомство · Stackup",
+   "h1": "Хто ми",
+   "upper": true,
+   "size": 150,
+   "h2": "такі?",
+   "hl": "peach",
+   "body": "Незалежна веб-студія: **дизайн і розробка** в одних руках."
+  },
+  {
+   "photo": {
+    "src": "content/bank/photos/macbook-hands.jpg",
+    "pos": "center",
+    "dim": 0.6,
+    "shade": "all"
+   },
+   "eyebrow": "Що ми робимо",
+   "h1": "Сайти, які",
+   "size": 84,
+   "h2": "працюють на ваш бізнес.",
+   "h2Color": "peach",
+   "card": {
+    "items": [
+     [
+      "Лендинг",
+      "одна послуга, одна заявка"
+     ],
+     [
+      "Корпоративний сайт",
+      "вся компанія в одному місці"
+     ],
+     [
+      "Онлайн-магазин",
+      "каталог, кошик, оплата"
+     ],
+     [
+      "Редизайн",
+      "нове життя старому сайту"
+     ]
+    ],
+    "width": 800,
+    "rot": -2
+   }
+  },
+  {
+   "photo": {
+    "src": "content/bank/photos/desk.jpg",
+    "pos": "center",
+    "dim": 0.85,
+    "shade": "base"
+   },
+   "place": "bottom",
+   "tpl": "news",
+   "desk": "Як ми працюємо",
+   "date": "Від ідеї до запуску",
+   "tag": "Напряму",
+   "tagColor": "sky",
+   "h1": "Одна людина на звʼязку від першого повідомлення до запуску.",
+   "size": 64,
+   "body": "Дизайн і код в одних руках, без «зіпсованого телефону». **Жодних шаблонів**: сайт під ваш бізнес і ваших клієнтів.",
+   "bodyWidth": 900
+  },
+  {
+   "photo": {
+    "src": "content/bank/photos/lake-glasses.jpg",
+    "pos": "center 10%",
+    "dim": 0.6,
+    "shade": "bottom"
+   },
+   "place": "bottom",
+   "eyebrow": "Ваш наступний крок",
+   "h1": "Розкажіть",
+   "upper": true,
+   "size": 104,
+   "h2": "про свою ідею.",
+   "hl": "sky",
+   "button": "Надішліть «+»",
+   "note": "у коментарях або в директ"
+  }
+ ]
+}

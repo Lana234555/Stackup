@@ -708,3 +708,9 @@ code{font:500 12px 'IBM Plex Mono',monospace;background:var(--card2);padding:2px
 @media(max-width:860px){.tr-dh h2{font-size:20px}.tr-arr{width:32px;height:32px}}
 .tr-lm{font-size:9px;color:#6d7066;letter-spacing:.14em;padding:10px 10px 2px}
 .tr-cal-h b::first-letter{text-transform:uppercase}.tr-cal-h b{text-transform:none}
+
+/* «Нове» від Claude */
+.ccard.fresh{box-shadow:0 0 0 1.5px var(--acid)}
+.ccard .new-tag,.ctile .new-tag,.cal-i .new-tag{margin-left:4px}
+.ig-cell{position:relative}
+.ig-cell .new-tag{position:absolute;left:6px;top:6px;z-index:2}
