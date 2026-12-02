@@ -731,7 +731,7 @@ function renderGrowth() {
     ${grp('Зроблено', '', fin)}
     ${(G.principles || []).length ? `<section class="panel plus"><div class="panel-h"><h2>Правила безкоштовного маркетингу</h2></div>${ul(G.principles)}</section>` : ''}
     ${(G.avoid || []).length ? `<section class="panel minus"><div class="panel-h"><h2>Чого не робимо</h2></div>${ul(G.avoid)}</section>` : ''}
-    <p class="mono v-hint">ЩОЧЕТВЕРГА CLAUDE ДОДАЄ НОВІ БЕЗКОШТОВНІ ІДЕЇ І ОНОВЛЮЄ «ГОЛОВНЕ ЗАРАЗ»</p>`;
+    <p class="mono v-hint">НОВІ ІДЕЇ З’ЯВЛЯЮТЬСЯ З ПОЗНАЧКОЮ «НОВЕ»</p>`;
 }
 function renderStrategy() {
   const I = insights || {};
