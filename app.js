@@ -30,7 +30,8 @@ const projects = {
  lina:{name:'Lina’s Studio',category:'MUSIC STUDIO WEBSITE',img:'assets/work-lina.webp',url:'https://linasmusicgroup.org/',description:'A website for a music studio in Warsaw: vocal, guitar and piano lessons, live concerts and a creative community. Concert photography sets the mood, and a trial lesson is one tap away, in several languages.'},
  agency:{name:'Reelly Ambassadors',category:'REFERRAL PLATFORM',img:'assets/work-reelly-agency.webp',url:'https://reelly.io/agency-leaders',description:'A landing page for Reelly’s referral programme: partners bring investors to UAE real estate and follow every deal to payout. A clean white layout with a line-drawn Dubai skyline, a six-step process and a tour of the ambassador cabinet.'},
  money24:{name:'Money24 Estate',category:'INVESTMENT REAL ESTATE',img:'assets/work-money24.webp',url:'https://money24-estate.webflow.io/',description:'A website for an agency that invests in property abroad. A dark, confident layout, a bold orange promise of returns and a lead form that puts the client in touch with a manager in one step.'},
- blissful:{name:'Blissful Birthing',category:'ONLINE COURSE PLATFORM',img:'assets/work-blissful.webp',url:'https://courses.blissfulbirthing.com/',description:'A course platform for expectant mothers. Warm photography, golden script typography and a calm sales page that turns a sensitive topic into an invitation.'}
+ blissful:{name:'Blissful Birthing',category:'ONLINE COURSE PLATFORM',img:'assets/work-blissful.webp',url:'https://courses.blissfulbirthing.com/',description:'A course platform for expectant mothers. Warm photography, golden script typography and a calm sales page that turns a sensitive topic into an invitation.'},
+ crypto:{name:'CryptoBrain',category:'ONLINE TRADING COURSE',img:'assets/work-crypto.webp',url:'https://cryptobrain.info/',description:'A landing page for an online trading course. A deep violet look, a glossy 3D brain as the hero and clear cards that walk a beginner from zero to a working strategy.'}
 };
 const dialog = $('.project-dialog');
 $$('[data-project]').forEach(btn=>btn.addEventListener('click',()=>{const key = btn.dataset.project, p=projects[key];$('.dialog-body').innerHTML=`<span class="mono">SELECTED WORK / ${p.category}</span><h2>${p.name}<span class="serif">.</span></h2><img src="${p.img}" alt="${p.name} website"><div class="dialog-bottom"><p>${p.description}</p><a href="#contact" class="dialog-contact">Let’s build something like this ↗︎</a></div>${p.url?`<a class="dialog-note" href="${p.url}" target="_blank" rel="noopener">Visit the live site ↗︎</a>`:''}`; dialog.showModal();$('.dialog-contact').addEventListener('click',()=>dialog.close());}));
@@ -179,7 +180,7 @@ if(matchMedia('(hover: hover) and (pointer: fine)').matches&&!reduced){
  const aura=$('.cursor-aura');let targetX=0,targetY=0,auraX=0,auraY=0,cursorFrame=0,cursorSeen=false;
  function cursorColor(){
   const hit=document.elementFromPoint(targetX,targetY);if(!hit)return;
-  const dark=hit.closest('footer,.service-card.black,.bl-reelly,.bl-trustmont,.bl-agency,.code-card,.develop-art')||(scrollY<metrics.diveRange&&scrollY/metrics.diveRange>.3);
+  const dark=hit.closest('footer,.service-card.black,.bl-reelly,.bl-trustmont,.bl-agency,.bl-crypto,.code-card,.develop-art')||(scrollY<metrics.diveRange&&scrollY/metrics.diveRange>.3);
   let color=dark?'#f6f6f0':'#a6c82f';
   if(!dark){if(hit.closest('.services'))color='#a4bc40';else if(hit.closest('.why'))color='#aaa0cf';else if(hit.closest('.work'))color='#70a892';else if(hit.closest('.process'))color='#78a8c8';}
   aura.style.setProperty('--cursor-color',color);
