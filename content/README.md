@@ -37,3 +37,9 @@
 ## growth.json — «Стратегія → Маркетинг 0 $»
 
 Банк безкоштовних маркетингових ідей. `updated`, `intro`, `focus{title,why,ids[]}` — «Головне зараз» (id ідей), `principles[]`, `avoid[]`, `ideas[{id, title, market:[ua|eu|us], channel, effort 1-3, impact 1-3, time, phase: now|launch|always|later, why, steps[], metric, script?, added?: 'YYYY-MM-DD'}]`. Кабінет сортує за `impact*2 - effort` і ділить на «Швидкі перемоги» (effort 1, impact ≥2), «Великі ставки» (effort ≥2, impact 3) і решту. Ідея з `added` за останні 8 днів має позначку «НОВЕ». `id` незмінний: позначки «Зроблено» зберігаються на пристрої за id. Claude може оновлювати файл напряму в main.
+
+## Запити «Переробити візуал» (content/requests/*.json)
+
+`changes` може містити: `copy` (новий текст на картинці, тема та сама), `colors`, `photo`, `nophoto`, `minimal`, `bright`, `dark`, `stickers`, `type`, `layout`.
+Готові варіанти кладіть у `items[].variants` ({id, label, media, thumbs, request, created}). Лана переглядає їх у кабінеті без збереження і сама натискає «Затвердити цей варіант» або «Обрати без затвердження».
+Підпис Claude переписує з кабінету кнопками «✱ Переписати з Claude» (дія бекенду `contentRewrite`; нічого не зберігає, поки Лана не натисне «Зберегти» чи «Затвердити»).
