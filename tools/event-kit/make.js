@@ -49,24 +49,57 @@ body{background:#fff}
 .cross{position:absolute;left:-4%;right:-4%;top:50%;height:12px;border-radius:6px;background:${C.peach};transform:rotate(-12deg);box-shadow:0 0 30px rgba(253,170,126,.8)}
 `;
 
-function bg(i, c1, c2, W, H, f, light) {
-  if (f && f.photo) {
-    // фото на весь кадр + затемнення, щоб текст читався (f.photo: {src, pos, dim})
-    const ph = typeof f.photo === 'string' ? { src: f.photo } : f.photo;
-    const file = path.resolve(ROOT, ph.src);
-    if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file)) throw new Error('photo not found: ' + ph.src);
-    const d = ph.dim == null ? .5 : ph.dim;
-    return `<img class="ph" src="file://${file}" style="object-position:${ph.pos || 'center'}"><div class="phs" style="background:linear-gradient(180deg,rgba(19,20,18,${d}) 0%,rgba(19,20,18,${d * .35}) 45%,rgba(19,20,18,${Math.min(.9, d * 1.3)}) 100%)"></div>`;
+// Фото в кадрі. f.photo: {src, pos, dim, layout, credit, ...}
+//  layout "full"  — фото на весь кадр + затемнення (за замовчуванням)
+//  layout "top"   — фото у верхній частині кадру, плавно переходить у темний фон, текст під ним
+//  layout "card"  — фото в рамці-картці з поворотом поверх градієнта (x, y, w, h, rot)
+//  layout "arch"  — фото в арці (x, y, w, h)
+//  layout "split" — фото праворуч/ліворуч на половину кадру (side: "right" | "left")
+const photoFile = ph => {
+  const file = path.resolve(ROOT, ph.src);
+  if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file)) throw new Error('photo not found: ' + ph.src);
+  return file;
+};
+const photoOf = f => f && f.photo ? (typeof f.photo === 'string' ? { src: f.photo } : f.photo) : null;
+const grain = ph => ph.bw ? 'filter:grayscale(1) contrast(1.08);' : (ph.filter ? `filter:${ph.filter};` : '');
+
+function photoLayer(ph, W, H, story) {
+  const file = photoFile(ph), lay = ph.layout || 'full';
+  const img = st => `<img class="ph" src="file://${file}" style="object-position:${ph.pos || 'center'};${grain(ph)}${st || ''}">`;
+  if (lay === 'top') {
+    const h = ph.h || Math.round(H * (story ? .56 : .52));
+    return `<div class="abs" style="left:0;top:0;width:${W}px;height:${h}px;z-index:2;overflow:hidden">${img()}
+      <div class="phs" style="background:linear-gradient(180deg,rgba(19,20,18,${ph.dim == null ? .25 : ph.dim}) 0%,rgba(19,20,18,0) 35%,rgba(19,20,18,0) 55%,${C.ink} 100%)"></div></div>`;
   }
-  if (light) return `<div class="blob" style="left:${-260 + (i % 2) * 380}px;top:-300px;width:820px;height:820px;background:${c1};filter:blur(170px);opacity:.45"></div><div class="blob" style="left:520px;top:${H - 560}px;width:760px;height:760px;background:${c2};filter:blur(170px);opacity:.4"></div><div class="lines"></div>`;
+  if (lay === 'card' || lay === 'arch') {
+    const w = ph.w || (story ? 720 : 560), h = ph.h || (story ? 900 : 640);
+    const x = ph.x == null ? W - w - 70 : ph.x, y = ph.y == null ? H - h - (story ? 330 : 170) : ph.y;
+    const rad = lay === 'arch' ? `${w / 2}px ${w / 2}px 36px 36px` : '36px';
+    return `<div class="abs" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;z-index:${ph.z || 8};transform:rotate(${ph.rot == null ? (lay === 'card' ? 4 : 0) : ph.rot}deg);border-radius:${rad};overflow:hidden;border:${lay === 'card' ? '10px solid ' + C.paper : '1.5px solid rgba(255,255,255,.35)'};box-shadow:0 40px 100px rgba(0,0,0,.55)">${img()}
+      ${ph.dim ? `<div class="phs" style="background:rgba(19,20,18,${ph.dim})"></div>` : ''}</div>`;
+  }
+  if (lay === 'split') {
+    const w = ph.w || Math.round(W * .5), left = ph.side === 'left';
+    return `<div class="abs" style="${left ? 'left' : 'right'}:0;top:0;width:${w}px;height:${H}px;z-index:2;overflow:hidden">${img()}
+      <div class="phs" style="background:linear-gradient(${left ? 270 : 90}deg,${C.ink} 0%,rgba(19,20,18,0) 40%)"></div></div>`;
+  }
+  const d = ph.dim == null ? .5 : ph.dim;
+  return `${img()}<div class="phs" style="background:linear-gradient(180deg,rgba(19,20,18,${d}) 0%,rgba(19,20,18,${d * .35}) 45%,rgba(19,20,18,${Math.min(.9, d * 1.3)}) 100%)"></div>`;
+}
+
+function bg(i, c1, c2, W, H, f, light, story) {
+  const ph = photoOf(f);
+  if (ph && (ph.layout || 'full') === 'full') return photoLayer(ph, W, H, story);
+  if (light) return `<div class="blob" style="left:${-260 + (i % 2) * 380}px;top:-300px;width:820px;height:820px;background:${c1};filter:blur(170px);opacity:.45"></div><div class="blob" style="left:520px;top:${H - 560}px;width:760px;height:760px;background:${c2};filter:blur(170px);opacity:.4"></div><div class="lines"></div>${ph ? photoLayer(ph, W, H, story) : ''}`;
   const blob = (x, y, d, c, o, b) => `<div class="blob" style="left:${x}px;top:${y}px;width:${d}px;height:${d}px;background:${c};filter:blur(${b}px);opacity:${o}"></div>`;
-  return blob(-300 + (i % 2) * 380, -260, 900, c1, .9, 150) + blob(480, H - 670 - (i % 3) * 120, 900, c2, .85, 150) + blob(620, H * .3, 520, C.lav, .35, 140) + '<div class="lines"></div>';
+  return blob(-300 + (i % 2) * 380, -260, 900, c1, .9, 150) + blob(480, H - 670 - (i % 3) * 120, 900, c2, .85, 150) + blob(620, H * .3, 520, C.lav, .35, 140) + '<div class="lines"></div>' + (ph ? photoLayer(ph, W, H, story) : '');
 }
 
 function frame(f, i, n, spec) {
   const story = spec.format !== 'post';
   const W = 1080, H = story ? 1920 : 1350;
-  const top = story ? 300 : 150, pad = 72;
+  const ph = photoOf(f), lay = ph && (ph.layout || 'full');
+  const top = lay === 'top' ? Math.round((ph.h || H * (story ? .56 : .52)) - (story ? 60 : 40)) : (story ? 300 : 150), pad = 72;
   const c1 = col(f.colors && f.colors[0] || ['peach', 'sky', 'lav', 'mint'][i % 4]), c2 = col(f.colors && f.colors[1] || ['lav', 'peach', 'sky', 'peach'][i % 4]);
   let body = '';
   if (f.eyebrow) body += `<div class="ey">◆ ${esc(f.eyebrow)}</div>`;
@@ -102,10 +135,11 @@ function frame(f, i, n, spec) {
   const foot = story && spec.foot !== false
     ? `<div class="abs ey" style="left:${pad}px;top:1655px;z-index:30;display:flex;align-items:center;gap:14px"><span style="width:16px;height:16px;border-radius:50%;background:${c1};box-shadow:0 0 14px ${c1}"></span>${esc(spec.foot || spec.title)}</div><div class="abs ey" style="right:${pad}px;top:1655px;z-index:30">${String(i + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}</div>`
     : (!story ? `<div class="abs ey" style="left:${pad}px;top:${H - 96}px;z-index:30;font-size:18px">${esc(spec.footLeft || 'stackup.studio')}</div>${n > 1 ? `<div class="abs ey" style="right:${pad}px;top:${H - 96}px;z-index:30;font-size:18px">${String(i + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}</div>` : ''}` : '');
-  const light = (f.theme || spec.theme) === 'light' && !f.photo;
-  return `<div class="fr${light ? ' light' : ''}" id="f${i}" style="width:${W}px;height:${H}px">${bg(i + (spec.seed || 0), c1, c2, W, H, f, light)}
+  const light = (f.theme || spec.theme) === 'light' && lay !== 'full' && lay !== 'top' && lay !== 'split';
+  const credit = ph && ph.credit ? `<div class="abs" style="right:${pad}px;top:${story ? 1610 : H - 130}px;z-index:30;font:500 17px Montserrat;opacity:.55;text-align:right">Фото: ${esc(ph.credit)}</div>` : '';
+  return `<div class="fr${light ? ' light' : ''}" id="f${i}" style="width:${W}px;height:${H}px">${bg(i + (spec.seed || 0), c1, c2, W, H, f, light, story)}
     <div class="logo" style="top:${story ? 205 : 58}px">STACKUP<i></i></div>
-    <div class="abs" style="left:${pad + (f.x || 0)}px;top:${top + (f.y || 0)}px;right:${pad}px;z-index:20">${body}</div>${st}${foot}</div>`;
+    <div class="abs" style="left:${pad + (f.x || 0)}px;top:${top + (f.y || 0)}px;right:${pad}px;z-index:20${f.width ? `;width:${f.width}px` : ''}">${body}</div>${st}${credit}${foot}</div>`;
 }
 
 (async () => {
