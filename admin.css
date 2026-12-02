@@ -372,3 +372,6 @@ html{font-variant-emoji:text}
 .ava.pick{position:relative;border-radius:8px}
 .bulkbar .bk-l{border:1px solid var(--edge2);border-radius:30px;padding:7px 12px;color:var(--ink)}
 .bulkbar .bk-l:hover{border-color:var(--acid)}
+/* у режимі вибору сповіщення не перекривають панель дій */
+body.selecting .toast{display:none!important}
+.bulkbar{z-index:95}
