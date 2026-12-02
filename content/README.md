@@ -24,11 +24,15 @@
 
 ## insights.json і calendar.json
 
-`insights.json` — розділ «Стратегія»: `trends[]` (новіші першими: `date`, `title`, `summary`, `focus{title,why,steps[]}` — головне на сьогодні, `items[{tag,title,what,plus,use,actions[],source}]` — `plus` що це дає нам, `actions` конкретні дії, кожну можна одним кліком додати в задачі, `idea{title,text}` — ідея для розвитку Stackup), `clients{updated,summary,metrics[{target,name}],positioning{title,text,proofs[]},aiAnswer,channels[{priority 1-3,name,why,how[],firstStep,effort}],offers[{kind,name,what,why,cta}],plan[{week,goal,actions[],target}],scripts[{title,when,text}],avoid[]}` — вкладка «Пошук клієнтів», `weekly[]` (`title`, `range`, `summary`, `blocks[{title,items}]`, `plan[{day,what,why}]`, `questions[]`), `market{summary,facts,ourPluses,ourMinuses,competitors,gaps,positioning,sources}`, `lessons[{id,module,minutes,title,body[],task}]`. У тексті можна `**жирний**`.
+`insights.json` — розділ «Стратегія»: `trends[]` (новіші першими: `date`, `title`, `summary`, `focus{title,why,steps[]}` — головне на сьогодні, `items[{tag,title,what,plus,use,actions[],source}]` — `plus` що це дає нам, `actions` конкретні дії, кожну можна одним кліком додати в задачі, `idea{title,text}` — ідея для розвитку Stackup, `tasks[{title,area,priority,days,why}]` — 3–4 конкретні задачі на основі дня: `area` = social (соцмережі) | leads (заявки й клієнти) | growth (розвиток) | other, `priority` = urgent|high|normal|low, `days` — термін через скільки днів від дати тренду. Задачі за останні 7 днів самі з’являються в розділі «Задачі» (кабінет і ранковий дайджест о 9:00), кожна один раз), `clients{updated,summary,metrics[{target,name}],positioning{title,text,proofs[]},aiAnswer,channels[{priority 1-3,name,why,how[],firstStep,effort}],offers[{kind,name,what,why,cta}],plan[{week,goal,actions[],target}],scripts[{title,when,text}],avoid[]}` — вкладка «Пошук клієнтів», `weekly[]` (`title`, `range`, `summary`, `blocks[{title,items}]`, `plan[{day,what,why}]`, `questions[]`), `market{summary,facts,ourPluses,ourMinuses,competitors,gaps,positioning,sources}`, `lessons[{id,module,minutes,title,body[],task}]`. У тексті можна `**жирний**`.
 
 `calendar.json` — `events[{date:'YYYY-MM-DD', title, kind: holiday|sale|opportunity|industry|content, idea, prep, example:[id з manifest.json]}]`. Готові кадри до події робить `tools/event-kit` (див. його README).
 
 Обидва файли Claude може оновлювати напряму в main (лише папка content/).
+
+
+## Плашка «Нове»
+У кожному записі `items[]` є `created` (дата). Коли Claude змінює вже наявну публікацію (новий візуал, текст, кадри), став `updated` = ISO-час зміни (наприклад `2026-12-02T17:10:00+01:00`). Варіанти мають свій `created`. Нові пости в `bank.json` можна позначити полем `added`. Адмінка показує «НОВЕ», доки Лана не відкриє публікацію (вкладка «Контент → Нове»).
 
 ## growth.json — «Стратегія → Маркетинг 0 $»
 

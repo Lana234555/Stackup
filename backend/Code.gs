@@ -146,6 +146,7 @@ function doPost(e) {
       case 'tasks': requireSession(d); return out(tasksList());
       case 'taskSave': requireSession(d); return out(taskSave(d));
       case 'taskDelete': requireSession(d); return out(taskDelete(d));
+      case 'taskImport': requireSession(d); return out(taskImport(d.items));
       // листування з клієнтами (надсилання лише з confirm: true після вашого підтвердження)
       case 'thread': requireSession(d); return out(threadOf(d));
       case 'sendMessage': requireSession(d); return out(sendMessage(d));
@@ -1119,10 +1120,14 @@ function published(r, item, mediaId) {
 /* =====================================================================
    ЗАДАЧІ
    Аркуш «Задачі». Пріоритети: urgent (терміново), high, normal, low.
+   Області: social (соцмережі), leads (заявки й клієнти), growth (розвиток), other.
+   src — звідки задача (tr-20261202-0 = тренд дня 2 грудня, задача 0); одну й ту саму
+   автозадачу не створюємо двічі, навіть якщо її видалили (TASK_SRC_SEEN).
    ===================================================================== */
 const TASK_SHEET = 'Задачі';
-const TCOLS = ['id', 'title', 'priority', 'status', 'due', 'lead', 'note', 'created', 'updated', 'doneAt'];
+const TCOLS = ['id', 'title', 'priority', 'status', 'due', 'lead', 'note', 'created', 'updated', 'doneAt', 'area', 'src'];
 const PRIORITIES = ['urgent', 'high', 'normal', 'low'];
+const AREAS = ['social', 'leads', 'growth', 'other'];
 
 function tableRows(name, cols) {
   const vals = tableSheet(name, cols).getDataRange().getValues(), head = vals[0] || cols, list = [];
@@ -1153,12 +1158,47 @@ function taskSave(d) {
     const stamp = new Date().toISOString();
     const o = Object.assign({}, r ? r.obj : { id: 't' + Date.now().toString(36) + randomDigits(4), created: stamp }, {
       title, priority, status, due, lead: leadId, note: str(d.note, 2000), updated: stamp,
-      doneAt: status === 'done' ? (r && r.obj.doneAt) || stamp : ''
+      doneAt: status === 'done' ? (r && r.obj.doneAt) || stamp : '',
+      area: AREAS.indexOf(d.area) >= 0 ? d.area : (r && r.obj.area) || '',
+      src: r ? r.obj.src || '' : /^tr-\d{8}-\d{1,2}$/.test(str(d.src, 40)) ? str(d.src, 40) : ''
     });
     const values = TCOLS.map(k => cell(o[k] == null ? '' : o[k]));
     if (r) sh.getRange(r.row, 1, 1, TCOLS.length).setValues([values]); else sh.appendRow(values);
     return { ok: true, item: publicTask(o) };
   });
+}
+// Автозадачі з трендів дня: створює лише ті src, яких ще не було
+function taskImport(list) {
+  if (!Array.isArray(list)) throw new Error('bad request');
+  return withLock(() => {
+    const p = props(), rows = tableRows(TASK_SHEET, TCOLS), have = {};
+    rows.forEach(r => { if (r.obj.src) have[String(r.obj.src)] = 1; });
+    let seen = []; try { seen = JSON.parse(p.getProperty('TASK_SRC_SEEN') || '[]'); } catch (e) { seen = []; }
+    seen.forEach(k => { have[k] = 1; });
+    const sh = tableSheet(TASK_SHEET, TCOLS), made = [], stamp = new Date().toISOString();
+    list.slice(0, 40).forEach(d => {
+      const src = str(d && d.src, 40), title = str(d && d.title, 200);
+      if (!/^tr-\d{8}-\d{1,2}$/.test(src) || !title || have[src]) return;
+      const due = str(d.due, 10);
+      const o = { id: 't' + Date.now().toString(36) + randomDigits(4), title, priority: PRIORITIES.indexOf(d.priority) >= 0 ? d.priority : 'normal', status: 'open',
+        due: /^\d{4}-\d{2}-\d{2}$/.test(due) ? due : '', lead: '', note: str(d.note, 2000), created: stamp, updated: stamp, doneAt: '',
+        area: AREAS.indexOf(d.area) >= 0 ? d.area : 'growth', src };
+      sh.appendRow(TCOLS.map(k => cell(o[k])));
+      have[src] = 1; seen.push(src); made.push(publicTask(o));
+    });
+    if (made.length) p.setProperty('TASK_SRC_SEEN', JSON.stringify(seen.slice(-400)));
+    return { ok: true, items: made };
+  });
+}
+// Ранковий дайджест сам підтягує задачі з трендів останніх 7 днів (content/insights.json)
+function importTrendTasks() {
+  const I = JSON.parse(UrlFetchApp.fetch(contentBase() + 'insights.json?t=' + Date.now(), { muteHttpExceptions: true }).getContentText());
+  const tz = Session.getScriptTimeZone(), min = Utilities.formatDate(new Date(Date.now() - 7 * 864e5), tz, 'yyyy-MM-dd'), list = [];
+  (I.trends || []).filter(d => d && /^\d{4}-\d{2}-\d{2}$/.test(d.date) && d.date >= min).forEach(d => (d.tasks || []).forEach((t, k) => {
+    const due = new Date(d.date + 'T12:00:00'); due.setDate(due.getDate() + (Math.max(0, Math.min(30, parseInt(t.days, 10) || 2))));
+    list.push({ src: 'tr-' + d.date.replace(/-/g, '') + '-' + k, title: t.title, area: t.area, priority: t.priority, due: Utilities.formatDate(due, tz, 'yyyy-MM-dd'), note: 'Тренд дня ' + d.date.slice(8, 10) + '.' + d.date.slice(5, 7) + ': ' + (t.why || d.title || '') });
+  }));
+  return list.length ? taskImport(list).items : [];
 }
 function taskDelete(d) {
   const id = str(d.id, 40);
@@ -1817,6 +1857,10 @@ function dailyDigest() {
     if (!week.some(x => x.kind === 'reel')) lines.push('🎬 На найближчий тиждень немає рілс. Попроси мене підготувати один.');
     if (!week.some(x => x.kind !== 'stories')) lines.push('📭 На тиждень не заплановано жодного поста.');
   } catch (e) { /* контент недоступний */ }
+  try {
+    const made = importTrendTasks();
+    if (made.length) lines.push('✺ <b>Нові задачі з тренду дня: ' + made.length + '</b>\n' + made.slice(0, 5).map(t => '• ' + esc(t.title)).join('\n'));
+  } catch (e) { /* трендів немає */ }
   try {
     const open = tableRows(TASK_SHEET, TCOLS).map(r => r.obj).filter(t => String(t.status) !== 'done');
     const hot = open.filter(t => t.priority === 'urgent' || (t.due && String(t.due) <= today));

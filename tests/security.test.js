@@ -419,6 +419,17 @@ t('старий аркуш «Контент» без нових колонок �
   g.post({ action: 'contentUpdate', token: s.token, id: 'c01-test', op: 'edit', title: 'X' });
   eq(g.sheets['Контент'][0].length, 16); eq(g.post({ action: 'content', token: s.token }).state['c01-test'].title, 'X');
 });
+t('задачі з тренду дня: напрям, src, кожна створюється один раз, навіть після видалення', () => {
+  const g = fresh(); const s = signIn(g);
+  eq(g.post({ action: 'taskImport', items: [] }).error, 'unauthorized');
+  const it = [{ src: 'tr-20261202-0', title: 'Написати 3 компаніям', area: 'leads', priority: 'high', due: '2026-12-04', note: 'Тренд' }, { src: 'bad', title: 'x' }, { src: 'tr-20261202-1', title: 'Сторіс', area: 'nope' }];
+  let r = g.post({ action: 'taskImport', token: s.token, items: it }); ok(r.ok, JSON.stringify(r)); eq(r.items.length, 2); eq(r.items[0].area, 'leads'); eq(r.items[1].area, 'growth'); eq(r.items[0].src, 'tr-20261202-0');
+  eq(g.post({ action: 'taskImport', token: s.token, items: it }).items.length, 0);
+  eq(g.post({ action: 'taskDelete', token: s.token, id: r.items[0].id }).ok, true);
+  eq(g.post({ action: 'taskImport', token: s.token, items: it }).items.length, 0, 'deleted must not come back');
+  const m = g.post({ action: 'taskSave', token: s.token, title: 'Вручну', area: 'social', src: 'tr-20261201-2' }); eq(m.item.area, 'social'); eq(m.item.src, 'tr-20261201-2');
+  const e = g.post({ action: 'taskSave', token: s.token, id: m.item.id, title: 'Вручну 2', src: 'tr-20261201-3' }); eq(e.item.src, 'tr-20261201-2'); eq(e.item.area, 'social');
+});
 t('задачі: лише з сесією; створити, змінити, виконати, видалити; погані дані відхиляються', () => {
   const g = fresh(); const s = signIn(g);
   eq(g.post({ action: 'tasks' }).error, 'unauthorized'); eq(g.post({ action: 'taskSave', title: 'x' }).error, 'unauthorized');

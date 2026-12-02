@@ -11,13 +11,15 @@ const fs = require('fs'), path = require('path');
 const ROOT = path.resolve(__dirname, '..', '..');
 const C = { ink: '#131412', paper: '#F4F4EC', peach: '#FDAA7E', lav: '#D0C6E8', sky: '#ACD2EB', mint: '#99DAAF', rose: '#F3B7B0', stone: '#E2E1D6' };
 const GRAD = `linear-gradient(120deg,${C.peach} 0%,${C.rose} 30%,${C.lav} 55%,${C.sky} 100%)`;
+// Логотип: біле STACKUP + оранжева квадратна крапка (Лана, 2026-12-02) — на кожному кадрі
+const LOGO_DOT = '#FF8A3D';
 const col = c => C[c] || c || C.peach;
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 // **word** → italic serif accent
 const rich = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<span class="ser">$1</span>').replace(/\n/g, '<br>');
 
 const CSS = `
-@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Newsreader:ital,opsz,wght@1,6..72,400&family=Literata:ital,opsz,wght@1,7..72,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700;800&family=Newsreader:ital,opsz,wght@1,6..72,400&family=Literata:ital,opsz,wght@0,7..72,600;1,7..72,400&family=JetBrains+Mono:wght@500;700&display=swap');
 *{box-sizing:border-box;margin:0}
 body{background:#fff}
 .fr{position:relative;overflow:hidden;background:${C.ink};color:${C.paper};font-family:Montserrat,sans-serif}
@@ -26,7 +28,9 @@ body{background:#fff}
 .blob{position:absolute;border-radius:50%}
 .lines{position:absolute;inset:0;z-index:1;background-image:repeating-linear-gradient(90deg,rgba(255,255,255,.06) 0 1.5px,transparent 1.5px 180px)}
 .logo{position:absolute;left:0;right:0;text-align:center;z-index:30;font:800 30px Montserrat;letter-spacing:.02em}
-.logo i{display:inline-block;width:.24em;height:.24em;background:currentColor;margin-left:.06em;font-style:normal}
+.logo{color:${C.paper};text-shadow:0 2px 18px rgba(19,20,18,.35)}
+.ink .logo{color:${C.ink};text-shadow:none}
+.logo i{display:inline-block;width:.24em;height:.24em;background:${LOGO_DOT};margin-left:.06em;font-style:normal}
 .ey{font:700 22px Montserrat;letter-spacing:.14em;text-transform:uppercase;opacity:.75}
 .h{font-weight:800;letter-spacing:-.035em;line-height:1}
 .ser{font-family:'Newsreader','Literata',serif;font-style:italic;font-weight:400;letter-spacing:-.02em}
@@ -47,32 +51,96 @@ body{background:#fff}
 .light .ck{border-color:rgba(19,20,18,.1)}
 .light .lines{background-image:repeating-linear-gradient(90deg,rgba(19,20,18,.05) 0 1.5px,transparent 1.5px 180px)}
 .cross{position:absolute;left:-4%;right:-4%;top:50%;height:12px;border-radius:6px;background:${C.peach};transform:rotate(-12deg);box-shadow:0 0 30px rgba(253,170,126,.8)}
+.mono{font-family:'JetBrains Mono',monospace;letter-spacing:.06em;text-transform:uppercase}
+.ink{color:${C.ink}}
+.ink .ey{opacity:.8}
+.news-top{display:flex;justify-content:space-between;align-items:center;padding:14px 0;border-top:4px solid currentColor;border-bottom:1.5px solid currentColor;font:700 22px 'JetBrains Mono',monospace;letter-spacing:.08em;text-transform:uppercase}
+.news-h{font-family:Literata,serif;font-weight:600;letter-spacing:-.03em;line-height:1.02}
+.tag{display:inline-block;padding:10px 20px;font:700 24px 'JetBrains Mono',monospace;letter-spacing:.08em;text-transform:uppercase;color:${C.ink}}
+.qm{font-family:Newsreader,Literata,serif;font-style:italic;line-height:.6;height:140px}
+.q{font-family:Newsreader,Literata,serif;font-style:italic;letter-spacing:-.02em;line-height:1.12}
+.hl{padding:0 .12em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.up{text-transform:uppercase;letter-spacing:-.045em}
 `;
 
-function bg(i, c1, c2, W, H, f, light) {
-  if (f && f.photo) {
-    // фото на весь кадр + затемнення, щоб текст читався (f.photo: {src, pos, dim})
-    const ph = typeof f.photo === 'string' ? { src: f.photo } : f.photo;
-    const file = path.resolve(ROOT, ph.src);
-    if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file)) throw new Error('photo not found: ' + ph.src);
-    const d = ph.dim == null ? .5 : ph.dim;
-    return `<img class="ph" src="file://${file}" style="object-position:${ph.pos || 'center'}"><div class="phs" style="background:linear-gradient(180deg,rgba(19,20,18,${d}) 0%,rgba(19,20,18,${d * .35}) 45%,rgba(19,20,18,${Math.min(.9, d * 1.3)}) 100%)"></div>`;
+// Фото в кадрі. f.photo: {src, pos, dim, layout, credit, ...}
+//  layout "full"  — фото на весь кадр + затемнення (за замовчуванням)
+//  layout "top"   — фото у верхній частині кадру, плавно переходить у темний фон, текст під ним
+//  layout "card"  — фото в рамці-картці з поворотом поверх градієнта (x, y, w, h, rot)
+//  layout "arch"  — фото в арці (x, y, w, h)
+//  layout "split" — фото праворуч/ліворуч на половину кадру (side: "right" | "left")
+const photoFile = ph => {
+  const file = path.resolve(ROOT, ph.src);
+  if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file)) throw new Error('photo not found: ' + ph.src);
+  return file;
+};
+const photoOf = f => f && f.photo ? (typeof f.photo === 'string' ? { src: f.photo } : f.photo) : null;
+const grain = ph => ph.bw ? 'filter:grayscale(1) contrast(1.08);' : (ph.filter ? `filter:${ph.filter};` : '');
+
+function photoLayer(ph, W, H, story) {
+  const file = photoFile(ph), lay = ph.layout || 'full';
+  const img = st => `<img class="ph" src="file://${file}" style="object-position:${ph.pos || 'center'};${grain(ph)}${st || ''}">`;
+  if (lay === 'top') {
+    const h = ph.h || Math.round(H * (story ? .56 : .52));
+    return `<div class="abs" style="left:0;top:0;width:${W}px;height:${h}px;z-index:2;overflow:hidden">${img()}
+      <div class="phs" style="background:linear-gradient(180deg,rgba(19,20,18,${ph.dim == null ? .25 : ph.dim}) 0%,rgba(19,20,18,0) 35%,rgba(19,20,18,0) 55%,${C.ink} 100%)"></div></div>`;
   }
-  if (light) return `<div class="blob" style="left:${-260 + (i % 2) * 380}px;top:-300px;width:820px;height:820px;background:${c1};filter:blur(170px);opacity:.45"></div><div class="blob" style="left:520px;top:${H - 560}px;width:760px;height:760px;background:${c2};filter:blur(170px);opacity:.4"></div><div class="lines"></div>`;
+  if (lay === 'card' || lay === 'arch') {
+    const w = ph.w || (story ? 720 : 560), h = ph.h || (story ? 900 : 640);
+    const x = ph.x == null ? W - w - 70 : ph.x, y = ph.y == null ? H - h - (story ? 330 : 170) : ph.y;
+    const rad = lay === 'arch' ? `${w / 2}px ${w / 2}px 36px 36px` : '36px';
+    return `<div class="abs" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;z-index:${ph.z || 8};transform:rotate(${ph.rot == null ? (lay === 'card' ? 4 : 0) : ph.rot}deg);border-radius:${rad};overflow:hidden;border:${lay === 'card' ? '10px solid ' + C.paper : '1.5px solid rgba(255,255,255,.35)'};box-shadow:0 40px 100px rgba(0,0,0,.55)">${img()}
+      ${ph.dim ? `<div class="phs" style="background:rgba(19,20,18,${ph.dim})"></div>` : ''}</div>`;
+  }
+  if (lay === 'split') {
+    const w = ph.w || Math.round(W * .5), left = ph.side === 'left';
+    return `<div class="abs" style="${left ? 'left' : 'right'}:0;top:0;width:${w}px;height:${H}px;z-index:2;overflow:hidden">${img()}
+      <div class="phs" style="background:linear-gradient(${left ? 270 : 90}deg,${C.ink} 0%,rgba(19,20,18,0) 40%)"></div></div>`;
+  }
+  const d = ph.dim == null ? .5 : ph.dim, sh = ph.shade || 'top';
+  const tint = ph.paper ? '244,244,236' : '19,20,18';
+  const grad = sh === 'bottom'
+    ? `linear-gradient(180deg,rgba(${tint},${d * .5}) 0%,rgba(${tint},0) 30%,rgba(${tint},${d * .6}) 55%,rgba(${tint},${Math.min(.95, d * 1.7)}) 100%)`
+    : sh === 'base' ? `linear-gradient(180deg,rgba(${tint},${d * .4}) 0%,rgba(${tint},0) 22%,rgba(${tint},${d * .88}) 50%,rgba(${tint},${Math.min(.97, d)}) 70%)`
+    : sh === 'left' ? `linear-gradient(90deg,rgba(${tint},${Math.min(.92, d * 1.6)}) 0%,rgba(${tint},${d * .6}) 45%,rgba(${tint},0) 75%)`
+    : sh === 'all' ? `rgba(${tint},${d})`
+    : `linear-gradient(180deg,rgba(${tint},${Math.min(.95, d * 1.6)}) 0%,rgba(${tint},${d * .7}) 40%,rgba(${tint},0) 62%,rgba(${tint},${d * .9}) 100%)`;
+  return `${img()}<div class="phs" style="background:${grad}"></div>`;
+}
+
+function bg(i, c1, c2, W, H, f, light, story) {
+  const ph = photoOf(f);
+  if (ph && (ph.layout || 'full') === 'full') return photoLayer(ph, W, H, story);
+  if (light) return `<div class="blob" style="left:${-260 + (i % 2) * 380}px;top:-300px;width:820px;height:820px;background:${c1};filter:blur(170px);opacity:.45"></div><div class="blob" style="left:520px;top:${H - 560}px;width:760px;height:760px;background:${c2};filter:blur(170px);opacity:.4"></div><div class="lines"></div>${ph ? photoLayer(ph, W, H, story) : ''}`;
   const blob = (x, y, d, c, o, b) => `<div class="blob" style="left:${x}px;top:${y}px;width:${d}px;height:${d}px;background:${c};filter:blur(${b}px);opacity:${o}"></div>`;
-  return blob(-300 + (i % 2) * 380, -260, 900, c1, .9, 150) + blob(480, H - 670 - (i % 3) * 120, 900, c2, .85, 150) + blob(620, H * .3, 520, C.lav, .35, 140) + '<div class="lines"></div>';
+  return blob(-300 + (i % 2) * 380, -260, 900, c1, .9, 150) + blob(480, H - 670 - (i % 3) * 120, 900, c2, .85, 150) + blob(620, H * .3, 520, C.lav, .35, 140) + '<div class="lines"></div>' + (ph ? photoLayer(ph, W, H, story) : '');
 }
 
 function frame(f, i, n, spec) {
   const story = spec.format !== 'post';
   const W = 1080, H = story ? 1920 : 1350;
-  const top = story ? 300 : 150, pad = 72;
+  const ph = photoOf(f), lay = ph && (ph.layout || 'full');
+  const top = lay === 'top' ? Math.round((ph.h || H * (story ? .56 : .52)) - (story ? 60 : 40)) : (story ? 300 : 150), pad = 72;
   const c1 = col(f.colors && f.colors[0] || ['peach', 'sky', 'lav', 'mint'][i % 4]), c2 = col(f.colors && f.colors[1] || ['lav', 'peach', 'sky', 'peach'][i % 4]);
   let body = '';
   if (f.eyebrow) body += `<div class="ey">◆ ${esc(f.eyebrow)}</div>`;
-  if (f.h1 || f.h2) {
+  const tc = c => c ? col(c) : '';
+  const h2style = f.hl ? `background:${col(f.hl)};color:${C.ink}` : (f.h2Color ? `color:${tc(f.h2Color)}` : '');
+  if (f.tpl === 'news') {
+    const s = f.size || (story ? 100 : 86);
+    body = `<div class="news-top"><span>STACKUP · ${esc(f.desk || 'Новини')}</span><span>${esc(f.date || '')}</span></div>`
+      + (f.tag ? `<div style="margin-top:34px"><span class="tag" style="background:${col(f.tagColor || 'peach')}">${esc(f.tag)}</span></div>` : '')
+      + `<div class="news-h" style="font-size:${s}px;margin-top:26px${f.h1Color ? ';color:' + tc(f.h1Color) : ''}">${rich(f.h1 || '')}</div>`
+      + (f.h2 ? `<div class="q" style="font-size:${Math.round(s * .78)}px;margin-top:10px"><span class="hl" style="${h2style}">${esc(f.h2)}</span></div>` : '')
+      + `<div style="height:1.5px;background:currentColor;opacity:.5;margin-top:34px"></div>`;
+  } else if (f.tpl === 'quote') {
+    const s = f.size || (story ? 72 : 60);
+    body += `<div class="qm" style="font-size:300px;color:${col(f.quoteColor || 'peach')}">“</div>
+      <div class="q" style="font-size:${s}px;margin-top:10px">${rich(f.quote || '')}</div>
+      <div class="mono" style="margin-top:36px;font-size:24px;display:flex;align-items:center;gap:18px"><span style="width:60px;height:2px;background:currentColor"></span>${esc(f.author || '')}</div>`;
+  } else if (f.h1 || f.h2) {
     const s = f.size || (story ? 116 : 100);
-    body += `<div style="margin-top:22px">${f.h1 ? `<div class="h" style="font-size:${s}px">${rich(f.h1)}</div>` : ''}${f.h2 ? `<div class="ser" style="font-size:${Math.round(s * 1.05)}px;line-height:1.05;margin-top:6px">${esc(f.h2)}</div>` : ''}</div>`;
+    body += `<div style="margin-top:22px">${f.h1 ? `<div class="h${f.upper ? ' up' : ''}" style="font-size:${s}px${f.h1Color ? ';color:' + tc(f.h1Color) : ''}">${rich(f.h1)}</div>` : ''}${f.h2 ? `<div class="ser" style="font-size:${Math.round(s * (f.upper ? .8 : 1.05))}px;line-height:1.1;margin-top:6px"><span class="hl" style="${h2style}">${esc(f.h2)}</span></div>` : ''}</div>`;
   }
   if (f.body) body += `<div class="b" style="margin-top:30px;max-width:${f.bodyWidth || 760}px;opacity:.88">${rich(f.body)}</div>`;
   if (f.big) {
@@ -100,12 +168,15 @@ function frame(f, i, n, spec) {
     return `<img class="st" src="file://${file}" style="left:${x}px;top:${y}px;width:${w}px;transform:rotate(${r || 0}deg);z-index:${f.stickerZ || 12}">`;
   }).join('');
   const foot = story && spec.foot !== false
-    ? `<div class="abs ey" style="left:${pad}px;top:1655px;z-index:30;display:flex;align-items:center;gap:14px"><span style="width:16px;height:16px;border-radius:50%;background:${c1};box-shadow:0 0 14px ${c1}"></span>${esc(spec.foot || spec.title)}</div><div class="abs ey" style="right:${pad}px;top:1655px;z-index:30">${String(i + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}</div>`
+    ? `<div class="abs ey" style="left:${pad}px;top:1655px;z-index:30;display:flex;align-items:center;gap:14px"><span style="width:14px;height:14px;background:${LOGO_DOT}"></span>${esc(spec.foot || spec.title)}</div><div class="abs ey" style="right:${pad}px;top:1655px;z-index:30">${String(i + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}</div>`
     : (!story ? `<div class="abs ey" style="left:${pad}px;top:${H - 96}px;z-index:30;font-size:18px">${esc(spec.footLeft || 'stackup.studio')}</div>${n > 1 ? `<div class="abs ey" style="right:${pad}px;top:${H - 96}px;z-index:30;font-size:18px">${String(i + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}</div>` : ''}` : '');
-  const light = (f.theme || spec.theme) === 'light' && !f.photo;
-  return `<div class="fr${light ? ' light' : ''}" id="f${i}" style="width:${W}px;height:${H}px">${bg(i + (spec.seed || 0), c1, c2, W, H, f, light)}
+  const light = (f.theme || spec.theme) === 'light' && lay !== 'full' && lay !== 'top' && lay !== 'split';
+  const inkText = f.ink || light;
+  const posCss = f.place === 'bottom' ? `bottom:${(story ? 330 : 150) - (f.y || 0)}px` : f.place === 'center' ? `top:50%;transform:translateY(-50%)` : `top:${top + (f.y || 0)}px`;
+  const credit = ph && ph.credit ? `<div class="abs" style="right:${pad}px;top:${story ? 1610 : H - 130}px;z-index:30;font:500 17px Montserrat;opacity:.55;text-align:right">Фото: ${esc(ph.credit)}</div>` : '';
+  return `<div class="fr${light ? ' light' : ''}${inkText ? ' ink' : ''}" id="f${i}" style="width:${W}px;height:${H}px">${bg(i + (spec.seed || 0), c1, c2, W, H, f, light, story)}
     <div class="logo" style="top:${story ? 205 : 58}px">STACKUP<i></i></div>
-    <div class="abs" style="left:${pad + (f.x || 0)}px;top:${top + (f.y || 0)}px;right:${pad}px;z-index:20">${body}</div>${st}${foot}</div>`;
+    <div class="abs" style="left:${pad + (f.x || 0)}px;${posCss};right:${pad}px;z-index:20${f.width ? `;width:${f.width}px` : ''}${f.align ? `;text-align:${f.align}` : ''}">${body}</div>${st}${credit}${foot}</div>`;
 }
 
 (async () => {
