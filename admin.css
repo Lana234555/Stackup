@@ -358,3 +358,20 @@ html{font-variant-emoji:text}
 .top-tools .sel-btn:hover{background:#fdaa7e29}
 .top-tools .sel-btn[aria-pressed=true]{background:var(--acid);color:var(--dark)}
 @media(max-width:480px){.top-tools .sel-btn{padding:0 12px}.top-tools .sel-btn span{display:none}.top-tools .sel-btn[aria-pressed=true] span{display:inline}}
+/* позначка вибору: намальована, рівно по центру тексту */
+.ck{position:relative;display:inline-block;width:14px;height:14px;border:1.5px solid currentColor;border-radius:4px;flex:none;box-sizing:border-box}
+.ck.on{background:currentColor}
+.ck.on::after,.ava.pick.on::after{content:'';position:absolute;left:50%;top:45%;width:4px;height:8px;border:solid var(--dark);border-width:0 2px 2px 0;transform:translate(-50%,-50%) rotate(45deg)}
+.ck.all::after{content:'';position:absolute;inset:3px;border-radius:1px;background:currentColor;opacity:.55}
+.sel-btn[aria-pressed=true] .ck.on::after{border-color:var(--acid)}
+.top-tools .sel-btn[aria-pressed=true] .ck{color:var(--dark)}
+.top-tools .sel-btn[aria-pressed=true] .ck.on::after{border-color:var(--acid)}
+.top-tools .sel-all{border-color:var(--edge2);color:var(--ink);background:var(--card)}
+.top-tools .sel-all:hover{border-color:var(--acid);background:var(--card)}
+.top-tools .sel-btn span{line-height:1}
+.ava.pick{position:relative;border-radius:8px}
+.bulkbar .bk-l{border:1px solid var(--edge2);border-radius:30px;padding:7px 12px;color:var(--ink)}
+.bulkbar .bk-l:hover{border-color:var(--acid)}
+/* у режимі вибору сповіщення не перекривають панель дій */
+body.selecting .toast{display:none!important}
+.bulkbar{z-index:95}

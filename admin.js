@@ -311,7 +311,7 @@ function renderKpis() {
   ].map(([l, n, t, q]) => `<${q ? 'button type="button" data-quick="' + q + '"' : 'div'} class="kpi ${t}"><span class="mono">${l}</span><b>${n}</b></${q ? 'button' : 'div'}>`).join('');
 }
 
-const ava = x => selecting ? `<span class="ava pick${sel.has(x.id) ? ' on' : ''}" aria-label="${sel.has(x.id) ? 'Вибрано' : 'Не вибрано'}">${sel.has(x.id) ? '✓' : ''}</span>` : `<span class="ava ${stTone(x.status)}">${esc(initials(x))}</span>`;
+const ava = x => selecting ? `<span class="ava pick${sel.has(x.id) ? ' on' : ''}" aria-label="${sel.has(x.id) ? 'Вибрано' : 'Не вибрано'}"></span>` : `<span class="ava ${stTone(x.status)}">${esc(initials(x))}</span>`;
 const tagsOf = id => ((profiles[id] || {}).tags || []).filter(t => schema.tags.some(k => k.id === t));
 const tagName = id => (schema.tags.find(t => t.id === id) || {}).name || id;
 const tagTone = id => (schema.tags.find(t => t.id === id) || {}).tone || 'peach';
@@ -411,7 +411,8 @@ function visibleIds() { return [...document.querySelectorAll(view === 'board' ? 
 function setSelecting(on) { selecting = on; if (!on) sel.clear(); document.body.classList.toggle('selecting', on); render(); }
 function renderBulk() {
   const b = $('#bulkbar'), btn = $('#selBtn'); if (!b) return;
-  if (btn) { btn.innerHTML = selecting ? '<i>×</i><span>ГОТОВО</span>' : '<i>☐</i><span>ВИБРАТИ КІЛЬКА</span>'; btn.setAttribute('aria-pressed', String(selecting)); }
+  if (btn) { btn.innerHTML = selecting ? '<i class="ck on" aria-hidden="true"></i><span>ГОТОВО</span>' : '<i class="ck" aria-hidden="true"></i><span>ВИБРАТИ КІЛЬКА</span>'; btn.setAttribute('aria-pressed', String(selecting)); }
+  const sa = $('#selAllBtn'); if (sa) { sa.hidden = !selecting; if (selecting) { const v = visibleIds(), allOn = v.length && v.every(id => sel.has(id)); sa.innerHTML = `<i class="ck${allOn ? ' on' : ' all'}" aria-hidden="true"></i><span>${allOn ? 'ЗНЯТИ ВСІ' : `ВИБРАТИ ВСІ (${v.length})`}</span>`; } }
   b.hidden = !selecting; if (!selecting) return;
   [...sel].forEach(id => { if (!items.some(x => x.id === id)) sel.delete(id); });
   const n = sel.size, dis = n ? '' : ' disabled', vis = visibleIds();
