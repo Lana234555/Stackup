@@ -231,6 +231,7 @@ let audioCtx = null;
 function unlockAudio() { try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); } catch (e) {} }
 ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, unlockAudio, { passive: true }));
 function chime() {
+  if (window.StackupSound) { window.StackupSound.play('lead'); return; }
   try {
     unlockAudio(); const a = audioCtx; if (!a) return; const t0 = a.currentTime;
     [[784, 0], [1175, .16], [1568, .32]].forEach(([f, d]) => { const o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.value = f;
