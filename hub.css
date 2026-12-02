@@ -621,3 +621,33 @@ code{font:500 12px 'IBM Plex Mono',monospace;background:var(--card2);padding:2px
   .sn-flash{animation:snFlash 1.2s ease}
   @keyframes snFlash{0%,40%{box-shadow:0 0 0 1px var(--acid)}100%{box-shadow:0 0 0 1px transparent}}
 }
+
+/* Маркетинг 0 $ */
+.g-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;align-items:start}
+.g-sub{color:var(--muted);font-size:13.5px;margin:-6px 0 12px}
+.sub-h sup{font-size:10px;color:var(--muted);margin-left:4px}
+.g-card summary{list-style:none;cursor:pointer;display:flex;flex-direction:column;gap:8px}
+.g-card summary::-webkit-details-marker{display:none}
+.g-card h3{font-size:18px;font-weight:650;letter-spacing:-.025em;line-height:1.25;margin:0}
+.g-card[open] summary{margin-bottom:10px}
+.g-card>p{font-size:14px;line-height:1.55;margin:0 0 8px}
+.g-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.g-top>span.mono{font-size:9px;color:var(--muted);margin-right:auto}
+.g-flag{font-size:9px;font-style:normal;padding:3px 6px;border:1px solid var(--edge);border-radius:20px;color:var(--ink)}
+.g-meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted);align-items:center}
+.g-meta>span{display:inline-flex;align-items:center;gap:6px}
+.g-meta .mono{font-size:10px}
+.g-dots{display:inline-flex;gap:3px;font-style:normal}
+.g-dots b{width:8px;height:8px;border-radius:50%;background:var(--card2,#2a2c28);border:1px solid var(--edge)}
+.g-dots.imp b.on{background:var(--mint);border-color:var(--mint)}
+.g-dots.eff b.on{background:var(--acid);border-color:var(--acid)}
+.g-l{font-size:9px;color:var(--muted);margin:10px 0 4px}
+.g-steps{margin:0 0 8px;padding-left:20px;font-size:14px;line-height:1.55}.g-steps li{margin:3px 0}
+.g-ph{display:block;font-size:9px;color:var(--muted);margin:8px 0 4px}
+.g-card .v-acts{flex-direction:row;flex-wrap:wrap}.g-card .v-acts .button{width:auto}
+.g-card.done{opacity:.6}
+.g-new{font-size:9px}
+.g-mkt{margin:18px 0 4px}
+.g-focus{margin:4px 0 0;padding-left:20px;line-height:1.5}.g-focus li{margin:8px 0}.g-focus li{cursor:pointer}.g-fl{font-size:14.5px;color:var(--ink);text-decoration:underline;text-decoration-color:#fdaa7e88;text-underline-offset:3px}
+.g-focus li.done .g-fl{text-decoration:line-through;color:var(--muted)}
+@media (max-width:720px){.g-grid{grid-template-columns:1fr}.g-facts{display:grid;grid-template-columns:repeat(3,1fr)!important;gap:8px}.g-facts>div{padding:12px}}

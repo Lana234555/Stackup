@@ -29,3 +29,7 @@
 `calendar.json` — `events[{date:'YYYY-MM-DD', title, kind: holiday|sale|opportunity|industry|content, idea, prep, example:[id з manifest.json]}]`. Готові кадри до події робить `tools/event-kit` (див. його README).
 
 Обидва файли Claude може оновлювати напряму в main (лише папка content/).
+
+## growth.json — «Стратегія → Маркетинг 0 $»
+
+Банк безкоштовних маркетингових ідей. `updated`, `intro`, `focus{title,why,ids[]}` — «Головне зараз» (id ідей), `principles[]`, `avoid[]`, `ideas[{id, title, market:[ua|eu|us], channel, effort 1-3, impact 1-3, time, phase: now|launch|always|later, why, steps[], metric, script?, added?: 'YYYY-MM-DD'}]`. Кабінет сортує за `impact*2 - effort` і ділить на «Швидкі перемоги» (effort 1, impact ≥2), «Великі ставки» (effort ≥2, impact 3) і решту. Ідея з `added` за останні 8 днів має позначку «НОВЕ». `id` незмінний: позначки «Зроблено» зберігаються на пристрої за id. Claude може оновлювати файл напряму в main.
