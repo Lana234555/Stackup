@@ -1,0 +1,47 @@
+{
+ "note": "Безкоштовні фото зі стоків для постів. CC0 і Public domain можна без підпису; CC BY / CC BY-SA вимагають підпис автора (додаємо дрібно на кадрі через photo.credit і в підпис до поста). Нові фото додавати сюди з автором, ліцензією і посиланням.",
+ "photos": {
+  "zsu-soldier-smile.jpg": {
+   "title": "File:Soldier mobile fire team 15th arty recon brigade.jpg",
+   "author": "Ukrainian Ground Forces",
+   "license": "CC BY 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Soldier_mobile_fire_team_15th_arty_recon_brigade.jpg"
+  },
+  "zsu-three-soldiers.jpg": {
+   "title": "File:Smile for the camera (6359420).jpg",
+   "author": "U.S. Army JMRC (Sgt. Amanda)",
+   "license": "Public domain",
+   "source": "https://commons.wikimedia.org/wiki/File:Smile_for_the_camera_(6359420).jpg"
+  },
+  "candle-dark.jpg": {
+   "title": "File:Candle-Vela.jpg",
+   "author": "ViajeroExtraviado",
+   "license": "CC0",
+   "source": "https://commons.wikimedia.org/wiki/File:Candle-Vela.jpg"
+  },
+  "candle-table.jpg": {
+   "title": "File:Lighted candles on dark background 11.jpg",
+   "author": "Pinakpani",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Lighted_candles_on_dark_background_11.jpg"
+  },
+  "xmas-lights-pine.jpg": {
+   "title": "File:Christmas Lights and Bokeh.jpg",
+   "author": "Tommology",
+   "license": "CC BY-SA 4.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Christmas_Lights_and_Bokeh.jpg"
+  },
+  "shopping-bags.jpg": {
+   "title": "File:Shopping freak (Unsplash).jpg",
+   "author": "freestocks.org freestocks",
+   "license": "CC0",
+   "source": "https://commons.wikimedia.org/wiki/File:Shopping_freak_(Unsplash).jpg"
+  },
+  "volunteers-aid.jpg": {
+   "title": "File:Red Cross volunteer with UNFPA humanitarian aid boxes (15286153495).jpg",
+   "author": "UN  Ukraine",
+   "license": "CC BY 2.0",
+   "source": "https://commons.wikimedia.org/wiki/File:Red_Cross_volunteer_with_UNFPA_humanitarian_aid_boxes_(15286153495).jpg"
+  }
+ }
+}
