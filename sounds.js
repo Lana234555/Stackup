@@ -220,5 +220,5 @@ function init() {
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 
-window.StackupSound = { play, list: () => Object.keys(SOUNDS), get settings() { return { ...cfg }; }, get last() { return lastName; } };
+window.StackupSound = { play, list: () => Object.keys(SOUNDS), get settings() { return { ...cfg }; }, get last() { return lastName; }, setVolume(v) { cfg.vol = Math.max(0.05, Math.min(1, +v || 0)); saveCfg(); } };
 })();
