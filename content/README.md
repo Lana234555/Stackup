@@ -29,3 +29,7 @@
 `calendar.json` — `events[{date:'YYYY-MM-DD', title, kind: holiday|sale|opportunity|industry|content, idea, prep, example:[id з manifest.json]}]`. Готові кадри до події робить `tools/event-kit` (див. його README).
 
 Обидва файли Claude може оновлювати напряму в main (лише папка content/).
+
+
+## Плашка «Нове»
+У кожному записі `items[]` є `created` (дата). Коли Claude змінює вже наявну публікацію (новий візуал, текст, кадри), став `updated` = ISO-час зміни (наприклад `2026-12-02T17:10:00+01:00`). Варіанти мають свій `created`. Нові пости в `bank.json` можна позначити полем `added`. Адмінка показує «НОВЕ», доки Лана не відкриє публікацію (вкладка «Контент → Нове»).
