@@ -11,21 +11,21 @@
   {
    "photo": {
     "src": "content/bank/stock/shopping-bags.jpg",
-    "pos": "70% center",
-    "dim": 0.55,
+    "pos": "25% center",
+    "dim": 0.8,
     "shade": "left"
    },
    "eyebrow": "Black Friday · Stackup",
    "h1": "Знижка",
    "upper": true,
-   "size": 120,
+   "size": 104,
    "h2": "не врятує сайт.",
    "hl": "peach",
-   "width": 600,
+   "width": 480,
    "body": "Тому замість −50% даруємо **аудит сайту**: 10 місць до 3 грудня.",
-   "bodyWidth": 560,
+   "bodyWidth": 470,
    "button": "Напишіть «АУДИТ»",
-   "y": 40
+   "y": 20
   }
  ]
 }
