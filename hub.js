@@ -153,7 +153,28 @@ function renderAll() {
   if (sec === 'library') renderLibrary();
   if (sec === 'settings') renderSettings();
   if (open) renderViewer();
+  renderSubnav();
 }
+/* ---------- меню сторінки (друга колонка на комп’ютері) ---------- */
+function renderSubnav() {
+  const el = $('#subNav'); if (!el) return;
+  let html = '';
+  if (sec === 'leads' && C.subnav) html = C.subnav();
+  if (sec === 'content') {
+    const it = items(), count = t => t === 'all' ? it.length : it.filter(x => x.status === t).length;
+    const btn = ([k, l]) => `<button type="button" data-ctab-only="${k}" aria-pressed="${ctab === k}">${esc(l.replace('✱ ', ''))}${['plan', 'grid', 'bank'].includes(k) ? '' : `<em${k === 'review' && count(k) ? ' class="hot"' : ''}>${count(k) || ''}</em>`}</button>`;
+    html = `<div class="sn-h">Контент</div><div class="sn-g mono">ПУБЛІКАЦІЇ</div>${CTABS.filter(([k]) => ['review', 'changes', 'scheduled', 'published', 'all'].includes(k)).map(btn).join('')}
+      <div class="sn-g mono">ПЛАНУВАННЯ</div>${CTABS.filter(([k]) => ['plan', 'grid'].includes(k)).map(btn).join('')}
+      <div class="sn-g mono">ІДЕЇ</div>${CTABS.filter(([k]) => k === 'bank').map(btn).join('')}`;
+  }
+  el.innerHTML = html; el.hidden = !html; $('#app').classList.toggle('has-sub', !!html);
+}
+window.StackupHub = Object.assign(window.StackupHub || {}, { subnav: renderSubnav });
+// основне меню: вузька смуга з іконками (за замовчуванням) або повне з підписами
+function setRail(on) { $('#app').classList.toggle('rail', on); store.set('stackup-rail', on); const b = $('#railBtn'); if (b) { const l = on ? 'Розгорнути меню' : 'Згорнути меню'; b.setAttribute('aria-label', l); b.title = l; } }
+setRail(store.get('stackup-rail', true) !== false);
+$$('.side-nav button[data-sec]').forEach(b => { const t = [...b.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim(); if (t) { b.title = t; b.setAttribute('aria-label', t); } });
+document.addEventListener('click', e => { if (e.target.closest('#railBtn')) setRail(!$('#app').classList.contains('rail')); });
 const head = (title, sub, tools = '') => `<header class="hub-top"><div class="top-title"><h1>${title}</h1>${sub ? `<span class="mono">${sub}</span>` : ''}</div><div class="hub-tools">${tools}</div></header>`;
 
 /* ---------- огляд ---------- */
@@ -786,7 +807,7 @@ document.addEventListener('stackup:leads', () => { applySec(); if (sec === 'home
 document.addEventListener('stackup:wipe', () => { clearInterval(pollT); state = {}; tasks = []; tasksLoaded = false; manifest = { items: [] }; library = null; open = null; $$('.sec:not(#secLeads)').forEach(x => { x.innerHTML = ''; }); const v = $('#viewer'); if (v) { v.hidden = true; v.innerHTML = ''; } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#app').hidden && !open) refresh(); });
 /* міст для chat.js: Claude, задачі, розділи */
-window.StackupHub = { ai: () => ai, ig: () => ig, tasks: () => tasks, saveTask, today, PRIO, sec: () => sec, setSec, applySec, validEmail, text, when, fmt };
+window.StackupHub = Object.assign(window.StackupHub || {}, { ai: () => ai, ig: () => ig, tasks: () => tasks, saveTask, today, PRIO, sec: () => sec, setSec, applySec, validEmail, text, when, fmt });
 applySec();
 if (!$('#app').hidden) onEnter(); // admin.js міг увійти раніше, ніж завантажився цей файл
 })();

@@ -18,8 +18,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Stackup — керування</title>
 <link rel="stylesheet" href="brief.css?v=4">
-<link rel="stylesheet" href="admin.css?v=15">
-<link rel="stylesheet" href="hub.css?v=6">
+<link rel="stylesheet" href="admin.css?v=16">
+<link rel="stylesheet" href="hub.css?v=7">
 <link rel="stylesheet" href="chat.css?v=1">
 </head>
 <body class="adm">
@@ -48,7 +48,7 @@
 
 <div class="app" id="app" hidden>
   <aside class="side">
-    <a class="brand" href="admin.html">STACKUP<i class="dot"></i></a>
+    <div class="side-top"><a class="brand" href="admin.html"><span class="b-full">STACKUP</span><span class="b-s">S</span><i class="dot"></i></a><button type="button" class="rail-btn" id="railBtn" aria-label="Розгорнути меню" title="Розгорнути меню">»</button></div>
     <span class="side-tag mono">СИСТЕМА КЕРУВАННЯ</span>
     <nav class="side-nav" id="sideNav">
       <button type="button" data-sec="home"><span class="ico">◇</span>Огляд</button>
@@ -92,6 +92,7 @@
       <button type="button" class="link mono" id="logoutAllBtn">ВИЙТИ НА ВСІХ ПРИСТРОЯХ</button>
     </div>
   </aside>
+  <nav class="subnav" id="subNav" aria-label="Меню розділу" hidden></nav>
 
   <div class="main">
     <section class="sec" id="secLeads" data-section="leads" hidden>
@@ -167,8 +168,8 @@
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="config.js?v=4"></script>
-<script src="admin.js?v=19" defer></script>
-<script src="hub.js?v=6" defer></script>
+<script src="admin.js?v=20" defer></script>
+<script src="hub.js?v=7" defer></script>
 <script src="chat.js?v=1" defer></script>
 <script src="profile.js?v=1" defer></script>
 <script src="mail.js?v=1" defer></script>

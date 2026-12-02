@@ -285,12 +285,13 @@ function renderFilters() {
 /* ---------- render ---------- */
 function render() {
   updateBadge(); renderFilters(); renderKpis();
-  $$('[data-view]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === view && !(b.dataset.plain && F.status === 'archive'))));
-  $$('[data-quick]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.quick === 'unread' && F.unread) || (b.dataset.quick === 'archive' && view === 'list' && F.status === 'archive'))));
+  $$('[data-view]').filter(b => !b.closest('#subNav')).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === view && !(b.dataset.plain && F.status === 'archive'))));
+  $$('[data-quick]').filter(b => !b.closest('#subNav')).forEach(b => b.setAttribute('aria-pressed', String((b.dataset.quick === 'unread' && F.unread) || (b.dataset.quick === 'archive' && view === 'list' && F.status === 'archive'))));
   $('#viewTitle').textContent = view === 'list' && F.status === 'archive' ? 'Архів' : 'Заявки';
   $('#board').hidden = view !== 'board'; $('#listview').hidden = view !== 'list';
   if (view === 'board') renderBoard(); else renderTable();
   renderBulk();
+  if (window.StackupHub && window.StackupHub.subnav) window.StackupHub.subnav();
   flashIds = [];
 }
 
@@ -383,6 +384,25 @@ function renderTable() {
       <td class="c-files mono">${x.files ? '📎 ' + x.files : ''}</td>
       <td class="c-st"><span class="pill ${stTone(x.status)}">${esc(stLabel(x.status)).toUpperCase()}</span></td>
     </tr>`).join('') : `<tr><td colspan="8" class="none mono">${items.length ? 'ЗА ЦИМИ ФІЛЬТРАМИ НІЧОГО НЕМАЄ' : 'ПОКИ ЗАЯВОК НЕМАЄ'}</td></tr>`;
+}
+
+/* ---------- меню сторінки «Заявки» ---------- */
+function leadSubnav() {
+  const n = s => items.filter(x => x.status === s).length, unread = items.filter(isUnread).length;
+  const b = (attr, label, on, cnt, hot) => `<button type="button" ${attr} aria-pressed="${on}">${label}<em${hot && cnt ? ' class="hot"' : ''}>${cnt || ''}</em></button>`;
+  return `<div class="sn-h">Заявки</div>
+    <div class="sn-g mono">ВИГЛЯД</div>
+    ${b('data-view="board" data-sub="1"', 'Воронка', view === 'board' && !F.unread, items.filter(x => x.status !== 'archive').length)}
+    ${b('data-view="list" data-plain="1" data-sub="1"', 'Список', view === 'list' && ['active', 'all'].includes(F.status) && !F.unread, '')}
+    ${b('data-quick="unread"', 'Непереглянуті', F.unread, unread, true)}
+    ${b('data-quick="archive"', 'Архів', view === 'list' && F.status === 'archive', n('archive'))}
+    <div class="sn-g mono">ЕТАПИ</div>
+    ${stages.map(s => b(`data-substage="${esc(s.id)}"`, `<i class="dotc ${esc(s.tone || 'line')}"></i>${esc(s.name)}`, view === 'list' && F.status === s.id && !F.unread, n(s.id))).join('')}
+    ${schema.tags.length ? `<div class="sn-g mono">ТЕГИ</div>${schema.tags.map(t => b(`data-subtag="${esc(t.id)}"`, `<i class="sn-tag ${esc(t.tone || 'peach')}"></i>${esc(t.name)}`, F.tag === t.id, items.filter(x => tagsOf(x.id).includes(t.id)).length)).join('')}` : ''}
+    <div class="sn-g mono">ДІЇ</div>
+    ${b('data-selmode="1"', selecting ? 'Завершити вибір' : 'Вибрати кілька', selecting, '')}
+    <button type="button" data-copylink="/brief.html?mode=has">Бриф: є ТЗ<em>⧉</em></button>
+    <button type="button" data-copylink="/brief.html?mode=none">Бриф: створити ТЗ<em>⧉</em></button>`;
 }
 
 /* ---------- масові дії ---------- */
@@ -592,7 +612,7 @@ document.addEventListener('click', e => {
   if (e.target.closest('#toast .x')) { $('#toast').hidden = true; return; }
   if (e.target.closest('#closeDrawer')) { closeDrawer(); return; }
   const dt = e.target.closest('[data-dtab]'); if (dt) { setDtab(dt.dataset.dtab); return; }
-  const v = e.target.closest('[data-view]'); if (v) { if (v.closest('.side-nav')) { F.unread = false; if (F.status === 'archive') F.status = 'active'; } setView(v.dataset.view); return; }
+  const v = e.target.closest('[data-view]'); if (v) { if (v.closest('.side-nav') || v.dataset.sub) { F.unread = false; if (F.status === 'archive') F.status = 'active'; } setView(v.dataset.view); return; }
   const q = e.target.closest('[data-quick]');
   if (q) {
     if (q.dataset.quick === 'unread') { F.unread = !F.unread; if (F.unread) F.status = 'all'; else if (F.status === 'all') F.status = 'active'; store.set(FILTER_STORE, { ...F, q: '' }); render(); }
@@ -606,7 +626,9 @@ document.addEventListener('click', e => {
   const st = e.target.closest('[data-st]'); if (st && current) { setStatus(current, st.dataset.st); return; }
   if (e.target.closest('#saveNotes')) { saveNotes(); return; }
   if (e.target.closest('.nt-del')) { deleteNote(+e.target.closest('.nt-del').dataset.del); return; }
-  if (e.target.closest('#selBtn')) { setSelecting(!selecting); return; }
+  if (e.target.closest('#selBtn, [data-selmode]')) { setSelecting(!selecting); return; }
+  const sst = e.target.closest('[data-substage]'); if (sst) { F.unread = false; F.status = sst.dataset.substage; store.set(FILTER_STORE, { ...F, q: '' }); setView('list'); return; }
+  const stg = e.target.closest('[data-subtag]'); if (stg) { setF('tag', F.tag === stg.dataset.subtag ? 'all' : stg.dataset.subtag); return; }
   const bk = e.target.closest('[data-bulk]');
   if (bk) { const a = bk.dataset.bulk;
     if (a === 'close') setSelecting(false);
@@ -732,6 +754,7 @@ if (DEMO) setTimeout(() => {
 
 /* ---------- спільне з hub.js (контент, огляд, матеріали) ---------- */
 window.StackupCRM = {
+  subnav: () => leadSubnav(),
   demo: DEMO,
   call: body => authed(body),
   leads: () => items.slice(),

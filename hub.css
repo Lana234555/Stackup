@@ -562,3 +562,44 @@ code{font:500 12px 'IBM Plex Mono',monospace;background:var(--card2);padding:2px
 .lib-g.pin{background:linear-gradient(180deg,#fdaa7e12,transparent 70%);border:1px solid #fdaa7e55;border-radius:14px;padding:18px 18px 22px;margin-bottom:14px}
 .lib-g.pin+.lib-g:not(.pin){margin-top:10px}
 .lib-pin{display:block;font-size:9px;letter-spacing:.12em;color:var(--acid);margin-bottom:6px;font-weight:500}
+/* ---------- основне меню-іконки + меню сторінки (лише комп’ютер) ---------- */
+.side-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.brand .b-s{display:none}
+.rail-btn{display:none}
+.subnav{display:none}
+@media(min-width:861px){
+  .app{grid-template-columns:auto auto minmax(0,1fr);grid-template-areas:"side sub main"}
+  .side{grid-area:side;width:240px;transition:width .22s,padding .22s}
+  .subnav{grid-area:sub}
+  .main{grid-area:main;min-width:0}
+  .rail-btn{display:grid;place-items:center;width:28px;height:28px;border-radius:7px;color:#8d9085;font-size:15px;transition:background .2s,color .2s,transform .22s}
+  .rail-btn:hover{background:#ffffff12;color:var(--ink)}
+  .app:not(.rail) .rail-btn{transform:rotate(180deg)}
+  .app.rail .side{width:72px;padding:22px 10px;align-items:center;overflow:visible}
+  .app.rail .side-top{flex-direction:column;gap:12px;margin-bottom:22px}
+  .app.rail .brand .b-full{display:none}
+  .app.rail .brand .b-s{display:inline}
+  .app.rail .side-tag,.app.rail .side-nav .side-group,.app.rail .side-nav .copy-nav,.app.rail .side-foot .link,.app.rail .demo-tag{display:none}
+  .app.rail .side-items{display:flex!important;flex-direction:column;gap:2px}
+  .app.rail .side-sec{border-top:1px solid #ffffff0d;margin-top:6px;padding-top:6px}
+  .app.rail .side-nav{align-items:center}
+  .app.rail .side-nav button{font-size:0;width:48px;height:44px;justify-content:center;padding:0;gap:0;position:relative}
+  .app.rail .side-nav .ico{font-size:17px;width:auto}
+  .app.rail .side-nav em:not(.hot){display:none}
+  .app.rail .side-nav em.hot:not(:empty){position:absolute;top:3px;right:1px;font-size:9px;padding:1px 5px;margin:0;line-height:1.3}
+  .app.rail .side-nav button[aria-pressed=true]{box-shadow:inset 3px 0 0 var(--acid)}
+  .subnav{display:flex;flex-direction:column;gap:2px;width:228px;background:#0d0e0c;border-right:1px solid #ffffff0d;padding:28px 12px 24px;position:sticky;top:0;height:100vh;overflow-y:auto}
+  .subnav[hidden]{display:none}
+  .sn-h{font-size:21px;font-weight:600;letter-spacing:-.03em;padding:0 10px 8px;color:var(--ink)}
+  .sn-g{font-size:9px;color:#6d7066;letter-spacing:.14em;margin:16px 10px 4px}
+  .subnav button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border-radius:6px;font-size:14px;color:#8d9085;text-align:left;transition:background .2s,color .2s}
+  .subnav button:hover{background:#ffffff0d;color:var(--ink)}
+  .subnav button[aria-pressed=true]{background:#ffffff14;color:var(--ink);box-shadow:inset 3px 0 0 var(--acid)}
+  .subnav em{margin-left:auto;font:500 11px 'IBM Plex Mono',monospace;font-style:normal;color:#6d7066}
+  .subnav em.hot:not(:empty){background:var(--acid);color:var(--dark);border-radius:20px;padding:1px 7px}
+  .subnav .dotc{width:8px;height:8px;flex:none}
+  .sn-tag{width:8px;height:8px;border-radius:2px;flex:none;background:var(--peach)}
+  .sn-tag.rose{background:#f3b7b0}.sn-tag.blue{background:var(--blue)}.sn-tag.sand{background:#e8d3a4}.sn-tag.mint{background:var(--mint)}.sn-tag.lav{background:#d0c6e8}.sn-tag.stone{background:var(--stone)}
+  .app.has-sub[data-sec=content] #secContent .ctabs{display:none}
+  .app.has-sub[data-sec=leads] .top-tools .seg{display:none}
+}
