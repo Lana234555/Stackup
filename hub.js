@@ -181,14 +181,17 @@ function renderSubnav() {
 function taskSubnav() {
   const all = tasks, open = all.filter(t => t.status !== 'done');
   const b = (k, i, l, n, hot) => `<button type="button" data-tfilter="${k}" aria-pressed="${tfilter === k}"><span class="ico">${i}</span>${l}<em${hot && n ? ' class="hot"' : ''}>${n || ''}</em></button>`;
-  return `<div class="sn-h">Задачі</div><div class="sn-g mono">СПИСОК</div>${b('open', '☐', 'Відкриті', open.length)}${b('today', '◷', 'На сьогодні', hotTasks().length, true)}${b('done', '✓', 'Виконані', all.length - open.length)}${b('all', '❏', 'Усі', all.length)}
+  const a = (k, i, l, n) => `<button type="button" data-tarea="${k}" aria-pressed="${tarea === k}"><span class="ico">${i}</span>${l}<em>${n || ''}</em></button>`;
+  return `<div class="sn-h">Задачі</div><div class="sn-g mono">НАПРЯМИ</div>${a('all', '❏', 'Усі напрями', open.length)}${Object.entries(AREA).map(([k, [l, i]]) => a(k, i, l, open.filter(t => areaOf(t) === k).length)).join('')}
+    <div class="sn-g mono">СПИСОК</div>${b('open', '☐', 'Відкриті', open.length)}${b('today', '◷', 'На сьогодні', hotTasks().length, true)}${b('done', '✓', 'Виконані', all.length - open.length)}${b('all', '≡', 'Усі', all.length)}
     <div class="sn-g mono">ДІЇ</div><button type="button" data-tnew><span class="ico">＋</span>Нова задача</button>`;
 }
 // Стратегія: вкладки, згруповані за змістом
 function stratSubnav() {
   const I = { trends: '✺', dates: '▤', clients: '◎', week: '◷', market: '◈', learn: '✎' }, L = Object.fromEntries(STABS);
   const b = k => `<button type="button" data-stab="${k}" aria-pressed="${stab === k}"><span class="ico">${I[k]}</span>${esc(L[k])}</button>`;
-  return `<div class="sn-h">Стратегія</div><div class="sn-g mono">ЩОДНЯ</div>${b('trends')}${b('dates')}<div class="sn-g mono">РІСТ</div>${b('clients')}${b('week')}${b('market')}<div class="sn-g mono">НАВЧАННЯ</div>${b('learn')}`;
+  const nav = stab === 'trends' && trDays().length ? `<div class="sn-tr">${trCal()}</div>` : '';
+  return `<div class="sn-h">Стратегія</div><div class="sn-g mono">ЩОДНЯ</div>${b('trends')}${nav}${b('dates')}<div class="sn-g mono">РІСТ</div>${b('clients')}${b('week')}${b('market')}<div class="sn-g mono">НАВЧАННЯ</div>${b('learn')}`;
 }
 // Огляд і Налаштування: перехід до блоків сторінки
 function jumpSubnav(title, root) {
@@ -577,6 +580,17 @@ function renderSettings() {
 
 /* ---------- задачі ---------- */
 const PRIO = { urgent: ['Терміново', 'err'], high: ['Високий', 'peach'], normal: ['Звичайний', 'blue'], low: ['Низький', 'line'] };
+// напрями задач: соцмережі, заявки, розвиток, інше (старі задачі без напряму розкладаємо за змістом)
+const AREA = { social: ['Соцмережі', '◎', 'lav', 'Instagram, пости, сторіс, Direct'], leads: ['Заявки й клієнти', '▦', 'peach', 'Відповіді, КП, брифи, дзвінки'], growth: ['Розвиток', '↗', 'mint', 'Сайт, ціни, процеси, навчання'], other: ['Інше', '•', 'line', 'Усе, що не підходить вище'] };
+const AREA_RX = { social: /instagram|інстаграм|пост|сторіс|рілс|\breels?\b|карусел|хайлайт|соцмереж|direct|директ|tiktok|threads|допис|підпис|контент/i, leads: /заявк|клієнт|(^|[\s(])кп([\s,.)]|$)|комерційн|бриф|дзвін|лід|відповісти|договір|рахун|оплат|аудит/i };
+function areaOf(t) {
+  if (AREA[t.area]) return t.area;
+  if (t.lead) return 'leads';
+  const s = (t.title || '') + ' ' + (t.note || '');
+  if (/урок|навчан/i.test(s)) return 'growth';
+  return AREA_RX.leads.test(t.title || '') ? 'leads' : AREA_RX.social.test(s) ? 'social' : AREA_RX.leads.test(s) ? 'leads' : 'growth';
+}
+let tarea = store.get('stackup-hub-tarea', 'all');
 const today = () => localInput(new Date().toISOString()).slice(0, 10);
 const openTasks = () => tasks.filter(t => t.status !== 'done');
 const hotTasks = () => openTasks().filter(t => t.priority === 'urgent' || (t.due && t.due <= today()));
@@ -624,17 +638,19 @@ function taskRow(t, compact) {
   return `<li class="task p-${esc(t.priority)}${t.status === 'done' ? ' done' : ''}">
     <button type="button" class="tk-check" data-tdone="${esc(t.id)}" aria-label="${t.status === 'done' ? 'Повернути в роботу' : 'Позначити виконаною'}" aria-pressed="${t.status === 'done'}">${t.status === 'done' ? '✓' : ''}</button>
     <div class="tk-body"><b>${esc(t.title)}</b>
-      <span class="tk-meta"><span class="pill ${pt}">${esc(pl)}</span>${dueChip(t)}${t.lead && leadName(t.lead) ? `<button type="button" class="link mono" data-lead="${esc(t.lead)}">↗ ${esc(leadName(t.lead).toUpperCase())}</button>` : ''}</span>
+      <span class="tk-meta">${compact ? `<span class="tk-area mono">${AREA[areaOf(t)][1]} ${esc(AREA[areaOf(t)][0].toUpperCase())}</span>` : ''}<span class="pill ${pt}">${esc(pl)}</span>${dueChip(t)}${trSrcDate(t) ? `<button type="button" class="link mono tk-src" data-trday="${esc(trSrcDate(t))}" title="Відкрити тренд дня">✺ ТРЕНД ${esc(fmt(trSrcDate(t) + 'T12:00:00', { day: 'numeric', month: 'short' }).toUpperCase())}</button>` : ''}${t.lead && leadName(t.lead) ? `<button type="button" class="link mono" data-lead="${esc(t.lead)}">↗ ${esc(leadName(t.lead).toUpperCase())}</button>` : ''}</span>
       ${!compact && t.note ? `<small>${esc(t.note)}</small>` : ''}</div>
     ${compact ? '' : `<div class="tk-acts"><button type="button" class="link mono" data-tedit="${esc(t.id)}">ЗМІНИТИ</button><button type="button" class="link mono" data-tdel="${esc(t.id)}">ВИДАЛИТИ</button></div>`}
   </li>`;
 }
 function taskForm() {
-  const t = tasks.find(x => x.id === tedit) || { priority: 'normal' };
+  const t = tasks.find(x => x.id === tedit) || { priority: 'normal', area: AREA[tarea] ? tarea : 'growth' };
+  const ta = tedit ? areaOf(t) : t.area;
   const L = C.leads().filter(x => x.status !== 'archive');
   return `<form class="panel tk-form" id="taskForm"><div class="panel-h"><h2>${tedit ? 'Змінити задачу' : 'Нова задача'}</h2>${tedit ? '<button type="button" class="link mono" id="tCancel">СКАСУВАТИ</button>' : ''}</div>
     <input type="text" id="tTitle" maxlength="200" placeholder="Що зробити? Наприклад: надіслати КП Coffee Lab" value="${esc(t.title || '')}" required>
     <div class="tk-prio" role="radiogroup" aria-label="Пріоритет">${Object.entries(PRIO).map(([k, [l, tone]]) => `<label class="pr-${tone}"><input type="radio" name="tPrio" value="${k}"${(t.priority || 'normal') === k ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div>
+    <div class="tk-areas" role="radiogroup" aria-label="Напрям">${Object.entries(AREA).map(([k, [l, i]]) => `<label><input type="radio" name="tArea" value="${k}"${ta === k ? ' checked' : ''}><span><i>${i}</i>${esc(l)}</span></label>`).join('')}</div>
     <div class="tk-row"><label class="v-label mono">ТЕРМІН<input type="date" id="tDue" value="${esc(t.due || '')}"></label>
       <label class="v-label mono">ЗАЯВКА<select id="tLead"><option value="">Без заявки</option>${L.map(l => `<option value="${esc(l.id)}"${t.lead === l.id ? ' selected' : ''}>${esc(l.company || l.name)}</option>`).join('')}</select></label></div>
     <textarea id="tNote" rows="2" maxlength="2000" placeholder="Нотатка (не обов’язково)">${esc(t.note || '')}</textarea>
@@ -642,14 +658,22 @@ function taskForm() {
 }
 function renderTasks() {
   const all = sortTasks(tasks), open = all.filter(t => t.status !== 'done');
-  const list = { open, today: open.filter(t => t.priority === 'urgent' || (t.due && t.due <= today())), done: all.filter(t => t.status === 'done').reverse(), all }[tfilter] || open;
+  const base = { open, today: open.filter(t => t.priority === 'urgent' || (t.due && t.due <= today())), done: all.filter(t => t.status === 'done').reverse(), all }[tfilter] || open;
+  const list = AREA[tarea] ? base.filter(t => areaOf(t) === tarea) : base;
   const F = [['open', 'Відкриті', open.length], ['today', 'На сьогодні', hotTasks().length], ['done', 'Виконані', all.length - open.length], ['all', 'Усі', all.length]];
-  const groups = tfilter === 'done' || tfilter === 'all' ? [['', list]] : Object.keys(PRIO).map(k => [k, list.filter(t => t.priority === k)]).filter(g => g[1].length);
+  const A = [['all', 'Усі напрями', open.length]].concat(Object.entries(AREA).map(([k, [l]]) => [k, l, open.filter(t => areaOf(t) === k).length]));
+  const ul = l => `<ul class="tasks">${l.map(t => taskRow(t)).join('')}</ul>`;
+  let body;
+  if (!tasksLoaded && !C.demo) body = '<p class="empty big">Задачі ще не підключено. Запусти <code>setupContent</code> у Google Apps Script після оновлення коду.</p>';
+  else if (!list.length) body = `<p class="empty big">${tfilter === 'done' ? 'Виконаних поки немає.' : AREA[tarea] ? 'У цьому напрямі відкритих задач немає.' : 'Усе зроблено. Додай нову задачу праворуч.'}</p>`;
+  else if (AREA[tarea]) body = (tfilter === 'done' || tfilter === 'all' ? [['', list]] : Object.keys(PRIO).map(k => [k, list.filter(t => t.priority === k)]).filter(g => g[1].length))
+    .map(([k, l]) => `${k ? `<h3 class="sub-h tk-h"><i class="pill ${PRIO[k][1]}"></i>${PRIO[k][0]} · ${l.length}</h3>` : ''}${ul(l)}`).join('');
+  else body = Object.entries(AREA).map(([k, [l, i, tone, hint]]) => { const g = list.filter(t => areaOf(t) === k); if (!g.length) return ''; const hot = g.filter(t => t.status !== 'done' && (t.priority === 'urgent' || (t.due && t.due <= today()))).length;
+    return `<section class="tk-area-g a-${k}"><div class="tk-ah"><span class="tk-ai ${tone}">${i}</span><div><h3>${esc(l)}</h3><small>${esc(hint)}</small></div><span class="mono">${g.length}${hot ? ` · <b>${hot} НА СЬОГОДНІ</b>` : ''}</span><button type="button" class="link mono" data-tarea="${k}">ЛИШЕ ЦЕ →</button></div>${ul(g)}</section>`; }).join('');
   $('#secTasks').innerHTML = head('Задачі', `${open.length} ВІДКРИТИХ · ${hotTasks().length} НА СЬОГОДНІ`) +
     `<div class="tk-wrap"><div><div class="ctabs" role="tablist">${F.map(([k, l, n]) => `<button type="button" role="tab" data-tfilter="${k}" aria-selected="${tfilter === k}">${l} <sup>${n}</sup></button>`).join('')}</div>
-    ${!tasksLoaded && !C.demo ? '<p class="empty big">Задачі ще не підключено. Запусти <code>setupContent</code> у Google Apps Script після оновлення коду.</p>' :
-      list.length ? groups.map(([k, l]) => `${k ? `<h3 class="sub-h tk-h"><i class="pill ${PRIO[k][1]}"></i>${PRIO[k][0]} · ${l.length}</h3>` : ''}<ul class="tasks">${l.map(t => taskRow(t)).join('')}</ul>`).join('')
-      : `<p class="empty big">${tfilter === 'done' ? 'Виконаних поки немає.' : 'Усе зроблено. Додай нову задачу праворуч.'}</p>`}</div>
+    <div class="ctabs tk-achips" role="tablist" aria-label="Напрями">${A.map(([k, l, n]) => `<button type="button" role="tab" data-tarea="${k}" aria-selected="${tarea === k}">${AREA[k] ? `<i>${AREA[k][1]}</i>` : ''}${esc(l)} <sup>${n}</sup></button>`).join('')}</div>
+    ${body}</div>
     ${taskForm()}</div>`;
 }
 
@@ -672,6 +696,59 @@ function evExamples(e) {
   return l.length ? `<div class="ev-ex"><span class="mono">ГОТОВИЙ ПРИКЛАД</span><div>${l.map(x => `<button type="button" data-item="${esc(x.id)}" title="${esc(x.title)}"><img src="${esc(thumbOf(x))}" alt="" loading="lazy"><span>${esc(KIND[x.kind] || '')}${(x.media || []).length > 1 ? ' · ' + x.media.length : ''}</span></button>`).join('')}</div></div>` : '';
 }
 const trKey = (d, k, j) => d.date + ':' + k + ':' + j;
+/* ---------- тренди: один день за раз, календар і список назв, автозадачі ---------- */
+let trDay = '', trMonth = '', trImportOff = false;
+const trDays = () => ((insights && insights.trends) || []).filter(d => d && /^\d{4}-\d{2}-\d{2}$/.test(d.date));
+const trSeen = () => store.get('stackup-tr-seen', {});
+const trSrc = (d, k) => 'tr-' + d.date.replace(/-/g, '') + '-' + k;
+const trSrcDate = t => { const m = /^tr-(\d{4})(\d{2})(\d{2})-\d+$/.exec(t.src || ''); return m ? m[1] + '-' + m[2] + '-' + m[3] : ''; };
+const trTaskOf = (d, k) => tasks.find(t => t.src === trSrc(d, k));
+function trDue(d, t) { const x = new Date(d.date + 'T12:00:00'); x.setDate(x.getDate() + Math.max(0, Math.min(30, parseInt(t.days, 10) || 2))); return localInput(x.toISOString()).slice(0, 10); }
+function trTaskData(d, k) { const t = d.tasks[k]; return { src: trSrc(d, k), title: String(t.title || '').replace(/\*\*/g, '').slice(0, 200), area: AREA[t.area] ? t.area : 'growth', priority: PRIO[t.priority] ? t.priority : 'normal', due: trDue(d, t), note: ('Тренд дня ' + d.date.slice(8, 10) + '.' + d.date.slice(5, 7) + ': ' + String(t.why || d.title || '')).replace(/\*\*/g, '').slice(0, 2000) }; }
+function curTrend() { const l = trDays(); return l.find(d => d.date === trDay) || l[0]; }
+// нові задачі з трендів останніх 7 днів створюються самі; сервер пам’ятає, що вже створював (видалені не повертаються)
+async function autoTrendTasks() {
+  if (trImportOff || !tasksLoaded) return;
+  const min = localInput(new Date(Date.now() - 7 * DAY).toISOString()).slice(0, 10), asked = store.get('stackup-tr-asked', {});
+  const list = []; trDays().filter(d => d.date >= min && Array.isArray(d.tasks)).forEach(d => d.tasks.forEach((t, k) => { if (t && t.title && !trTaskOf(d, k) && !asked[trSrc(d, k)]) list.push(trTaskData(d, k)); }));
+  if (!list.length) return;
+  try {
+    let made;
+    if (C.demo) { const c = new Date().toISOString(); made = list.map((x, i) => ({ ...x, id: 'tdemo' + Date.now().toString(36) + i, status: 'open', lead: '', created: c, updated: c })); }
+    else made = (await C.call({ action: 'taskImport', items: list })).items || [];
+    made.forEach(x => { if (!tasks.some(t => t.id === x.id)) tasks.push(x); });
+    if (C.demo) store.set('stackup-demo-tasks', tasks);
+    list.forEach(x => { asked[x.src] = 1; }); store.set('stackup-tr-asked', asked);
+    if (made.length) { C.toast('<span class="mono">✺ ТРЕНД ДНЯ</span> <b>Нових задач: ' + made.length + '. Вони вже в розділі «Задачі».</b>', 5000); renderAll(); }
+  } catch (e) { if (e.message === 'unauthorized') throw e; trImportOff = true; }
+}
+function trCal() {
+  const l = trDays(); if (!l.length) return '';
+  const by = Object.fromEntries(l.map(d => [d.date, d])), seen = trSeen(), cur = curTrend();
+  const ym = trMonth || cur.date.slice(0, 7), [y, m] = ym.split('-').map(Number), first = new Date(y, m - 1, 1), n = new Date(y, m, 0).getDate(), pad = (first.getDay() + 6) % 7;
+  const oldest = l[l.length - 1].date.slice(0, 7), newest = l[0].date.slice(0, 7);
+  let cells = '<i></i>'.repeat(pad);
+  for (let i = 1; i <= n; i++) { const ds = ym + '-' + String(i).padStart(2, '0'), d = by[ds];
+    cells += d ? `<button type="button" data-trday="${ds}" aria-pressed="${ds === cur.date}" title="${esc(d.title)}"${ds === today() ? ' class="now"' : ''}>${i}${seen[ds] ? '' : '<s></s>'}</button>` : `<span${ds === today() ? ' class="now"' : ''}>${i}</span>`; }
+  let lastM = '';
+  return `<div class="tr-cal"><div class="tr-cal-h"><button type="button" data-trmonth="-1" aria-label="Попередній місяць"${ym <= oldest ? ' disabled' : ''}>‹</button><b>${esc(fmt(ym + '-15T12:00:00', { month: 'long' }))} ${y}</b><button type="button" data-trmonth="1" aria-label="Наступний місяць"${ym >= newest ? ' disabled' : ''}>›</button></div>
+    <div class="tr-cal-g"><em>пн</em><em>вт</em><em>ср</em><em>чт</em><em>пт</em><em>сб</em><em>нд</em>${cells}</div></div>
+    <ol class="tr-list">${l.map(d => `${d.date.slice(0, 7) !== lastM ? `<li class="tr-lm mono">${esc(fmt((lastM = d.date.slice(0, 7)) + '-15T12:00:00', { month: 'long' }).toUpperCase())}</li>` : ''}<li><button type="button" data-trday="${d.date}" aria-pressed="${d.date === cur.date}"><span class="mono">${esc(fmt(d.date + 'T12:00:00', { day: 'numeric', month: 'short' }).toUpperCase())}${seen[d.date] ? '' : ' · <b>НОВЕ</b>'}</span><span class="tr-lt">${esc(d.title)}</span></button></li>`).join('')}</ol>`;
+}
+function renderTrend() {
+  const l = trDays(); if (!l.length) return '<p class="empty big">Трендів поки немає.</p>';
+  const d = curTrend(), i = l.indexOf(d), newer = l[i - 1], older = l[i + 1];
+  const seen = trSeen(); if (!seen[d.date]) { seen[d.date] = 1; store.set('stackup-tr-seen', seen); }
+  const tk = (d.tasks || []).map((t, k) => { const x = trTaskOf(d, k), a = AREA[t.area] || AREA.growth;
+    return `<li class="${x && x.status === 'done' ? 'done' : ''}"><span class="tk-ai ${a[2]}" title="${esc(a[0])}">${a[1]}</span><div><b>${text(t.title)}</b><small class="mono">${esc(a[0].toUpperCase())} · ДО ${esc(fmt(trDue(d, t) + 'T12:00:00', { day: 'numeric', month: 'short' }).toUpperCase())}</small></div>${x ? `<button type="button" class="link mono" data-sec="tasks">${x.status === 'done' ? '✓ ВИКОНАНО' : '✓ У ЗАДАЧАХ'}</button>` : `<button type="button" class="link mono" data-tradd="${d.date}:${k}">＋ ДОДАТИ</button>`}</li>`; }).join('');
+  return `<details class="tr-mnav panel"><summary><span class="mono">УСІ ДНІ · ${l.length}</span><b>${esc(fmt(d.date + 'T12:00:00', { day: 'numeric', month: 'long' }))}</b><i>▾</i></summary>${trCal()}</details>
+    <section class="panel tr-day${i ? '' : ' fresh'}"><div class="tr-dh"><button type="button" class="tr-arr" ${older ? `data-trday="${older.date}"` : 'disabled'} aria-label="Попередній день">‹</button><div><span class="mono">${esc(dayName(d.date + 'T12:00:00').toUpperCase())}${i ? '' : ' · НАЙСВІЖІШИЙ'}</span><h2>${esc(d.title)}</h2></div><button type="button" class="tr-arr" ${newer ? `data-trday="${newer.date}"` : 'disabled'} aria-label="Наступний день">›</button></div>
+      ${d.summary ? `<p class="lib-note">${text(d.summary)}</p>` : ''}
+      ${tk ? `<div class="tr-tasks"><div class="panel-h"><h3>Задачі з цього тренду</h3><span class="mono">ДОДАЮТЬСЯ САМІ</span></div><ul>${tk}</ul></div>` : ''}
+      ${d.focus ? `<div class="tr-focus"><span class="mono">ГОЛОВНЕ НА СЬОГОДНІ</span><b>${text(d.focus.title)}</b>${d.focus.why ? `<p>${text(d.focus.why)}</p>` : ''}${ul(d.focus.steps)}</div>` : ''}
+      <div class="tr-grid">${(d.items || []).map((t, k) => `<article class="tr"><span class="mono">${esc(t.tag || 'ТРЕНД')}</span><h3>${esc(t.title)}</h3><p>${text(t.what)}</p>${t.plus ? `<p class="tr-plus"><span class="mono">ЩО ЦЕ ДАЄ НАМ</span>${text(t.plus)}</p>` : ''}<p class="tr-use"><span class="mono">ЯК НАМ ВИКОРИСТАТИ</span>${text(t.use)}</p>${(t.actions || []).length ? `<ul class="tr-acts">${t.actions.map((a, j) => `<li><span>${text(a)}</span><button type="button" class="link mono" data-trtask="${esc(trKey(d, k, j))}" title="Додати в задачі">＋ ЗАДАЧА</button></li>`).join('')}</ul>` : ''}${t.source ? `<small class="mono">ДЖЕРЕЛО: ${esc(t.source)}</small>` : ''}</article>`).join('')}</div>
+      ${d.idea ? `<div class="tr-idea"><span class="mono">ІДЕЯ ДЛЯ РОЗВИТКУ STACKUP</span><b>${text(d.idea.title)}</b>${d.idea.text ? `<p>${text(d.idea.text)}</p>` : ''}</div>` : ''}</section>`;
+}
 function trAction(d, k, j) { const t = (d.items || [])[k]; return t && (t.actions || [])[j]; }
 function renderClients(I) {
   const c = I.clients;
@@ -692,11 +769,7 @@ function renderStrategy() {
   let body = '';
   if (!insights && stab !== 'dates') body = '<p class="empty big">Звіти ще готуються. Перший з’явиться тут найближчим часом.</p>';
   else if (stab === 'trends') {
-    const list = I.trends || [];
-    body = list.length ? list.slice(0, 14).map((d, k) => `<section class="panel tr-day${k ? '' : ' fresh'}"><div class="panel-h"><h2>${esc(d.title)}</h2><span class="mono">${esc(dayName(d.date + 'T12:00:00').toUpperCase())}</span></div>${d.summary ? `<p class="lib-note">${text(d.summary)}</p>` : ''}
-      ${d.focus ? `<div class="tr-focus"><span class="mono">ГОЛОВНЕ НА СЬОГОДНІ</span><b>${text(d.focus.title)}</b>${d.focus.why ? `<p>${text(d.focus.why)}</p>` : ''}${ul(d.focus.steps)}</div>` : ''}
-      <div class="tr-grid">${(d.items || []).map((t, k) => `<article class="tr"><span class="mono">${esc(t.tag || 'ТРЕНД')}</span><h3>${esc(t.title)}</h3><p>${text(t.what)}</p>${t.plus ? `<p class="tr-plus"><span class="mono">ЩО ЦЕ ДАЄ НАМ</span>${text(t.plus)}</p>` : ''}<p class="tr-use"><span class="mono">ЯК НАМ ВИКОРИСТАТИ</span>${text(t.use)}</p>${(t.actions || []).length ? `<ul class="tr-acts">${t.actions.map((a, j) => `<li><span>${text(a)}</span><button type="button" class="link mono" data-trtask="${esc(trKey(d, k, j))}" title="Додати в задачі">＋ ЗАДАЧА</button></li>`).join('')}</ul>` : ''}${t.source ? `<small class="mono">ДЖЕРЕЛО: ${esc(t.source)}</small>` : ''}</article>`).join('')}</div>
-      ${d.idea ? `<div class="tr-idea"><span class="mono">ІДЕЯ ДЛЯ РОЗВИТКУ STACKUP</span><b>${text(d.idea.title)}</b>${d.idea.text ? `<p>${text(d.idea.text)}</p>` : ''}</div>` : ''}</section>`).join('') : '<p class="empty big">Трендів поки немає.</p>';
+    body = renderTrend();
   } else if (stab === 'clients') {
     body = renderClients(I);
   } else if (stab === 'week') {
@@ -740,7 +813,8 @@ function homeDates() {
 }
 function homeTrend() {
   const d = insights && (insights.trends || [])[0];
-  return `<section class="panel"><div class="panel-h"><h2>Тренд дня</h2><button type="button" class="link mono" data-sec="strategy" data-stab="trends">УСІ →</button></div>${d ? `<p class="mono">${esc(dayName(d.date + 'T12:00:00').toUpperCase())}</p>${d.focus ? `<div class="tr-focus mini"><span class="mono">ГОЛОВНЕ НА СЬОГОДНІ</span><b>${text(d.focus.title)}</b></div>` : ''}${(d.items || []).slice(0, 2).map(t => `<div class="tr mini"><h3>${esc(t.title)}</h3><p class="tr-use">${text(t.use)}</p></div>`).join('')}` : '<p class="empty">Перший звіт трендів скоро буде.</p>'}</section>`;
+  const nt = d ? (d.tasks || []).length : 0;
+  return `<section class="panel"><div class="panel-h"><h2>Тренд дня</h2>${d ? `<button type="button" class="link mono" data-trday="${esc(d.date)}">ВІДКРИТИ →</button>` : ''}</div>${d ? `<p class="mono">${esc(dayName(d.date + 'T12:00:00').toUpperCase())}</p>${nt ? `<button type="button" class="link mono tr-hometk" data-sec="tasks">✺ ${nt} ${nt === 1 ? 'ЗАДАЧА' : nt < 5 ? 'ЗАДАЧІ' : 'ЗАДАЧ'} З ЦЬОГО ТРЕНДУ →</button>` : ''}${d.focus ? `<div class="tr-focus mini"><span class="mono">ГОЛОВНЕ НА СЬОГОДНІ</span><b>${text(d.focus.title)}</b></div>` : ''}${(d.items || []).slice(0, 2).map(t => `<div class="tr mini"><h3>${esc(t.title)}</h3><p class="tr-use">${text(t.use)}</p></div>`).join('')}` : '<p class="empty">Перший звіт трендів скоро буде.</p>'}</section>`;
 }
 
 /* ---------- бокове меню: секції згортаються, відкрита та, де ти зараз ---------- */
@@ -769,6 +843,10 @@ document.addEventListener('click', e => {
   const ld = t.closest('[data-lead]'); if (ld) { C.open(ld.dataset.lead); return; }
   const mo = t.closest('[data-month]'); if (mo) { month = new Date(month.getFullYear(), month.getMonth() + +mo.dataset.month, 1); renderContent(); return; }
   if (t.closest('#copyChanges')) { copyChanges(); return; }
+  const ta = t.closest('[data-tarea]'); if (ta) { tarea = ta.dataset.tarea; store.set('stackup-hub-tarea', tarea); renderTasks(); renderSubnav(); window.scrollTo(0, 0); return; }
+  const tdy = t.closest('[data-trday]'); if (tdy) { trDay = tdy.dataset.trday; trMonth = trDay.slice(0, 7); stab = 'trends'; store.set('stackup-hub-stab', stab); const nv = t.closest('.tr-mnav'); if (nv) nv.open = false; if (sec !== 'strategy') setSec('strategy'); else { renderStrategy(); renderSubnav(); window.scrollTo(0, 0); } return; }
+  const tmo = t.closest('[data-trmonth]'); if (tmo) { const [y, m] = (trMonth || curTrend().date.slice(0, 7)).split('-').map(Number), d = new Date(y, m - 1 + +tmo.dataset.trmonth, 1); trMonth = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); renderStrategy(); renderSubnav(); return; }
+  const tadd = t.closest('[data-tradd]'); if (tadd) { const [dt, k] = tadd.dataset.tradd.split(':'); const d = trDays().find(x => x.date === dt); if (d && d.tasks && d.tasks[+k]) saveTask({ ...trTaskData(d, +k), status: 'open', lead: '' }).then(x => x && C.toast('<span class="mono">ЗАДАЧІ</span> <b>Додано.</b>')); return; }
   const tf = t.closest('[data-tfilter]'); if (tf) { tfilter = tf.dataset.tfilter; store.set('stackup-hub-tfilter', tfilter); renderTasks(); renderSubnav(); return; }
   const td = t.closest('[data-tdone]'); if (td) { const x = tasks.find(k => k.id === td.dataset.tdone); if (x) saveTask({ ...x, status: x.status === 'done' ? 'open' : 'done' }); return; }
   const te = t.closest('[data-tedit]'); if (te) { tedit = te.dataset.tedit; renderTasks(); const f = $('#tTitle'); f && f.focus(); return; }
@@ -776,7 +854,7 @@ document.addEventListener('click', e => {
   if (t.closest('#tCancel')) { tedit = null; renderTasks(); return; }
   const sb = t.closest('[data-stab]'); if (sb) { stab = sb.dataset.stab; store.set('stackup-hub-stab', stab); renderStrategy(); renderSubnav(); return; }
   const lr = t.closest('[data-learn]'); if (lr) { const d = learnDone(); if (d[lr.dataset.learn]) delete d[lr.dataset.learn]; else d[lr.dataset.learn] = new Date().toISOString(); store.set('stackup-learn-done', d); renderStrategy(); return; }
-  const tt = t.closest('[data-trtask]'); if (tt) { const [dt, k, j] = tt.dataset.trtask.split(':'); const d = ((insights && insights.trends) || []).find(x => x.date === dt); const a = d && trAction(d, +k, +j); if (a) saveTask({ title: a.replace(/\*\*/g, '').slice(0, 200), priority: 'normal', status: 'open', due: localInput(new Date(Date.now() + 2 * DAY).toISOString()).slice(0, 10), lead: '', note: 'Тренд дня: ' + ((d.items[+k] || {}).title || '') }).then(x => x && C.toast('<span class="mono">ЗАДАЧІ</span> <b>Додано.</b>')); return; }
+  const tt = t.closest('[data-trtask]'); if (tt) { const [dt, k, j] = tt.dataset.trtask.split(':'); const d = ((insights && insights.trends) || []).find(x => x.date === dt); const a = d && trAction(d, +k, +j); if (a) saveTask({ title: a.replace(/\*\*/g, '').slice(0, 200), priority: 'normal', status: 'open', due: localInput(new Date(Date.now() + 2 * DAY).toISOString()).slice(0, 10), lead: '', note: 'Тренд дня: ' + ((d.items[+k] || {}).title || ''), area: areaOf({ title: a, note: (d.items[+k] || {}).tag || '' }) }).then(x => x && C.toast('<span class="mono">ЗАДАЧІ</span> <b>Додано.</b>')); return; }
   const cs = t.closest('[data-clscript]'); if (cs) { const x = ((insights && insights.clients && insights.clients.scripts) || [])[+cs.dataset.clscript]; if (x && navigator.clipboard) navigator.clipboard.writeText(x.text.replace(/\*\*/g, '')).then(() => C.toast('<span class="mono">СКОПІЙОВАНО</span> <b>Підстав імʼя і деталі перед відправкою.</b>')); return; }
   const lt = t.closest('[data-learntask]'); if (lt) { const l = ((insights && insights.lessons) || []).find(x => x.id === lt.dataset.learntask); if (l) saveTask({ title: l.task.replace(/\*\*/g, '').slice(0, 200), priority: 'normal', status: 'open', due: localInput(new Date(Date.now() + 3 * DAY).toISOString()).slice(0, 10), lead: '', note: 'Урок: ' + l.title }).then(x => x && C.toast('<span class="mono">ЗАДАЧІ</span> <b>Додано.</b>')); return; }
   const lib = t.closest('[data-lib]'); if (lib) { openLib(lib.dataset.lib, +lib.dataset.k); return; }
@@ -836,7 +914,7 @@ document.addEventListener('submit', e => {
   e.preventDefault();
   const title = $('#tTitle').value.trim(); if (!title) { $('#tTitle').focus(); return; }
   const base = tasks.find(x => x.id === tedit) || {};
-  saveTask({ ...base, id: tedit || undefined, title, priority: (($('input[name=tPrio]:checked') || {}).value) || 'normal', status: base.status || 'open', due: $('#tDue').value, lead: $('#tLead').value, note: $('#tNote').value.trim() }).then(x => { if (x) { tedit = null; renderTasks(); C.toast('<span class="mono">ЗАДАЧІ</span> <b>Збережено.</b>'); } });
+  saveTask({ ...base, id: tedit || undefined, title, priority: (($('input[name=tPrio]:checked') || {}).value) || 'normal', status: base.status || 'open', due: $('#tDue').value, lead: $('#tLead').value, note: $('#tNote').value.trim(), area: (($('input[name=tArea]:checked') || {}).value) || 'growth' }).then(x => { if (x) { tedit = null; renderTasks(); C.toast('<span class="mono">ЗАДАЧІ</span> <b>Збережено.</b>'); } });
 });
 function detailClick() { /* картку клієнта веде chat.js */ }
 /* свайп у перегляді */
@@ -844,7 +922,7 @@ function detailClick() { /* картку клієнта веде chat.js */ }
   document.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null; if (Math.abs(dx) > 40) { const b = $('#viewer .v-arrow.' + (dx < 0 ? 'r' : 'l') + ':not([disabled])'); if (b) b.click(); } }, { passive: true }); })();
 
 async function refresh() {
-  try { await loadContent(); renderAll(); } catch (e) { /* admin.js покаже вхід */ }
+  try { await loadContent(); renderAll(); await autoTrendTasks(); } catch (e) { /* admin.js покаже вхід */ }
 }
 function onEnter() { applySec(); refresh(); clearInterval(pollT); pollT = setInterval(() => { if (!document.hidden && !busy && !open) refresh(); }, 60000); }
 document.addEventListener('stackup:enter', onEnter);
