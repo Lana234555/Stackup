@@ -3,17 +3,27 @@
  "updated": "2026-12-02",
  "groups": [
   {
-   "id": "brandbook",
-   "title": "Брендбук",
-   "note": "Актуальна версія фірмового стилю компанії, PDF.",
+   "id": "brief",
+   "title": "Бриф для клієнтів",
+   "note": "Посилання, які ти надсилаєш клієнтам.",
    "items": [
     {
-     "name": "Stackup-BrandBook.pdf",
-     "file": "library/brandbook/Stackup-BrandBook.pdf",
-     "thumb": "library/brandbook/cover.jpg",
-     "type": "pdf"
+     "name": "Клієнт має ТЗ",
+     "link": "/brief.html?mode=has",
+     "type": "link"
+    },
+    {
+     "name": "Клієнт створює ТЗ з нами",
+     "link": "/brief.html?mode=none",
+     "type": "link"
+    },
+    {
+     "name": "Сайт Stackup",
+     "link": "/",
+     "type": "link"
     }
-   ]
+   ],
+   "pin": true
   },
   {
    "id": "prices",
@@ -36,6 +46,40 @@
      "name": "Pricing · USA ($).pdf",
      "file": "library/prices/Stackup-pricing-USA.pdf",
      "thumb": "library/prices/us.jpg",
+     "type": "pdf"
+    }
+   ],
+   "pin": true
+  },
+  {
+   "id": "portfolio",
+   "title": "Портфоліо",
+   "note": "Кейси з живими посиланнями на сайти: 6 проєктів, українською та англійською.",
+   "pin": true,
+   "items": [
+    {
+     "name": "Кейси · українською.pdf",
+     "file": "library/portfolio/Stackup-cases-UA.pdf",
+     "thumb": "library/portfolio/ua.jpg",
+     "type": "pdf"
+    },
+    {
+     "name": "Case studies · English.pdf",
+     "file": "library/portfolio/Stackup-case-studies-EN.pdf",
+     "thumb": "library/portfolio/en.jpg",
+     "type": "pdf"
+    }
+   ]
+  },
+  {
+   "id": "brandbook",
+   "title": "Брендбук",
+   "note": "Актуальна версія фірмового стилю компанії, PDF.",
+   "items": [
+    {
+     "name": "Stackup-BrandBook.pdf",
+     "file": "library/brandbook/Stackup-BrandBook.pdf",
+     "thumb": "library/brandbook/cover.jpg",
      "type": "pdf"
     }
    ]
@@ -1465,28 +1509,6 @@
      "file": "library/post-variants/post-x9.jpg",
      "thumb": "library/post-variants/t-post-x9.jpg",
      "type": "jpg"
-    }
-   ]
-  },
-  {
-   "id": "brief",
-   "title": "Бриф для клієнтів",
-   "note": "Посилання, які ти надсилаєш клієнтам.",
-   "items": [
-    {
-     "name": "Клієнт має ТЗ",
-     "link": "/brief.html?mode=has",
-     "type": "link"
-    },
-    {
-     "name": "Клієнт створює ТЗ з нами",
-     "link": "/brief.html?mode=none",
-     "type": "link"
-    },
-    {
-     "name": "Сайт Stackup",
-     "link": "/",
-     "type": "link"
     }
    ]
   }
