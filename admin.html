@@ -18,7 +18,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Stackup — керування</title>
 <link rel="stylesheet" href="brief.css?v=4">
-<link rel="stylesheet" href="admin.css?v=16">
+<link rel="stylesheet" href="admin.css?v=17">
 <link rel="stylesheet" href="hub.css?v=9">
 <link rel="stylesheet" href="chat.css?v=1">
 </head>
@@ -104,6 +104,7 @@
       <div class="top-tools">
         <input type="search" id="search" placeholder="Пошук клієнта, email, нотаток" aria-label="Пошук">
         <button type="button" class="new-badge mono" id="newBadge" hidden></button>
+        <button type="button" class="sel-btn mono" id="selBtn" aria-pressed="false"><i>☐</i><span>ВИБРАТИ КІЛЬКА</span></button>
         <button type="button" class="icon-btn" id="refreshBtn" aria-label="Оновити">↻</button>
         <div class="seg mono" role="group" aria-label="Вигляд"><button type="button" data-view="board">ВОРОНКА</button><button type="button" data-view="list" data-plain="1">СПИСОК</button><button type="button" data-quick="archive">АРХІВ <em id="cntArch"></em></button></div>
       </div>
@@ -120,7 +121,6 @@
       <select id="fSort" aria-label="Сортування"><option value="new">Спершу нові</option><option value="old">Спершу старі</option><option value="deadline">За терміном</option></select>
       <label class="check mono"><input type="checkbox" id="fUnread"> НЕПЕРЕГЛЯНУТІ</label>
       <button type="button" class="link mono" id="resetBtn" hidden>× СКИНУТИ</button>
-      <button type="button" class="link mono sel-btn" id="selBtn" aria-pressed="false">☐ ВИБРАТИ КІЛЬКА</button>
       <span class="result-count mono" id="resultCount"></span>
     </div>
 
@@ -168,7 +168,7 @@
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="config.js?v=4"></script>
-<script src="admin.js?v=21" defer></script>
+<script src="admin.js?v=22" defer></script>
 <script src="hub.js?v=9" defer></script>
 <script src="chat.js?v=2" defer></script>
 <script src="profile.js?v=1" defer></script>

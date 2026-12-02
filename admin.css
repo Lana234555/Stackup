@@ -352,3 +352,9 @@ html{font-variant-emoji:text}
 .bulkbar :disabled{opacity:.4;cursor:default}
 .selecting .listview,.selecting .board{padding-bottom:96px}
 @media(max-width:700px){.bulkbar{left:12px;right:12px;bottom:calc(74px + env(safe-area-inset-bottom));transform:none;max-width:none;padding:10px 12px}.bulkbar .bk-acts{order:3;width:100%}.bulkbar .bk-acts>*{flex:1 1 40%}.bulkbar .icon-btn{margin-left:auto;width:32px;height:32px}}
+/* «Вибрати кілька» — помітна кнопка в шапці Заявок */
+.top-tools .sel-btn{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 16px;border:1px solid var(--acid);border-radius:30px;color:var(--acid);background:#fdaa7e14;font-size:11px;letter-spacing:.08em;white-space:nowrap;flex:none;transition:background .2s,color .2s}
+.top-tools .sel-btn i{font-style:normal;font-size:14px}
+.top-tools .sel-btn:hover{background:#fdaa7e29}
+.top-tools .sel-btn[aria-pressed=true]{background:var(--acid);color:var(--dark)}
+@media(max-width:480px){.top-tools .sel-btn{padding:0 12px}.top-tools .sel-btn span{display:none}.top-tools .sel-btn[aria-pressed=true] span{display:inline}}
