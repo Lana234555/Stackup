@@ -29,6 +29,7 @@ const CTABS = [['review', 'На затвердженні'], ['changes', 'Пра�
 
 let sec = SECS.includes(new URLSearchParams(location.search).get('s')) ? new URLSearchParams(location.search).get('s') : store.get('stackup-hub-sec', 'home');
 let ctab = store.get('stackup-hub-ctab', 'review');
+let libOnly = store.get('stackup-hub-lib', 'all');
 let manifest = { items: [] }, library = null, state = {}, ig = { connected: false }, ai = { connected: false }, loaded = false, busy = false, open = null, slide = 0, month = null, pollT = null, ed = null;
 let tasks = [], tasksLoaded = false, insights = null, cal = null;
 let bankData = null, bankSel = [], requests = [], github = { connected: false }, rq = null;
@@ -162,12 +163,28 @@ function renderSubnav() {
   if (sec === 'leads' && C.subnav) html = C.subnav();
   if (sec === 'content') {
     const it = items(), count = t => t === 'all' ? it.length : it.filter(x => x.status === t).length;
-    const btn = ([k, l]) => `<button type="button" data-ctab-only="${k}" aria-pressed="${ctab === k}">${esc(l.replace('✱ ', ''))}${['plan', 'grid', 'bank'].includes(k) ? '' : `<em${k === 'review' && count(k) ? ' class="hot"' : ''}>${count(k) || ''}</em>`}</button>`;
+    const CI = { review: '◉', changes: '✎', scheduled: '◷', published: '✓', all: '❏', plan: '▤', grid: '⊞', bank: '✦' };
+    const btn = ([k, l]) => `<button type="button" data-ctab-only="${k}" aria-pressed="${ctab === k}"><span class="ico">${CI[k] || '•'}</span>${esc(l.replace('✱ ', ''))}${['plan', 'grid', 'bank'].includes(k) ? '' : `<em${k === 'review' && count(k) ? ' class="hot"' : ''}>${count(k) || ''}</em>`}</button>`;
     html = `<div class="sn-h">Контент</div><div class="sn-g mono">ПУБЛІКАЦІЇ</div>${CTABS.filter(([k]) => ['review', 'changes', 'scheduled', 'published', 'all'].includes(k)).map(btn).join('')}
       <div class="sn-g mono">ПЛАНУВАННЯ</div>${CTABS.filter(([k]) => ['plan', 'grid'].includes(k)).map(btn).join('')}
       <div class="sn-g mono">ІДЕЇ</div>${CTABS.filter(([k]) => k === 'bank').map(btn).join('')}`;
   }
+  if (sec === 'library' && library) html = libSubnav();
   el.innerHTML = html; el.hidden = !html; $('#app').classList.toggle('has-sub', !!html);
+}
+// Матеріали: бриф, ціни й портфоліо нагорі й виділені, решта — за групами
+const LIB_NAV = [['ДЛЯ КЛІЄНТІВ', null], ['БРЕНД', ['brandbook', 'logos']], ['INSTAGRAM', ['highlights', 'stories-light', 'post-variants', 'stickers']], ['ФОТО', ['photos']]];
+const LIB_ICO = { brief: '✎', prices: '$', portfolio: '◫', brandbook: '◈', logos: 'S', highlights: '⊙', 'stories-light': '▣', 'post-variants': '✦', stickers: '✿', photos: '▨' };
+const LIB_SHORT = { highlights: 'Хайлайти й аватар', 'stories-light': 'Сторіс, світлі', 'post-variants': 'Банк постів' };
+function libSubnav() {
+  const all = library.groups || [], known = LIB_NAV.flatMap(([, ids]) => ids || []);
+  const btn = x => `<button type="button" data-libonly="${esc(x.id)}" aria-pressed="${libOnly === x.id}"${x.pin ? ' class="sn-pin"' : ''}><span class="ico">${LIB_ICO[x.id] || '❒'}</span>${esc(LIB_SHORT[x.id] || x.title)}<em>${x.items.length}</em></button>`;
+  const grp = (label, list) => list.length ? `<div class="sn-g mono">${label}</div>${list.map(btn).join('')}` : '';
+  const total = all.reduce((s, x) => s + x.items.length, 0);
+  return `<div class="sn-h">Матеріали</div>
+    <button type="button" data-libonly="all" aria-pressed="${libOnly === 'all' || !all.some(x => x.id === libOnly)}"><span class="ico">❒</span>Усі матеріали<em>${total}</em></button>
+    ${LIB_NAV.map(([label, ids]) => grp(label, ids ? ids.map(id => all.find(x => x.id === id && !x.pin)).filter(Boolean) : all.filter(x => x.pin))).join('')}
+    ${grp('ІНШЕ', all.filter(x => !x.pin && !known.includes(x.id)))}`;
 }
 window.StackupHub = Object.assign(window.StackupHub || {}, { subnav: renderSubnav });
 // основне меню: вузька смуга з іконками (за замовчуванням) або повне з підписами
@@ -477,12 +494,13 @@ async function renderLibrary() {
     el.innerHTML = head('Матеріали', 'ЗАВАНТАЖУЄМО…');
     try { library = await fetchJson(BASE + 'library.json'); } catch (e) { el.innerHTML = head('Матеріали', '') + '<p class="empty big">Не вдалося завантажити матеріали.</p>'; return; }
     if (sec !== 'library') return;
+    renderSubnav();
   }
   // бриф, ціни й портфоліо (pin: true у library.json) — нагорі й виділені: це те, що надсилаємо клієнтам
   const all = library.groups || [], g = [...all.filter(x => x.pin), ...all.filter(x => !x.pin)];
   el.innerHTML = head('Матеріали', 'УСЕ, ЩО МИ СТВОРИЛИ ДЛЯ STACKUP') +
     `<nav class="lib-nav">${g.map(x => `<a href="#lib-${esc(x.id)}" data-libjump="${esc(x.id)}"${x.pin ? ' class="pin"' : ''}>${x.pin ? '★ ' : ''}${esc(x.title)} <sup>${x.items.length}</sup></a>`).join('')}</nav>` +
-    g.map(x => `<section class="lib-g${x.pin ? ' pin' : ''}" id="lib-${esc(x.id)}"><div class="panel-h"><h2>${x.pin ? '<span class="mono lib-pin">ДЛЯ КЛІЄНТІВ</span>' : ''}${esc(x.title)}</h2><span class="mono">${x.items.length}</span></div>${x.note ? `<p class="lib-note">${esc(x.note)}</p>` : ''}
+    g.map(x => `<section class="lib-g${x.pin ? ' pin' : ''}${libOnly !== 'all' && all.some(y => y.id === libOnly) && x.id !== libOnly ? ' sn-off' : ''}" id="lib-${esc(x.id)}"><div class="panel-h"><h2>${x.pin ? '<span class="mono lib-pin">ДЛЯ КЛІЄНТІВ</span>' : ''}${esc(x.title)}</h2><span class="mono">${x.items.length}</span></div>${x.note ? `<p class="lib-note">${esc(x.note)}</p>` : ''}
       <div class="lib-grid g-${esc(x.id)}">${x.items.map((f, k) => f.type === 'link'
         ? `<a class="lib-link" href="${esc(link(f.link))}" target="_blank" rel="noopener"><b>${esc(f.name)}</b><span class="mono">${esc(location.origin + link(f.link))}</span><button type="button" class="link mono" data-copylink="${esc(link(f.link))}">КОПІЮВАТИ</button></a>`
         : f.type === 'pdf'
@@ -739,6 +757,7 @@ document.addEventListener('click', e => {
   const lt = t.closest('[data-learntask]'); if (lt) { const l = ((insights && insights.lessons) || []).find(x => x.id === lt.dataset.learntask); if (l) saveTask({ title: l.task.replace(/\*\*/g, '').slice(0, 200), priority: 'normal', status: 'open', due: localInput(new Date(Date.now() + 3 * DAY).toISOString()).slice(0, 10), lead: '', note: 'Урок: ' + l.title }).then(x => x && C.toast('<span class="mono">ЗАДАЧІ</span> <b>Додано.</b>')); return; }
   const lib = t.closest('[data-lib]'); if (lib) { openLib(lib.dataset.lib, +lib.dataset.k); return; }
   const lg = t.closest('[data-libgo]'); if (lg) { openLib(lg.dataset.libg, +lg.dataset.libgo); return; }
+  const lo = t.closest('[data-libonly]'); if (lo) { libOnly = lo.dataset.libonly; store.set('stackup-hub-lib', libOnly); renderLibrary(); renderSubnav(); window.scrollTo(0, 0); return; }
   const lj = t.closest('[data-libjump]'); if (lj) { e.preventDefault(); const target = document.getElementById('lib-' + lj.dataset.libjump); if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   const cl = t.closest('[data-copylink]'); if (cl) { e.preventDefault(); const u = location.origin + cl.dataset.copylink; navigator.clipboard && navigator.clipboard.writeText(u).then(() => C.toast('<span class="mono">СКОПІЙОВАНО</span> <b>' + esc(u) + '</b>')); return; }
   const px = t.closest('[data-proxy]'); if (px) { const b = document.getElementById(px.dataset.proxy); if (b) b.click(); return; }

@@ -603,3 +603,14 @@ code{font:500 12px 'IBM Plex Mono',monospace;background:var(--card2);padding:2px
   .app.has-sub[data-sec=content] #secContent .ctabs{display:none}
   .app.has-sub[data-sec=leads] .top-tools .seg{display:none}
 }
+/* ---------- меню сторінки: іконки як в основному меню, виділені матеріали для клієнтів ---------- */
+@media(min-width:861px){
+  .subnav .ico{width:18px;flex:none;text-align:center;font-size:14px;color:#6d7066;transition:color .2s}
+  .subnav button:hover .ico,.subnav button[aria-pressed=true] .ico{color:var(--acid)}
+  .subnav .dotc,.subnav .sn-tag{margin:0 5px}
+  .subnav button.sn-pin{color:var(--ink);background:#fdaa7e0d;border:1px solid #fdaa7e33;margin-bottom:4px}
+  .subnav button.sn-pin .ico{color:var(--acid)}
+  .subnav button.sn-pin[aria-pressed=true]{background:#fdaa7e1f;border-color:#fdaa7e66}
+  .app.has-sub[data-sec=library] .lib-nav{display:none}
+  .app.has-sub .lib-g.sn-off{display:none}
+}

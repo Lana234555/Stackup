@@ -392,17 +392,17 @@ function leadSubnav() {
   const b = (attr, label, on, cnt, hot) => `<button type="button" ${attr} aria-pressed="${on}">${label}<em${hot && cnt ? ' class="hot"' : ''}>${cnt || ''}</em></button>`;
   return `<div class="sn-h">Заявки</div>
     <div class="sn-g mono">ВИГЛЯД</div>
-    ${b('data-view="board" data-sub="1"', 'Воронка', view === 'board' && !F.unread, items.filter(x => x.status !== 'archive').length)}
-    ${b('data-view="list" data-plain="1" data-sub="1"', 'Список', view === 'list' && ['active', 'all'].includes(F.status) && !F.unread, '')}
-    ${b('data-quick="unread"', 'Непереглянуті', F.unread, unread, true)}
-    ${b('data-quick="archive"', 'Архів', view === 'list' && F.status === 'archive', n('archive'))}
+    ${b('data-view="board" data-sub="1"', '<span class="ico">▥</span>Воронка', view === 'board' && !F.unread, items.filter(x => x.status !== 'archive').length)}
+    ${b('data-view="list" data-plain="1" data-sub="1"', '<span class="ico">☰</span>Список', view === 'list' && ['active', 'all'].includes(F.status) && !F.unread, '')}
+    ${b('data-quick="unread"', '<span class="ico">●</span>Непереглянуті', F.unread, unread, true)}
+    ${b('data-quick="archive"', '<span class="ico">⌂</span>Архів', view === 'list' && F.status === 'archive', n('archive'))}
     <div class="sn-g mono">ЕТАПИ</div>
     ${stages.map(s => b(`data-substage="${esc(s.id)}"`, `<i class="dotc ${esc(s.tone || 'line')}"></i>${esc(s.name)}`, view === 'list' && F.status === s.id && !F.unread, n(s.id))).join('')}
     ${schema.tags.length ? `<div class="sn-g mono">ТЕГИ</div>${schema.tags.map(t => b(`data-subtag="${esc(t.id)}"`, `<i class="sn-tag ${esc(t.tone || 'peach')}"></i>${esc(t.name)}`, F.tag === t.id, items.filter(x => tagsOf(x.id).includes(t.id)).length)).join('')}` : ''}
     <div class="sn-g mono">ДІЇ</div>
-    ${b('data-selmode="1"', selecting ? 'Завершити вибір' : 'Вибрати кілька', selecting, '')}
-    <button type="button" data-copylink="/brief.html?mode=has">Бриф: є ТЗ<em>⧉</em></button>
-    <button type="button" data-copylink="/brief.html?mode=none">Бриф: створити ТЗ<em>⧉</em></button>`;
+    ${b('data-selmode="1"', (selecting ? '<span class="ico">×</span>Завершити вибір' : '<span class="ico">☐</span>Вибрати кілька'), selecting, '')}
+    <button type="button" data-copylink="/brief.html?mode=has"><span class="ico">✎</span>Бриф: є ТЗ<em>⧉</em></button>
+    <button type="button" data-copylink="/brief.html?mode=none"><span class="ico">✚</span>Бриф: створити ТЗ<em>⧉</em></button>`;
 }
 
 /* ---------- масові дії ---------- */
