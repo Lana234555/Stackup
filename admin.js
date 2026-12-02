@@ -410,7 +410,7 @@ function visibleIds() { return [...document.querySelectorAll(view === 'board' ? 
 function setSelecting(on) { selecting = on; if (!on) sel.clear(); document.body.classList.toggle('selecting', on); render(); }
 function renderBulk() {
   const b = $('#bulkbar'), btn = $('#selBtn'); if (!b) return;
-  if (btn) { btn.textContent = selecting ? '× ЗАВЕРШИТИ ВИБІР' : '☐ ВИБРАТИ КІЛЬКА'; btn.setAttribute('aria-pressed', String(selecting)); }
+  if (btn) { btn.innerHTML = selecting ? '<i>×</i><span>ГОТОВО</span>' : '<i>☐</i><span>ВИБРАТИ КІЛЬКА</span>'; btn.setAttribute('aria-pressed', String(selecting)); }
   b.hidden = !selecting; if (!selecting) return;
   [...sel].forEach(id => { if (!items.some(x => x.id === id)) sel.delete(id); });
   const n = sel.size, dis = n ? '' : ' disabled', vis = visibleIds();
@@ -434,7 +434,7 @@ async function runBulk(op, value) {
   if (op === 'delete') { items = items.filter(x => !sel.has(x.id)); ids.forEach(id => { delete profiles[id]; delete cache[id]; }); if (sel.has(current)) closeDrawer(); }
   sel.clear(); render();
   try { await apiPost({ action: 'bulk', op, ids, value, confirm: op === 'delete' }); document.dispatchEvent(new CustomEvent('stackup:leads')); }
-  catch (e) { items = backup.items; profiles = backup.profiles; ids.forEach(id => sel.add(id)); render(); alert('Не вдалося виконати дію: ' + e.message); }
+  catch (e) { items = backup.items; profiles = backup.profiles; ids.forEach(id => sel.add(id)); render(); alert(/unknown action/i.test(e.message) ? 'Масові дії ще не підключені на сервері.\n\nВстав новий Code.gs у Google Apps Script і створи нову версію розгортання (Deploy → Manage deployments → New version). Після цього видалення запрацює.' : 'Не вдалося виконати дію: ' + e.message); }
 }
 
 /* ---------- drawer ---------- */
