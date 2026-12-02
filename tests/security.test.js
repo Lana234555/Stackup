@@ -636,6 +636,27 @@ t('профіль: схема груп, полів і тегів; збереже
   const p2 = g.post({ action: 'profile', token: s.token, id: b.id, fields: { niche: '' } }); eq(p2.profile.fields.niche, undefined); eq(p2.profile.tags.join(), 'hot', 'tags untouched');
   const l = g.post({ action: 'list', token: s.token }); eq(l.profiles[b.id].socials.instagram, '@nail.bar'); eq(l.schema.tags.length, 2);
 });
+t('масові дії: етап, додати і прибрати тег, видалення лише з confirm і папка йде в кошик', () => {
+  const g = fresh(); g.ctx.setupContent(); const s = signIn(g);
+  const b1 = seedBrief(g), b2 = seedBrief(g, { name: 'Іра', email: 'i@example.com' }), b3 = seedBrief(g, { name: 'Max', email: 'm@example.com' });
+  g.post({ action: 'schema', token: s.token, groups: [], tags: [{ id: 'hot', name: 'Гарячий' }, { id: 'vip', name: 'VIP' }] });
+  eq(g.post({ action: 'bulk', op: 'status', ids: [b1.id], value: 'done' }).error, 'unauthorized');
+  eq(g.post({ action: 'bulk', token: s.token, op: 'status', ids: [], value: 'done' }).error, 'no ids');
+  eq(g.post({ action: 'bulk', token: s.token, op: 'status', ids: [b1.id], value: '<x>' }).error, 'bad status');
+  eq(g.post({ action: 'bulk', token: s.token, op: 'evil', ids: [b1.id] }).error, 'bad op');
+  const st = g.post({ action: 'bulk', token: s.token, op: 'status', ids: [b1.id, b2.id, 'nope'], value: 'done' }); eq(st.n, 2);
+  let l = g.post({ action: 'list', token: s.token }); eq(l.items.filter(x => x.status === 'done').length, 2);
+  g.post({ action: 'profile', token: s.token, id: b1.id, tags: ['vip'] });
+  eq(g.post({ action: 'bulk', token: s.token, op: 'tagAdd', ids: [b1.id], value: 'ghost' }).error, 'bad tag');
+  eq(g.post({ action: 'bulk', token: s.token, op: 'tagAdd', ids: [b1.id, b2.id], value: 'hot' }).n, 2);
+  l = g.post({ action: 'list', token: s.token }); eq(l.profiles[b1.id].tags.join(), 'vip,hot'); eq(l.profiles[b2.id].tags.join(), 'hot');
+  g.post({ action: 'bulk', token: s.token, op: 'tagRemove', ids: [b1.id, b2.id], value: 'hot' });
+  l = g.post({ action: 'list', token: s.token }); eq(l.profiles[b1.id].tags.join(), 'vip'); eq(l.profiles[b2.id].tags.join(), '');
+  eq(g.post({ action: 'bulk', token: s.token, op: 'delete', ids: [b1.id, b3.id] }).error, 'confirm required');
+  eq(g.post({ action: 'bulk', token: s.token, op: 'delete', ids: [b1.id, b3.id], confirm: true }).n, 2);
+  l = g.post({ action: 'list', token: s.token }); eq(l.items.map(x => x.id).join(), b2.id); eq(l.profiles[b1.id], undefined);
+  eq(g.post({ action: 'get', token: s.token, id: b1.id }).error, 'not found');
+});
 t('розсилки-кампанії: чернетка з аудиторією, повторно тим самим не надсилається, видно хто отримав, надіслану не видалити', () => {
   const g = fresh(); g.ctx.setupContent(); const s = signIn(g); const b = seedBrief(g);
   eq(g.post({ action: 'campaignSave', name: 'x' }).error, 'unauthorized');
