@@ -557,3 +557,8 @@ code{font:500 12px 'IBM Plex Mono',monospace;background:var(--card2);padding:2px
 }
 .v-side>*{flex-shrink:0}
 .rq-items figure{margin:0}
+/* матеріали для клієнтів: бриф, ціни, портфоліо */
+.lib-nav a.pin{border-color:var(--acid);color:var(--acid)}
+.lib-g.pin{background:linear-gradient(180deg,#fdaa7e12,transparent 70%);border:1px solid #fdaa7e55;border-radius:14px;padding:18px 18px 22px;margin-bottom:14px}
+.lib-g.pin+.lib-g:not(.pin){margin-top:10px}
+.lib-pin{display:block;font-size:9px;letter-spacing:.12em;color:var(--acid);margin-bottom:6px;font-weight:500}

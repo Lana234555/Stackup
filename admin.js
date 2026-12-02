@@ -61,6 +61,7 @@ let firstLoadEvent = true;
 let items = [], current = null, cache = {}, pollTimer = null, firstLoad = true, flashIds = [];
 // профіль клієнта (соцмережі, теги, свої поля) і схема (групи, поля, теги) — як у ManyChat
 let profiles = {}, schema = { groups: [], tags: [] };
+let selecting = false; const sel = new Set(); // масовий вибір заявок
 let seen = new Set(store.get(SEEN_STORE, null) || []);
 let seenInit = store.get(SEEN_STORE, null) !== null;
 let view = store.get(VIEW_STORE, 'board');
@@ -289,6 +290,7 @@ function render() {
   $('#viewTitle').textContent = view === 'list' && F.status === 'archive' ? 'Архів' : 'Заявки';
   $('#board').hidden = view !== 'board'; $('#listview').hidden = view !== 'list';
   if (view === 'board') renderBoard(); else renderTable();
+  renderBulk();
   flashIds = [];
 }
 
@@ -307,13 +309,14 @@ function renderKpis() {
   ].map(([l, n, t, q]) => `<${q ? 'button type="button" data-quick="' + q + '"' : 'div'} class="kpi ${t}"><span class="mono">${l}</span><b>${n}</b></${q ? 'button' : 'div'}>`).join('');
 }
 
+const ava = x => selecting ? `<span class="ava pick${sel.has(x.id) ? ' on' : ''}" aria-label="${sel.has(x.id) ? 'Вибрано' : 'Не вибрано'}">${sel.has(x.id) ? '✓' : ''}</span>` : `<span class="ava ${stTone(x.status)}">${esc(initials(x))}</span>`;
 const tagsOf = id => ((profiles[id] || {}).tags || []).filter(t => schema.tags.some(k => k.id === t));
 const tagName = id => (schema.tags.find(t => t.id === id) || {}).name || id;
 const tagTone = id => (schema.tags.find(t => t.id === id) || {}).tone || 'peach';
 const modeTag = x => x.mode === 'has' ? 'ТЗ ✓' : x.mode === 'lead' ? 'САЙТ' : x.mode === 'chat' ? (x.type === 'Instagram' ? 'INSTAGRAM' : 'TELEGRAM') : 'БРИФ';
 function card(x) {
-  return `<article class="card${isUnread(x) ? ' unread' : ''}${flashIds.includes(x.id) ? ' flash' : ''}${current === x.id ? ' cur' : ''}" draggable="true" data-open="${esc(x.id)}" tabindex="0">
-    <div class="card-top"><span class="ava ${stTone(x.status)}">${esc(initials(x))}</span><span class="mono card-age">${esc(ago(x.created))}</span>${isUnread(x) ? '<em class="new-tag mono">НОВА</em>' : ''}</div>
+  return `<article class="card${isUnread(x) ? ' unread' : ''}${flashIds.includes(x.id) ? ' flash' : ''}${current === x.id ? ' cur' : ''}${sel.has(x.id) ? ' sel' : ''}" draggable="${!selecting}" data-open="${esc(x.id)}" tabindex="0">
+    <div class="card-top">${ava(x)}<span class="mono card-age">${esc(ago(x.created))}</span>${isUnread(x) ? '<em class="new-tag mono">НОВА</em>' : ''}</div>
     <strong>${esc(x.company || x.name)}</strong>
     <span class="card-sub">${esc(x.company ? x.name : x.email)}</span>
     <div class="tags"><span class="tag mono">${modeTag(x)}</span>${x.type && x.mode === 'none' ? `<span class="tag">${esc(x.type)}</span>` : ''}${tagsOf(x.id).slice(0, 3).map(t => `<span class="ctag ${esc(tagTone(t))}">${esc(tagName(t))}</span>`).join('')}${tagsOf(x.id).length > 3 ? `<span class="ctag more">+${tagsOf(x.id).length - 3}</span>` : ''}</div>
@@ -370,8 +373,8 @@ function renderTable() {
   const chips = [['active', 'Активні', items.filter(x => !['done', 'archive'].includes(x.status)).length], ...STATUS.map(s => [s[0], s[1], count(s[0])]), ['all', 'Усі', items.length]];
   $('#statusChips').innerHTML = chips.map(([v, l, n]) => `<button type="button" role="tab" aria-selected="${v === F.status}" data-f="${v}">${esc(l)} <sup>${n}</sup></button>`).join('');
   $('#resultCount').textContent = `${list.length} З ${items.length}`;
-  $('#rows').innerHTML = list.length ? list.map(x => `<tr class="row${isUnread(x) ? ' unread' : ''}${flashIds.includes(x.id) ? ' flash' : ''}" data-open="${esc(x.id)}" tabindex="0">
-      <td class="c-dot"><span class="ava ${stTone(x.status)}">${esc(initials(x))}</span></td>
+  $('#rows').innerHTML = list.length ? list.map(x => `<tr class="row${isUnread(x) ? ' unread' : ''}${flashIds.includes(x.id) ? ' flash' : ''}${sel.has(x.id) ? ' sel' : ''}" data-open="${esc(x.id)}" tabindex="0">
+      <td class="c-dot">${ava(x)}</td>
       <td class="c-date"><b>${esc(fmtDay(x.created))}</b><span class="mono">${esc(ago(x.created))} тому</span></td>
       <td class="c-client"><b>${esc(x.company || x.name)}${isUnread(x) ? ' <em class="new-tag mono">НОВА</em>' : ''}</b><span>${esc(x.company ? x.name : x.email)}</span></td>
       <td class="c-what"><span class="tag mono">${modeTag(x)}</span> ${esc(x.mode === 'has' ? 'Власне ТЗ' : x.type || '—')}</td>
@@ -380,6 +383,38 @@ function renderTable() {
       <td class="c-files mono">${x.files ? '📎 ' + x.files : ''}</td>
       <td class="c-st"><span class="pill ${stTone(x.status)}">${esc(stLabel(x.status)).toUpperCase()}</span></td>
     </tr>`).join('') : `<tr><td colspan="8" class="none mono">${items.length ? 'ЗА ЦИМИ ФІЛЬТРАМИ НІЧОГО НЕМАЄ' : 'ПОКИ ЗАЯВОК НЕМАЄ'}</td></tr>`;
+}
+
+/* ---------- масові дії ---------- */
+function visibleIds() { return [...document.querySelectorAll(view === 'board' ? '#board [data-open]' : '#rows [data-open]')].map(e => e.dataset.open); }
+function setSelecting(on) { selecting = on; if (!on) sel.clear(); document.body.classList.toggle('selecting', on); render(); }
+function renderBulk() {
+  const b = $('#bulkbar'), btn = $('#selBtn'); if (!b) return;
+  if (btn) { btn.textContent = selecting ? '× ЗАВЕРШИТИ ВИБІР' : '☐ ВИБРАТИ КІЛЬКА'; btn.setAttribute('aria-pressed', String(selecting)); }
+  b.hidden = !selecting; if (!selecting) return;
+  [...sel].forEach(id => { if (!items.some(x => x.id === id)) sel.delete(id); });
+  const n = sel.size, dis = n ? '' : ' disabled', vis = visibleIds();
+  const tagOpts = schema.tags.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
+  b.innerHTML = `<span class="bk-count">${n ? `ВИБРАНО ${n}` : 'НАТИСКАЙТЕ НА ЗАЯВКИ'}</span>
+    <button type="button" class="bk-l mono" data-bulk="all">${vis.length && vis.every(id => sel.has(id)) ? 'ЗНЯТИ ВСІ' : `ВИБРАТИ ВСІ (${vis.length})`}</button>
+    <span class="bk-acts">
+    <select data-bulkop="status" aria-label="Перенести в етап"${dis}><option value="">→ Етап…</option>${STATUS.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select>
+    ${schema.tags.length ? `<select data-bulkop="tagAdd" aria-label="Додати тег"${dis}><option value="">+ Тег…</option>${tagOpts}</select>
+    <select data-bulkop="tagRemove" aria-label="Прибрати тег"${dis}><option value="">− Тег…</option>${tagOpts}</select>` : ''}
+    <button type="button" class="bk-del mono" data-bulk="delete"${dis}>ВИДАЛИТИ</button></span>
+    <button type="button" class="icon-btn" data-bulk="close" aria-label="Завершити вибір">×</button>`;
+}
+async function runBulk(op, value) {
+  const ids = [...sel]; if (!ids.length || !op) return;
+  const n = ids.length, word = n === 1 ? 'заявку' : n < 5 ? 'заявки' : 'заявок';
+  if (op === 'delete' && !confirm(`Видалити ${n} ${word} назавжди?\n\nВони зникнуть із CRM і таблиці, а папки з файлами підуть у кошик Google Drive (там їх можна відновити 30 днів).`)) return;
+  const backup = { items: items.slice(), profiles: JSON.parse(JSON.stringify(profiles)) };
+  if (op === 'status') items.forEach(x => { if (sel.has(x.id)) { x.status = value; if (cache[x.id]) cache[x.id].row.status = value; } });
+  if (op === 'tagAdd' || op === 'tagRemove') ids.forEach(id => { const p = profiles[id] = profiles[id] || { tags: [], socials: {}, fields: {} }; p.tags = (p.tags || []).filter(t => t !== value); if (op === 'tagAdd') p.tags.push(value); });
+  if (op === 'delete') { items = items.filter(x => !sel.has(x.id)); ids.forEach(id => { delete profiles[id]; delete cache[id]; }); if (sel.has(current)) closeDrawer(); }
+  sel.clear(); render();
+  try { await apiPost({ action: 'bulk', op, ids, value, confirm: op === 'delete' }); document.dispatchEvent(new CustomEvent('stackup:leads')); }
+  catch (e) { items = backup.items; profiles = backup.profiles; ids.forEach(id => sel.add(id)); render(); alert('Не вдалося виконати дію: ' + e.message); }
 }
 
 /* ---------- drawer ---------- */
@@ -571,7 +606,16 @@ document.addEventListener('click', e => {
   const st = e.target.closest('[data-st]'); if (st && current) { setStatus(current, st.dataset.st); return; }
   if (e.target.closest('#saveNotes')) { saveNotes(); return; }
   if (e.target.closest('.nt-del')) { deleteNote(+e.target.closest('.nt-del').dataset.del); return; }
-  const o = e.target.closest('[data-open]'); if (o) { $('#toast').hidden = true; openDrawer(o.dataset.open); }
+  if (e.target.closest('#selBtn')) { setSelecting(!selecting); return; }
+  const bk = e.target.closest('[data-bulk]');
+  if (bk) { const a = bk.dataset.bulk;
+    if (a === 'close') setSelecting(false);
+    else if (a === 'all') { const vis = visibleIds(); if (vis.length && vis.every(id => sel.has(id))) vis.forEach(id => sel.delete(id)); else vis.forEach(id => sel.add(id)); render(); }
+    else runBulk(a);
+    return; }
+  const o = e.target.closest('[data-open]');
+  if (o && selecting) { const id = o.dataset.open; if (sel.has(id)) sel.delete(id); else sel.add(id); render(); return; }
+  if (o) { $('#toast').hidden = true; openDrawer(o.dataset.open); }
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && current) closeDrawer();
@@ -612,7 +656,8 @@ document.addEventListener('submit', e => {
     saveStages(stages.map(x => x.id === id ? { ...x, name, hint: String(d.get('hint') || '').trim(), tone: d.get('tone') || x.tone } : { ...x }));
   }
 });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && (editingCol || addingCol)) { editingCol = null; addingCol = false; render(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && (editingCol || addingCol)) { editingCol = null; addingCol = false; render(); } else if (e.key === 'Escape' && selecting && $('#drawer').hidden) setSelecting(false); });
+document.addEventListener('change', e => { const s = e.target.closest('[data-bulkop]'); if (s && s.value) runBulk(s.dataset.bulkop, s.value); });
 
 /* drag empty board space to scroll sideways */
 (() => {
@@ -671,6 +716,9 @@ function demoGet(p) {
 function demoPost(b) {
   if (b.action === 'profile') { const all = store.get('stackup-demo-profiles', DEMO_PROFILES), cur = all[b.id] || {}; if (b.socials) cur.socials = b.socials; if (b.tags) cur.tags = b.tags; if (b.fields) { cur.fields = Object.assign(cur.fields || {}, b.fields); Object.keys(cur.fields).forEach(k => { if (cur.fields[k] === '' || cur.fields[k] == null) delete cur.fields[k]; }); } all[b.id] = cur; store.set('stackup-demo-profiles', all);
     const x = demo.find(d => d.id === b.id); ['name', 'company', 'email', 'phone'].forEach(k => { if (b[k] != null && x) x[k] = b[k]; }); return Promise.resolve({ ok: true, profile: cur }); }
+  if (b.action === 'bulk') { demo = demo || demoData(); const all = store.get('stackup-demo-profiles', DEMO_PROFILES);
+    b.ids.forEach(id => { const x = demo.find(d => d.id === id); if (b.op === 'status' && x) x.status = b.value; if (b.op === 'tagAdd' || b.op === 'tagRemove') { const p = all[id] = all[id] || {}; p.tags = (p.tags || []).filter(t => t !== b.value); if (b.op === 'tagAdd') p.tags.push(b.value); } if (b.op === 'delete') { demo = demo.filter(d => d.id !== id); delete all[id]; } });
+    store.set('stackup-demo-profiles', all); return Promise.resolve({ ok: true, n: b.ids.length }); }
   if (b.action === 'schema') { const sc = { groups: b.groups || [], tags: b.tags || [] }; store.set('stackup-demo-schema', sc); return Promise.resolve({ ok: true, schema: sc }); }
   if (b.action === 'stages') { store.set('stackup-demo-stages', b.stages); return Promise.resolve({ ok: true }); } const x = demo.find(d => d.id === b.id); if (b.status) x.status = b.status; if (b.notes != null) x.notes = b.notes; return Promise.resolve({ ok: true }); }
 

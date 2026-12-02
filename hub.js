@@ -457,10 +457,11 @@ async function renderLibrary() {
     try { library = await fetchJson(BASE + 'library.json'); } catch (e) { el.innerHTML = head('Матеріали', '') + '<p class="empty big">Не вдалося завантажити матеріали.</p>'; return; }
     if (sec !== 'library') return;
   }
-  const g = library.groups || [];
+  // бриф, ціни й портфоліо (pin: true у library.json) — нагорі й виділені: це те, що надсилаємо клієнтам
+  const all = library.groups || [], g = [...all.filter(x => x.pin), ...all.filter(x => !x.pin)];
   el.innerHTML = head('Матеріали', 'УСЕ, ЩО МИ СТВОРИЛИ ДЛЯ STACKUP') +
-    `<nav class="lib-nav">${g.map(x => `<a href="#lib-${esc(x.id)}" data-libjump="${esc(x.id)}">${esc(x.title)} <sup>${x.items.length}</sup></a>`).join('')}</nav>` +
-    g.map(x => `<section class="lib-g" id="lib-${esc(x.id)}"><div class="panel-h"><h2>${esc(x.title)}</h2><span class="mono">${x.items.length}</span></div>${x.note ? `<p class="lib-note">${esc(x.note)}</p>` : ''}
+    `<nav class="lib-nav">${g.map(x => `<a href="#lib-${esc(x.id)}" data-libjump="${esc(x.id)}"${x.pin ? ' class="pin"' : ''}>${x.pin ? '★ ' : ''}${esc(x.title)} <sup>${x.items.length}</sup></a>`).join('')}</nav>` +
+    g.map(x => `<section class="lib-g${x.pin ? ' pin' : ''}" id="lib-${esc(x.id)}"><div class="panel-h"><h2>${x.pin ? '<span class="mono lib-pin">ДЛЯ КЛІЄНТІВ</span>' : ''}${esc(x.title)}</h2><span class="mono">${x.items.length}</span></div>${x.note ? `<p class="lib-note">${esc(x.note)}</p>` : ''}
       <div class="lib-grid g-${esc(x.id)}">${x.items.map((f, k) => f.type === 'link'
         ? `<a class="lib-link" href="${esc(link(f.link))}" target="_blank" rel="noopener"><b>${esc(f.name)}</b><span class="mono">${esc(location.origin + link(f.link))}</span><button type="button" class="link mono" data-copylink="${esc(link(f.link))}">КОПІЮВАТИ</button></a>`
         : f.type === 'pdf'

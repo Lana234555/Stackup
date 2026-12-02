@@ -129,6 +129,7 @@ function doPost(e) {
       case 'logoutAll': requireSession(d); revokeEverything(); audit('logout-all', ua(d)); return out({ ok: true });
       case 'list': requireSession(d); return out({ ok: true, items: list(), stages: getStages(), profiles: profilesAll(), schema: getSchema() });
       case 'profile': requireSession(d); return out(saveProfile(d));
+      case 'bulk': requireSession(d); return out(bulk(d));
       case 'schema': requireSession(d); return out(saveSchema(d));
       case 'campaignSave': requireSession(d); return out(campaignSave(d));
       case 'campaignDel': requireSession(d); return out(campaignDel(d));
@@ -617,7 +618,7 @@ function publicError(err) {
     'too many requests', 'bad id or token', 'upload window closed', 'file too large', 'too many files', 'not found', 'bad status', 'bad stages', 'stage "new" is required', 'unknown action', 'mail failed',
     'bad item', 'bad op', 'bad date', 'locked item', 'instagram not connected',
     'confirm required', 'ai not configured', 'ai error', 'ai busy', 'mail quota', 'no recipients', 'gmail not allowed',
-    'bad channel', 'no channel', 'telegram not connected', 'too many drafts', 'already sent', 'github not connected', 'github error'];
+    'bad channel', 'no channel', 'telegram not connected', 'too many drafts', 'already sent', 'github not connected', 'github error', 'no ids', 'bad tag'];
   if (/^locked:\d+$/.test(m)) return m;
   if (/^(IG|TG): /.test(m)) return m.slice(0, 220);
   return known.indexOf(m) >= 0 ? m : 'server error';
@@ -1383,6 +1384,46 @@ function saveProfile(d) {
     if (cur) ps.getRange(cur._row, 1, 1, PRCOLS.length).setValues([vals]); else ps.appendRow(vals);
     sh.getRange(r.row, COLS.indexOf('updated') + 1).setValue(new Date().toISOString());
     return { ok: true, profile: data };
+  });
+}
+
+/* ---------- масові дії над кількома заявками ----------
+   op: status (value = етап), tagAdd / tagRemove (value = id тегу), delete.
+   Видалення: рядок заявки і профіль зникають з таблиці, папка з файлами йде в кошик Google Drive (30 днів можна відновити). */
+function bulk(d) {
+  const ids = (Array.isArray(d.ids) ? d.ids : []).map(x => str(x, 40)).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, 300);
+  if (!ids.length) throw new Error('no ids');
+  const op = String(d.op || '');
+  rateLimit('bulk', 120);
+  return withLock(() => {
+    const sh = sheet(), vals = sh.getDataRange().getValues(), want = {}, hit = [];
+    ids.forEach(id => { want[id] = 1; });
+    for (let i = 1; i < vals.length; i++) if (want[String(vals[i][0])]) hit.push({ row: i + 1, id: String(vals[i][0]), folderId: String(vals[i][COLS.indexOf('folderId')] || '') });
+    if (!hit.length) throw new Error('not found');
+    const now = new Date().toISOString();
+    if (op === 'status') {
+      if (validStatuses().indexOf(d.value) < 0) throw new Error('bad status');
+      hit.forEach(h => { sh.getRange(h.row, COLS.indexOf('status') + 1).setValue(d.value); sh.getRange(h.row, COLS.indexOf('updated') + 1).setValue(now); });
+    } else if (op === 'tagAdd' || op === 'tagRemove') {
+      const tag = slug(d.value);
+      if (!getSchema().tags.some(t => t.id === tag)) throw new Error('bad tag');
+      const ps = tableSheet(PROF_SHEET, PRCOLS), rows = profileRows();
+      hit.forEach(h => {
+        const cur = rows.filter(x => x.lead === h.id).pop(), data = cur ? cur.data : {};
+        const tags = (data.tags || []).filter(t => t !== tag);
+        if (op === 'tagAdd') tags.push(tag);
+        data.tags = tags.slice(0, 50);
+        const v = [h.id, JSON.stringify(data), now].map(cell);
+        if (cur) ps.getRange(cur._row, 1, 1, PRCOLS.length).setValues([v]); else ps.appendRow(v);
+      });
+    } else if (op === 'delete') {
+      if (d.confirm !== true) throw new Error('confirm required');
+      hit.slice().sort((a, b) => b.row - a.row).forEach(h => sh.deleteRow(h.row));
+      hit.forEach(h => { if (h.folderId) try { DriveApp.getFolderById(h.folderId).setTrashed(true); } catch (e) { /* папки вже немає */ } });
+      try { const ps = tableSheet(PROF_SHEET, PRCOLS); profileRows().filter(x => want[x.lead]).sort((a, b) => b._row - a._row).forEach(x => ps.deleteRow(x._row)); } catch (e) { /* профілів ще немає */ }
+      audit('bulk-delete', hit.length + ' заявок');
+    } else throw new Error('bad op');
+    return { ok: true, n: hit.length };
   });
 }
 
