@@ -614,3 +614,10 @@ code{font:500 12px 'IBM Plex Mono',monospace;background:var(--card2);padding:2px
   .app.has-sub[data-sec=library] .lib-nav{display:none}
   .app.has-sub .lib-g.sn-off{display:none}
 }
+/* ---------- меню сторінки на всіх розділах (лише комп’ютер) ---------- */
+@media(min-width:861px){
+  .app.has-sub[data-sec=tasks] #secTasks .ctabs,.app.has-sub[data-sec=strategy] #secStrategy .ctabs,.app.has-sub[data-sec=chats] #secChats .ch-filters,.app.has-sub[data-sec=mail] #secMail .ch-filters{display:none}
+  .subnav .ico svg{width:14px;height:14px}
+  .sn-flash{animation:snFlash 1.2s ease}
+  @keyframes snFlash{0%,40%{box-shadow:0 0 0 1px var(--acid)}100%{box-shadow:0 0 0 1px transparent}}
+}

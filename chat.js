@@ -54,7 +54,7 @@ function errText(m) {
 
 /* ---------- стан ---------- */
 let inbox = { convs: {}, channels: null, loaded: false, old: false, primed: false };
-let filter = store.get('stackup-chat-filter', 'all'), q = '';
+let filter = store.get('stackup-chat-filter', 'all'), q = '', lastCounts = {};
 const chats = {}, drafts = {}, aiS = {}, justAdded = {};
 let cur = null, confirmFor = null, confirmT = null, inboxT = null, chatT = null;
 
@@ -144,6 +144,7 @@ function render() {
   const all = convRows(), chs = inbox.channels || {};
   const counts = { all: all.length, unread: all.filter(x => x.c.unread).length, drafts: all.filter(x => x.c.drafts).length, telegram: 0, instagram: 0, email: 0 };
   all.forEach(x => x.ch.forEach(k => { counts[k]++; }));
+  lastCounts = counts;
   const ql = q.trim().toLowerCase();
   const list = all.filter(x => filter === 'all' || (filter === 'unread' ? x.c.unread : filter === 'drafts' ? x.c.drafts : x.ch.includes(filter)))
     .filter(x => !ql || [x.l.name, x.l.company, x.l.email, x.l.phone, x.c.last && x.c.last.text].some(v => String(v || '').toLowerCase().includes(ql)))
@@ -164,6 +165,13 @@ function render() {
       : list.length ? `<ol class="cv-list">${list.map((x, i) => convRow(x, i)).join('')}</ol>`
       : `<div class="ch-none"><span class="ch-none-i" aria-hidden="true">✺</span><p><b>${all.length ? 'Тут порожньо.' : 'Поки що розмов немає.'}</b><br>${all.length ? 'Зміни фільтр або пошук.' : 'Коли клієнт напише боту в Telegram, у Direct Instagram або на пошту, розмова з’явиться тут, а для нового клієнта одразу створиться картка.'}</p></div>`}`;
   if (hadFocus) { const s = $('#chSearch'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
+  if (H && H.subnav) H.subnav();
+}
+// меню сторінки (комп’ютер): ті самі фільтри, що й чипи над списком
+function subnav() {
+  const b = (k, i, l, hot) => `<button type="button" data-cfilter="${k}" aria-pressed="${filter === k}"><span class="ico">${i}</span>${l}<em${hot && lastCounts[k] ? ' class="hot"' : ''}>${lastCounts[k] || ''}</em></button>`;
+  return `<div class="sn-h">Чати</div><div class="sn-g mono">РОЗМОВИ</div>${b('all', '✺', 'Усі')}${b('unread', '●', 'Непрочитані', true)}${b('drafts', '✎', 'Чернетки')}
+    <div class="sn-g mono">КАНАЛИ</div>${b('telegram', CH.telegram.i, 'Telegram')}${b('instagram', CH.instagram.i, 'Instagram Direct')}${b('email', CH.email.i, 'Пошта')}`;
 }
 function convRow(x, i) {
   const l = x.l, c = x.c, last = c.last, main = (last && last.channel) || x.ch[0];
@@ -565,6 +573,6 @@ document.addEventListener('stackup:leads', () => { if (H.sec() === 'chats') rend
 document.addEventListener('stackup:wipe', () => { clearInterval(inboxT); clearInterval(chatT); inbox = { convs: {}, channels: null, loaded: false, old: false, primed: false }; cur = null; [chats, drafts, aiS].forEach(o => Object.keys(o).forEach(k => delete o[k])); const b = $('#secChats'); if (b) b.innerHTML = ''; });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#app').hidden) { loadInbox(); tickChat(); } });
 
-window.StackupChat = { render, unread };
+window.StackupChat = { render, unread, subnav };
 if (!$('#app').hidden) start();
 })();

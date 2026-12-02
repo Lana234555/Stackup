@@ -170,8 +170,32 @@ function renderSubnav() {
       <div class="sn-g mono">ІДЕЇ</div>${CTABS.filter(([k]) => k === 'bank').map(btn).join('')}`;
   }
   if (sec === 'library' && library) html = libSubnav();
+  if (sec === 'chats' && window.StackupChat && window.StackupChat.subnav) html = window.StackupChat.subnav();
+  if (sec === 'mail' && window.StackupMail && window.StackupMail.subnav) html = window.StackupMail.subnav();
+  if (sec === 'tasks') html = taskSubnav();
+  if (sec === 'strategy') html = stratSubnav();
+  if (sec === 'home' || sec === 'settings') html = jumpSubnav(sec === 'home' ? 'Огляд' : 'Налаштування', sec === 'home' ? '#secHome' : '#secSettings');
   el.innerHTML = html; el.hidden = !html; $('#app').classList.toggle('has-sub', !!html);
 }
+// Задачі: фільтри + пріоритети, кнопка нової задачі
+function taskSubnav() {
+  const all = tasks, open = all.filter(t => t.status !== 'done');
+  const b = (k, i, l, n, hot) => `<button type="button" data-tfilter="${k}" aria-pressed="${tfilter === k}"><span class="ico">${i}</span>${l}<em${hot && n ? ' class="hot"' : ''}>${n || ''}</em></button>`;
+  return `<div class="sn-h">Задачі</div><div class="sn-g mono">СПИСОК</div>${b('open', '☐', 'Відкриті', open.length)}${b('today', '◷', 'На сьогодні', hotTasks().length, true)}${b('done', '✓', 'Виконані', all.length - open.length)}${b('all', '❏', 'Усі', all.length)}
+    <div class="sn-g mono">ДІЇ</div><button type="button" data-tnew><span class="ico">＋</span>Нова задача</button>`;
+}
+// Стратегія: вкладки, згруповані за змістом
+function stratSubnav() {
+  const I = { trends: '✺', dates: '▤', clients: '◎', week: '◷', market: '◈', learn: '✎' }, L = Object.fromEntries(STABS);
+  const b = k => `<button type="button" data-stab="${k}" aria-pressed="${stab === k}"><span class="ico">${I[k]}</span>${esc(L[k])}</button>`;
+  return `<div class="sn-h">Стратегія</div><div class="sn-g mono">ЩОДНЯ</div>${b('trends')}${b('dates')}<div class="sn-g mono">РІСТ</div>${b('clients')}${b('week')}${b('market')}<div class="sn-g mono">НАВЧАННЯ</div>${b('learn')}`;
+}
+// Огляд і Налаштування: перехід до блоків сторінки
+function jumpSubnav(title, root) {
+  const hs = $$(root + ' .panel-h h2'); if (!hs.length) return '';
+  return `<div class="sn-h">${title}</div><div class="sn-g mono">НА СТОРІНЦІ</div>` + hs.map((h, k) => { const p = h.closest('.panel') || h.closest('section'); if (p && !p.id) p.id = 'snj-' + k; return `<button type="button" data-snjump="${p ? p.id : ''}"><span class="ico">${JUMP_ICO[h.textContent.trim()] || '›'}</span>${esc(h.textContent.trim())}</button>`; }).join('');
+}
+const JUMP_ICO = { 'Чекає на тебе': '◉', 'Найближчі публікації': '◷', 'Останні заявки': '▦', 'Задачі': '☐', 'Свята і можливості': '▤', 'Тренд дня': '✺', 'Claude в адмінці': '✦', 'Claude малює варіанти постів': '✎', 'Пошта і нагадування': '✉', 'Instagram': '◎', 'Посилання для клієнтів': '⧉', 'Як працює контент': '?', 'Акаунт': '⚙' };
 // Матеріали: бриф, ціни й портфоліо нагорі й виділені, решта — за групами
 const LIB_NAV = [['ДЛЯ КЛІЄНТІВ', null], ['БРЕНД', ['brandbook', 'logos']], ['INSTAGRAM', ['highlights', 'stories-light', 'post-variants', 'stickers']], ['ФОТО', ['photos']]];
 const LIB_ICO = { brief: '✎', prices: '$', portfolio: '◫', brandbook: '◈', logos: 'S', highlights: '⊙', 'stories-light': '▣', 'post-variants': '✦', stickers: '✿', photos: '▨' };
@@ -745,18 +769,20 @@ document.addEventListener('click', e => {
   const ld = t.closest('[data-lead]'); if (ld) { C.open(ld.dataset.lead); return; }
   const mo = t.closest('[data-month]'); if (mo) { month = new Date(month.getFullYear(), month.getMonth() + +mo.dataset.month, 1); renderContent(); return; }
   if (t.closest('#copyChanges')) { copyChanges(); return; }
-  const tf = t.closest('[data-tfilter]'); if (tf) { tfilter = tf.dataset.tfilter; store.set('stackup-hub-tfilter', tfilter); renderTasks(); return; }
+  const tf = t.closest('[data-tfilter]'); if (tf) { tfilter = tf.dataset.tfilter; store.set('stackup-hub-tfilter', tfilter); renderTasks(); renderSubnav(); return; }
   const td = t.closest('[data-tdone]'); if (td) { const x = tasks.find(k => k.id === td.dataset.tdone); if (x) saveTask({ ...x, status: x.status === 'done' ? 'open' : 'done' }); return; }
   const te = t.closest('[data-tedit]'); if (te) { tedit = te.dataset.tedit; renderTasks(); const f = $('#tTitle'); f && f.focus(); return; }
   const tx = t.closest('[data-tdel]'); if (tx) { const x = tasks.find(k => k.id === tx.dataset.tdel); if (x && confirm('Видалити задачу «' + x.title + '»?')) deleteTask(x.id); return; }
   if (t.closest('#tCancel')) { tedit = null; renderTasks(); return; }
-  const sb = t.closest('[data-stab]'); if (sb) { stab = sb.dataset.stab; store.set('stackup-hub-stab', stab); renderStrategy(); return; }
+  const sb = t.closest('[data-stab]'); if (sb) { stab = sb.dataset.stab; store.set('stackup-hub-stab', stab); renderStrategy(); renderSubnav(); return; }
   const lr = t.closest('[data-learn]'); if (lr) { const d = learnDone(); if (d[lr.dataset.learn]) delete d[lr.dataset.learn]; else d[lr.dataset.learn] = new Date().toISOString(); store.set('stackup-learn-done', d); renderStrategy(); return; }
   const tt = t.closest('[data-trtask]'); if (tt) { const [dt, k, j] = tt.dataset.trtask.split(':'); const d = ((insights && insights.trends) || []).find(x => x.date === dt); const a = d && trAction(d, +k, +j); if (a) saveTask({ title: a.replace(/\*\*/g, '').slice(0, 200), priority: 'normal', status: 'open', due: localInput(new Date(Date.now() + 2 * DAY).toISOString()).slice(0, 10), lead: '', note: 'Тренд дня: ' + ((d.items[+k] || {}).title || '') }).then(x => x && C.toast('<span class="mono">ЗАДАЧІ</span> <b>Додано.</b>')); return; }
   const cs = t.closest('[data-clscript]'); if (cs) { const x = ((insights && insights.clients && insights.clients.scripts) || [])[+cs.dataset.clscript]; if (x && navigator.clipboard) navigator.clipboard.writeText(x.text.replace(/\*\*/g, '')).then(() => C.toast('<span class="mono">СКОПІЙОВАНО</span> <b>Підстав імʼя і деталі перед відправкою.</b>')); return; }
   const lt = t.closest('[data-learntask]'); if (lt) { const l = ((insights && insights.lessons) || []).find(x => x.id === lt.dataset.learntask); if (l) saveTask({ title: l.task.replace(/\*\*/g, '').slice(0, 200), priority: 'normal', status: 'open', due: localInput(new Date(Date.now() + 3 * DAY).toISOString()).slice(0, 10), lead: '', note: 'Урок: ' + l.title }).then(x => x && C.toast('<span class="mono">ЗАДАЧІ</span> <b>Додано.</b>')); return; }
   const lib = t.closest('[data-lib]'); if (lib) { openLib(lib.dataset.lib, +lib.dataset.k); return; }
   const lg = t.closest('[data-libgo]'); if (lg) { openLib(lg.dataset.libg, +lg.dataset.libgo); return; }
+  const sj = t.closest('[data-snjump]'); if (sj) { const p = document.getElementById(sj.dataset.snjump); if (p) { p.scrollIntoView({ behavior: 'smooth', block: 'start' }); p.classList.remove('sn-flash'); void p.offsetWidth; p.classList.add('sn-flash'); } return; }
+  if (t.closest('[data-tnew]')) { tedit = null; renderTasks(); renderSubnav(); const f = $('#taskForm'); if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'center' }); const i = f.querySelector('input, textarea'); if (i) i.focus({ preventScroll: true }); } return; }
   const lo = t.closest('[data-libonly]'); if (lo) { libOnly = lo.dataset.libonly; store.set('stackup-hub-lib', libOnly); renderLibrary(); renderSubnav(); window.scrollTo(0, 0); return; }
   const lj = t.closest('[data-libjump]'); if (lj) { e.preventDefault(); const target = document.getElementById('lib-' + lj.dataset.libjump); if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   const cl = t.closest('[data-copylink]'); if (cl) { e.preventDefault(); const u = location.origin + cl.dataset.copylink; navigator.clipboard && navigator.clipboard.writeText(u).then(() => C.toast('<span class="mono">СКОПІЙОВАНО</span> <b>' + esc(u) + '</b>')); return; }

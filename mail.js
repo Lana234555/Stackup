@@ -21,7 +21,7 @@ const fmt = (iso, o) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLo
 const plural = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? b : c;
 const head = (title, sub, tools = '') => `<header class="hub-top"><div class="top-title"><h1>${title}</h1>${sub ? `<span class="mono">${sub}</span>` : ''}</div><div class="hub-tools">${tools}</div></header>`;
 
-let meta = null, open = null, ed = null, tab = 'all', confirmOn = false, busy = false, saveT = null, saved = '', q = '', justSent = null;
+let meta = null, open = null, ed = null, tab = 'all', counts = {}, confirmOn = false, busy = false, saveT = null, saved = '', q = '', justSent = null;
 
 /* ---------- дані ---------- */
 function demoMeta() {
@@ -75,6 +75,7 @@ function render() {
   if (open) return renderEditor(el);
   const list = (meta.campaigns || []).slice().sort((a, b) => String(b.updated || b.created).localeCompare(String(a.updated || a.created)));
   const nD = list.filter(c => !c.sent).length, nS = list.length - nD;
+  counts = { all: list.length, draft: nD, sent: nS };
   const shown = list.filter(c => tab === 'all' || (tab === 'draft' ? !c.sent : c.sent));
   el.innerHTML = head('Розсилки', 'ЛИСТИ ЙДУТЬ З ТВОЄЇ ПОШТИ · ЛИШЕ ПІСЛЯ ПІДТВЕРДЖЕННЯ', `<button type="button" class="button primary" data-cpnew><b>Нова розсилка</b><span>＋</span></button>`) +
     `${meta.error === 'unknown action' ? '<div class="banner"><span class="mono">ПОТРІБНЕ ОНОВЛЕННЯ</span><b>Встав новий Code.gs у Google Apps Script і створи нову версію розгортання.</b></div>' : ''}
@@ -86,6 +87,12 @@ function render() {
       : `<div class="ch-none"><span class="ch-none-i" aria-hidden="true">✉</span><p><b>${list.length ? 'Тут порожньо.' : 'Розсилок ще немає.'}</b><br>${list.length ? 'Зміни фільтр.' : 'Створи першу: обери, кому, напиши лист, і CRM запам’ятає, хто його вже отримав.'}</p></div>`}
     ${(meta.log || []).length ? `<details class="panel ml-log"><summary class="panel-h"><h2>Журнал листів</h2><span class="mono">${meta.log.length}</span></summary><ul>${meta.log.slice(0, 30).map(r => `<li><span class="mono">${esc(String(r.time).slice(0, 16))} · ${esc(String(r.kind).toUpperCase())}</span><b>${esc(r.subject)}</b><small>${esc(leadName(r.lead) || r.lead)} · ${esc(r.status)}</small></li>`).join('')}</ul></details>` : ''}`;
   justSent = null;
+  if (H && H.subnav) H.subnav();
+}
+function subnav() {
+  const b = (k, i, l) => `<button type="button" data-cptab="${k}" aria-pressed="${!open && tab === k}"><span class="ico">${i}</span>${l}<em>${counts[k] || ''}</em></button>`;
+  return `<div class="sn-h">Розсилки</div><div class="sn-g mono">ЛИСТИ</div>${b('all', '✉', 'Усі розсилки')}${b('draft', '✎', 'Чернетки')}${b('sent', '✓', 'Надіслані')}
+    <div class="sn-g mono">ДІЇ</div><button type="button" data-cpnew><span class="ico">＋</span>Нова розсилка</button>`;
 }
 const leadName = id => { const l = C.leads().find(x => x.id === id); return l ? l.company || l.name : ''; };
 
@@ -201,10 +208,10 @@ async function toggleOptout(email, on) {
 
 /* ---------- події ---------- */
 document.addEventListener('click', e => {
-  const t = e.target; if (!t.closest('#secMail')) return;
+  const t = e.target; if (!t.closest('#secMail, #subNav')) return;
   if (t.closest('[data-cpnew]')) { startEdit(null); return; }
   const o = t.closest('[data-cpopen]'); if (o) { startEdit(o.dataset.cpopen); return; }
-  const tb = t.closest('[data-cptab]'); if (tb) { tab = tb.dataset.cptab; render(); return; }
+  const tb = t.closest('[data-cptab]'); if (tb) { if (open) { persist(); open = null; ed = null; confirmOn = false; } tab = tb.dataset.cptab; render(); return; }
   if (t.closest('[data-cpback]')) { persist(); open = null; ed = null; confirmOn = false; render(); return; }
   if (!ed) return;
   const au = t.closest('[data-cpaud]'); if (au) {
@@ -245,5 +252,5 @@ document.addEventListener('stackup:wipe', () => { meta = null; open = null; ed =
 document.addEventListener('stackup:leads', () => { if (H.sec() === 'mail' && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('#secMail'))) render(); });
 addEventListener('beforeunload', () => { if (ed && sig() !== saved) persist(); });
 
-window.StackupMail = { render };
+window.StackupMail = { render, subnav };
 })();
