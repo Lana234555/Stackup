@@ -1,6 +1,6 @@
 {
  "version": 1,
- "updated": "2026-11-26",
+ "updated": "2026-12-02",
  "groups": [
   {
    "id": "brandbook",
@@ -11,6 +11,31 @@
      "name": "Stackup-BrandBook.pdf",
      "file": "library/brandbook/Stackup-BrandBook.pdf",
      "thumb": "library/brandbook/cover.jpg",
+     "type": "pdf"
+    }
+   ]
+  },
+  {
+   "id": "prices",
+   "title": "Ціни",
+   "note": "Окремий прайс для кожного ринку. Клієнту надсилайте лише його ринок.",
+   "items": [
+    {
+     "name": "Ціни · Україна ($).pdf",
+     "file": "library/prices/Stackup-prices-Ukraine.pdf",
+     "thumb": "library/prices/ua.jpg",
+     "type": "pdf"
+    },
+    {
+     "name": "Pricing · Europe (€).pdf",
+     "file": "library/prices/Stackup-pricing-Europe.pdf",
+     "thumb": "library/prices/eu.jpg",
+     "type": "pdf"
+    },
+    {
+     "name": "Pricing · USA ($).pdf",
+     "file": "library/prices/Stackup-pricing-USA.pdf",
+     "thumb": "library/prices/us.jpg",
      "type": "pdf"
     }
    ]
