@@ -16,7 +16,6 @@
 .nc-bell em{position:absolute;top:-5px;right:-6px;min-width:19px;height:19px;padding:0 5px;border-radius:99px;background:#ff4d4f;color:#fff;font:700 11px/19px system-ui,sans-serif;font-style:normal;text-align:center;box-shadow:0 0 0 2px var(--paper);animation:nc-pop .35s cubic-bezier(.3,1.6,.5,1)}
 .nc-bell em[hidden]{display:none}
 @keyframes nc-pop{from{transform:scale(.3)}to{transform:scale(1)}}
-.app.rail .nc-bell{margin-left:0}
 .nc-wrap{position:fixed;inset:0;z-index:200}
 .nc-wrap[hidden]{display:none}
 .nc-back{position:absolute;inset:0;background:#0009;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);animation:nc-fade .2s}
@@ -80,3 +79,11 @@ body.nc-on{overflow:hidden}
 .ac-home-next .mono{font-size:10px;color:var(--mint);letter-spacing:.06em}
 .ac-home-next b{font-size:16px;font-weight:600}
 .ac-home-next i{font-style:normal;font-size:13px;color:var(--muted)}
+/* Desktop: the bell lives in the side menu as a normal item; the round bell stays only in the mobile top bar */
+.nc-navbtn{display:none}
+@media (min-width:861px){
+  .side-top .nc-bell{display:none}
+  .side-nav .nc-navbtn{display:flex}
+  .nc-navbtn .ico svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;vertical-align:-2px}
+  .app.rail .nc-navbtn .ico svg{width:18px;height:18px}
+}
