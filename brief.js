@@ -23,7 +23,7 @@ const UI = {
   introTitle2: ['Решту зробимо разом.', 'We’ll shape the rest together.'],
   introLead: ['Відповіді допоможуть нам точно оцінити обсяг, терміни і вартість. Не знаєте відповіді — пропускайте, а там, де складно, ми запропонуємо варіанти.',
               'Your answers help us estimate scope, timing and cost precisely. Don’t know an answer? Skip it. Where it gets tricky, we’ll suggest options.'],
-  fact1: ['ХВИЛИН', 'MINUTES'], fact2: ['КРОКІВ', 'STEPS'], fact3: ['АВТОЗБЕРЕЖЕННЯ', 'AUTOSAVE'],
+  fact1: ['ХВИЛИН', 'MINUTES'], fact2: ['КРОКІВ', 'STEPS'], fact3: ['АВТОЗБЕРЕЖЕННЯ', 'AUTOSAVE'], fact4: ['МОЖНА ГОЛОСОМ', 'VOICE ANSWERS'],
   art1: ['Що, для кого і навіщо', 'What, for whom and why'],
   art2: ['Шрифти, логотип, приклади', 'Fonts, logo, references'],
   art3: ['Готове ТЗ', 'A ready spec'], art3b: ['за 15 хв', 'in 15 min'],
@@ -737,5 +737,13 @@ lang = qp.get('lang') || (saved && saved.lang) || ((navigator.language || '').ma
 if (lang !== 'en') lang = 'ua';
 if (saved && saved.mode) { state = { ...state, ...saved, a: saved.a || {} }; $('.resume').hidden = false; }
 bind(); applyLang();
+// голосові відповіді: мікрофон біля кожного поля, де пишуть текст (voice.js)
+if (window.StackupVoice) window.StackupVoice.init({
+  root: '#stepBody',
+  selector: '.field textarea, .field > input[type=text]:not([autocomplete])',
+  endpoint: CONFIG.endpoint,
+  lang: () => lang,
+  question: el => { const l = el.closest('.field') && el.closest('.field').querySelector('.f-label'); return l ? l.textContent.replace('*', '').trim() : ''; }
+});
 const m = qp.get('mode'); if (m === 'has' || m === 'none') startMode(m);
 })();

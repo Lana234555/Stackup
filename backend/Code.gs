@@ -120,6 +120,9 @@ function doPost(e) {
       case 'finish': return out(finish(d));
       // публічне: коротка заявка з форми на головній (ім'я, email, телефон)
       case 'lead': return out(lead(d));
+      // публічне: голосові відповіді в брифі (запис → текст)
+      case 'voice': return out({ ok: true, server: !!props().getProperty('GEMINI_KEY') });
+      case 'transcribe': return out(transcribe(d));
       // вхід
       case 'login': return out(login(d));
       case 'verify': return out(verify(d));
@@ -624,7 +627,8 @@ function publicError(err) {
     'too many requests', 'bad id or token', 'upload window closed', 'file too large', 'too many files', 'not found', 'bad status', 'bad stages', 'stage "new" is required', 'unknown action', 'mail failed',
     'bad item', 'bad op', 'bad date', 'locked item', 'instagram not connected',
     'confirm required', 'ai not configured', 'ai error', 'ai busy', 'mail quota', 'no recipients', 'gmail not allowed',
-    'bad channel', 'no channel', 'telegram not connected', 'too many drafts', 'already sent', 'github not connected', 'github error', 'no ids', 'bad tag'];
+    'bad channel', 'no channel', 'telegram not connected', 'too many drafts', 'already sent', 'github not connected', 'github error', 'no ids', 'bad tag',
+    'voice not configured', 'voice error', 'voice busy', 'audio too long'];
   if (/^locked:\d+$/.test(m)) return m;
   if (/^(IG|TG): /.test(m)) return m.slice(0, 220);
   return known.indexOf(m) >= 0 ? m : 'server error';
@@ -1539,6 +1543,42 @@ function bulk(d) {
     } else throw new Error('bad op');
     return { ok: true, n: hit.length };
   });
+}
+
+/* =====================================================================
+   ГОЛОС: розшифровка голосових відповідей у брифі (voice.js)
+   Ключ: властивість GEMINI_KEY (aistudio.google.com → Get API key, безкоштовно).
+   Модель можна змінити властивістю VOICE_MODEL. Аудіо ніде не зберігається:
+   лише розшифровується і одразу повертається текстом у поле брифу.
+   ===================================================================== */
+const VOICE = { MAX_B64: 6 * 1024 * 1024, PER_HOUR: 120,
+  TYPES: { 'audio/webm': 'audio/webm', 'audio/ogg': 'audio/ogg', 'audio/mp4': 'audio/m4a', 'audio/m4a': 'audio/m4a', 'audio/x-m4a': 'audio/m4a', 'audio/aac': 'audio/aac', 'audio/mpeg': 'audio/mpeg', 'audio/wav': 'audio/wav' } };
+function transcribe(d) {
+  const key = props().getProperty('GEMINI_KEY');
+  if (!key) throw new Error('voice not configured');
+  const audio = String(d.audio || '');
+  if (!audio || !/^[A-Za-z0-9+/=]+$/.test(audio.slice(0, 200))) throw new Error('bad request');
+  if (audio.length > VOICE.MAX_B64) throw new Error('audio too long');
+  const mime = VOICE.TYPES[String(d.mime || '').split(';')[0].trim().toLowerCase()];
+  if (!mime) throw new Error('bad request');
+  rateLimit('voice', VOICE.PER_HOUR);
+  const lang = d.lang === 'en' ? 'English' : 'Ukrainian';
+  const prompt = 'Transcribe this voice answer to a website brief question. Write exactly what the person says, in the language they speak (most likely ' + lang + '; keep Ukrainian, English, Russian or a mix as spoken, do not translate). ' +
+    'Add correct punctuation and capital letters, split into sentences. Remove only filler sounds (e.g. "е-е", "ммм", "uh", "um") and false starts. ' +
+    'Return only the transcribed text, no quotes, no comments. If there is no speech, return an empty string.' + (d.question ? ' The question was: "' + String(d.question).slice(0, 200) + '".' : '');
+  const model = props().getProperty('VOICE_MODEL') || 'gemini-3.5-flash';
+  const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { 'x-goog-api-key': key },
+    payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mime, data: audio } }] }], generationConfig: { temperature: 0 } })
+  });
+  const code = res.getResponseCode();
+  if (code === 429 || code === 503) throw new Error('voice busy');
+  let j; try { j = JSON.parse(res.getContentText()); } catch (e) { throw new Error('voice error'); }
+  if (code >= 400) { audit('voice-error', code + ' ' + String(j.error && j.error.message || '').slice(0, 150)); throw new Error('voice error'); }
+  const parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
+  const text = parts.map(x => x.text || '').join('').replace(/^["«]|["»]$/g, '').trim();
+  return { ok: true, text: text.slice(0, 8000) };
 }
 
 /* =====================================================================
