@@ -80,11 +80,23 @@ const ok = (c, m) => { if (!c) throw new Error(m || 'assertion failed'); };
   await page.screenshot({ path: path.join(SHOTS, 'nc-lesson.png') });
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.click('#ncBell'); await page.waitForSelector('#ncPanel .nc-item'); await page.waitForTimeout(500);
+  await t('на компі дзвіночок у меню, логотип і іконки на місці', async () => {
+    ok(!(await page.isVisible('#ncBell')), 'round bell hidden on desktop');
+    ok(await page.isVisible('#ncNav'), 'menu bell visible');
+    const top = await page.$eval('.side-top', e => e.getBoundingClientRect().height); ok(top < 90, 'side-top height ' + top);
+  });
+  await page.screenshot({ path: path.join(SHOTS, 'side-full.png') });
+  await page.click('#railBtn'); await page.waitForTimeout(500);
+  await t('вузьке меню: верх не розʼїжджається', async () => {
+    const top = await page.$eval('.side-top', e => e.getBoundingClientRect().height); ok(top < 110, 'rail side-top ' + top);
+  });
+  await page.screenshot({ path: path.join(SHOTS, 'side-rail.png') });
+  await page.click('#railBtn'); await page.waitForTimeout(300);
+  await page.click('#ncNav'); await page.waitForSelector('#ncPanel .nc-item'); await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(SHOTS, 'nc-desktop.png') });
   await t('прочитати все', async () => {
     await page.click('[data-ncall]');
-    await page.waitForFunction(() => document.querySelector('#ncBell em').hidden);
+    await page.waitForFunction(() => document.querySelector('#ncBell em').hidden && !document.querySelector('#ncNav em').textContent);
   });
   await t('після входу відкривається Огляд зі Сповіщеннями і Навчанням', async () => {
     await page.goto(`http://localhost:${WEB}/admin.html`);

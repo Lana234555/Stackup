@@ -190,8 +190,17 @@ function ncBell() {
     b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg><em></em>';
     const rail = top.querySelector('.rail-btn'); top.insertBefore(b, rail || null);
   }
+  let nb = document.getElementById('ncNav');
+  const nav = document.querySelector('.side-nav');
+  if (!nb && nav) {
+    nb = document.createElement('button'); nb.type = 'button'; nb.id = 'ncNav'; nb.className = 'nc-navbtn'; nb.title = 'Сповіщення';
+    nb.innerHTML = '<span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg></span>Сповіщення<em class="hot"></em>';
+    const home = nav.querySelector('[data-sec="home"]'); if (home) home.after(nb); else nav.prepend(nb);
+  }
   const em = b.querySelector('em'); em.textContent = nc.unread > 99 ? '99+' : nc.unread || ''; em.hidden = !nc.unread;
-  b.setAttribute('aria-label', nc.unread ? 'Сповіщення: ' + nc.unread + ' нових' : 'Сповіщення');
+  const label = nc.unread ? 'Сповіщення: ' + nc.unread + ' нових' : 'Сповіщення';
+  b.setAttribute('aria-label', label);
+  if (nb) { nb.querySelector('em').textContent = nc.unread > 99 ? '99+' : nc.unread || ''; nb.setAttribute('aria-label', label); }
   try { if (navigator.setAppBadge) nc.unread ? navigator.setAppBadge(nc.unread) : navigator.clearAppBadge(); } catch (e) {}
 }
 function ncList() {
@@ -258,7 +267,7 @@ function openLesson(lesson, lstep) {
 }
 
 document.addEventListener('click', e => {
-  if (e.target.closest('#ncBell')) { e.preventDefault(); ncOpen(); return; }
+  if (e.target.closest('#ncBell, #ncNav')) { e.preventDefault(); ncOpen(); return; }
   if (e.target.closest('[data-ncclose]')) { ncClose(); return; }
   if (e.target.closest('[data-ncall]')) { ncRead([], true); return; }
   const f = e.target.closest('[data-ncf]'); if (f) { nc.filter = f.dataset.ncf; ncPaint(); return; }

@@ -171,5 +171,19 @@ t('стара перевірена домашка потрапляє в істо
   ok(items.length === 1 && /8 з 10/.test(items[0].title) && /Стратегія/.test(items[0].body), JSON.stringify(items));
 });
 
+t('перше відкриття «Сповіщень» підтягує вже наявне: домашки, заявки, контент', () => {
+  const g3 = create(CODE); const tk = signIn(g3);
+  g3.post({ action: 'lead', name: 'Марта', email: 'm@example.com', phone: '+380501110000', website: '' });
+  g3.hooks.reply = url => /academy\/index\.json/.test(url) ? { lessons: [{ id: 'a001', title: 'Стратегія' }] } : /feedback\/index\.json/.test(url) ? { items: [{ lesson: 'a001', date: '2026-12-03', grade: '8 з 10' }] }
+    : /manifest\.json/.test(url) ? { items: [{ id: 'p1', title: 'Хто ми', kind: 'carousel', media: [] }, { id: 'p2', title: 'Сторіс', kind: 'stories', media: [] }] } : null;
+  const r = g3.post({ action: 'notifs', token: tk });
+  ok(r.items.some(x => /Домашку перевірено · 8 з 10/.test(x.title) && /step=hw/.test(x.url)), 'домашка');
+  ok(r.items.some(x => /Нова заявка з сайту/.test(x.title) && /Марта/.test(x.body)), 'заявка');
+  ok(r.items.some(x => /на затвердження: 2/.test(x.title)), 'контент');
+  const n = r.items.length;
+  ok(g3.post({ action: 'notifs', token: tk }).items.length === n, 'лише один раз');
+  ok(!g3.fetches.some(f => /push\.apple|fcm/.test(f.url)), 'без push');
+});
+
 console.log(`\n${pass} пройдено, ${fail} з помилками`);
 process.exit(fail ? 1 : 0);
