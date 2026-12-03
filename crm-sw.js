@@ -22,3 +22,23 @@ self.addEventListener('fetch', e => {
     return res;
   }).catch(() => caches.match(r, { ignoreSearch: true }).then(m => m || caches.match('/admin.html'))));
 });
+
+// Push-сповіщення (як в Instagram): сервер шле зашифроване повідомлення, ми показуємо банер.
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data ? e.data.text() : '' }; }
+  const title = d.title || 'Stackup';
+  const opts = { body: d.body || '', tag: d.tag || undefined, renotify: !!d.tag, icon: '/assets/icons/crm-192.png', badge: '/assets/icons/crm-192.png',
+    timestamp: d.ts || Date.now(), data: { url: typeof d.url === 'string' && d.url.startsWith('/admin') ? d.url : '/admin.html' } };
+  e.waitUntil(self.registration.showNotification(title, opts).then(() => (self.navigator && self.navigator.setAppBadge ? self.registration.getNotifications().then(n => self.navigator.setAppBadge(n.length)).catch(() => {}) : null)));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || '/admin.html';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    if (self.navigator && self.navigator.clearAppBadge) self.navigator.clearAppBadge().catch(() => {});
+    const w = list.find(c => new URL(c.url).pathname.startsWith('/admin'));
+    if (w) { w.postMessage({ type: 'push-open', url }); return w.focus(); }
+    return self.clients.openWindow(url);
+  }));
+});

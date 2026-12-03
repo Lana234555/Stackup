@@ -220,7 +220,8 @@ function announce(fresh) {
   t.hidden = false; clearTimeout(t._h); t._h = setTimeout(() => t.hidden = true, 12000);
   chime();
   try {
-    if ('Notification' in window && Notification.permission === 'granted') {
+    // якщо на пристрої ввімкнено push (push.js), сповіщення прийде звідти, без дубля
+    if ('Notification' in window && Notification.permission === 'granted' && !(window.StackupPush && window.StackupPush.active)) {
       const n = new Notification('STACKUP. Нова заявка', { body: (x.company || x.name) + (x.type ? ' · ' + x.type : ''), tag: 'brief-' + x.id, requireInteraction: true });
       n.onclick = () => { window.focus(); openDrawer(x.id); n.close(); };
     }

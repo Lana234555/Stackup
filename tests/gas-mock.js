@@ -74,6 +74,7 @@ function create(codePath) {
       base64Encode: v => toBuf(v).toString('base64'),
       base64EncodeWebSafe: v => toBuf(v).toString('base64').replace(/\+/g, '-').replace(/\//g, '_'),
       base64Decode: s => signed(Buffer.from(s, 'base64')),
+      base64DecodeWebSafe: s => signed(Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'base64')),
       getUuid: () => crypto.randomUUID(),
       sleep: () => {},
       formatDate: (d, tz, f) => { const x = new Date(d); const p = n => String(n).padStart(2, '0'); return f.replace('yyyy', x.getUTCFullYear()).replace('yy', String(x.getUTCFullYear()).slice(2)).replace('MM', p(x.getUTCMonth() + 1)).replace('dd', p(x.getUTCDate())).replace('HH', p(x.getUTCHours())).replace('mm', p(x.getUTCMinutes())).replace('ss', p(x.getUTCSeconds())); },
@@ -84,7 +85,7 @@ function create(codePath) {
       sendEmail: (to, subject, body, opt) => { if (hooks.gmailDenied) throw new Error('no gmail'); gmail.sent.push({ to, subject, body, opt }); },
       search: q => { gmail.queries.push(q); return gmail.threads.map(t => ({ getId: () => t.id, getMessages: () => t.messages.map(m => ({ getId: () => m.id, getFrom: () => m.from, getDate: () => new Date(m.date), getSubject: () => m.subject, getPlainBody: () => m.body })) })); }
     },
-    UrlFetchApp: { fetch: (url, o) => { fetches.push({ url, o }); const r = hooks.reply && hooks.reply(url, o || {}); const code = r && r.__code || 200; return { getResponseCode: () => code, getContentText: () => JSON.stringify(r !== undefined && r !== null ? r : fetchReply(url)) }; } },
+    UrlFetchApp: { fetchAll(list) { return list.map(r => this.fetch(r.url, r)); }, fetch: (url, o) => { fetches.push({ url, o }); const r = hooks.reply && hooks.reply(url, o || {}); const code = r && r.__code || 200; return { getResponseCode: () => code, getContentText: () => JSON.stringify(r !== undefined && r !== null ? r : fetchReply(url)) }; } },
     ScriptApp: { getProjectTriggers: () => triggers.map(t => ({ getHandlerFunction: () => t.fn, _t: t })), deleteTrigger: x => { const i = triggers.indexOf(x._t); if (i >= 0) triggers.splice(i, 1); },
       newTrigger: fn => { const t = { fn }; const b = { timeBased: () => b, everyMinutes: n => { t.every = n + 'm'; return b; }, everyDays: n => { t.every = n + 'd'; return b; }, atHour: () => b, create: () => { triggers.push(t); return t; } }; return b; } },
     encodeURIComponent,

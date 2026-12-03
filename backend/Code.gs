@@ -165,6 +165,12 @@ function doPost(e) {
       case 'chat': requireSession(d); return out(chatGet(d));
       case 'chatSend': requireSession(d); return out(chatSend(d));
       case 'draft': requireSession(d); return out(chatDraft(d));
+      // push-сповіщення на телефон і комп’ютер
+      case 'pushState': requireSession(d); return out(pushStateOut());
+      case 'pushSubscribe': requireSession(d); return out(pushSubscribe(d));
+      case 'pushUnsubscribe': requireSession(d); return out(pushUnsubscribe(d));
+      case 'pushPrefs': requireSession(d); return out(pushSavePrefs(d));
+      case 'pushTest': requireSession(d); return out(pushTest(d));
       default: return out({ ok: false, error: 'unknown action' });
     }
   } catch (err) { return out({ ok: false, error: publicError(err) }); }
@@ -497,6 +503,7 @@ function connectTelegram() {
   Logger.log('Telegram підключено: ' + bot + ' → ' + (chat.username || chat.first_name || chat.id));
 }
 function telegram(html, url) {
+  try { pushFromTelegram(html, url); } catch (e) { /* push не критичний */ }
   const p = props(), token = p.getProperty('TG_TOKEN'), chat = p.getProperty('TG_CHAT');
   if (!token || !chat) return false;
   const body = { chat_id: chat, text: html, parse_mode: 'HTML', disable_web_page_preview: true };
@@ -1059,6 +1066,7 @@ function publishDue() {
   if (!lock.tryLock(5000)) return;
   try {
     props().setProperty('CONTENT_TICK', String(Date.now()));
+    try { checkAcademy(); } catch (e) { /* Академія не критична */ }
     let m;
     try { m = manifest(true); } catch (e) { return; }
     announceNewContent(m);
@@ -2015,4 +2023,324 @@ function dailyDigest() {
   if (new Date().getDay() === 1) lines.push('🧭 <b>Понеділок: розбір стратегії тижня.</b> Звіт уже в кабінеті, розділ «Стратегія». Напиши мені в чат, що відгукнулось.');
   if (!lines.length) return;
   telegram('☀️ <b>Доброго ранку, Лано!</b>\n\n' + lines.join('\n\n'), /^https:\/\//.test(adminUrl) ? adminUrl : '');
+}
+
+
+/* =====================================================================
+   PUSH-СПОВІЩЕННЯ на телефон і комп’ютер (Web Push, як в Instagram)
+   - iPhone: адмінка, додана на екран «Додому» (iOS 16.4+); Mac/Windows: Chrome, Edge, Safari, Firefox.
+   - Нічого налаштовувати не треба: ключі VAPID створюються самі при першому вмиканні
+     (Script properties VAPID_PUBLIC / VAPID_PRIVATE). Сторонніх сервісів немає.
+   - Кожне сповіщення, що йде в Telegram, приходить і push-ем (телефон + комп), плюс
+     «Домашку перевірено» і «Нові уроки» з Академії. Що надсилати — Налаштування → Сповіщення.
+   - Шифрування RFC 8291 (aes128gcm) і підпис VAPID (ES256) написані тут на чистому JS,
+     бо в Apps Script немає вбудованих P-256 і AES-GCM. Перевірено тестом tests/push.test.js.
+   ===================================================================== */
+const PUSH_MAX_DEVICES = 12;
+const PUSH_KINDS = ['leads', 'chat', 'content', 'published', 'academy', 'digest', 'system'];
+const PUSH_HOSTS = /^https:\/\/([a-z0-9-]+\.)*(push\.apple\.com|fcm\.googleapis\.com|android\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)(:443)?\//i;
+
+function pushSubs() { try { return JSON.parse(props().getProperty('PUSH_SUBS') || '[]'); } catch (e) { return []; } }
+function savePushSubs(list) { props().setProperty('PUSH_SUBS', JSON.stringify(list.slice(-PUSH_MAX_DEVICES))); }
+function pushPrefs() {
+  let p = {}; try { p = JSON.parse(props().getProperty('PUSH_PREFS') || '{}') || {}; } catch (e) { p = {}; }
+  const o = {}; PUSH_KINDS.forEach(k => { o[k] = p[k] !== false; }); return o;
+}
+function pushDevId(endpoint) { return sha('push|' + endpoint).replace(/[^A-Za-z0-9]/g, '').slice(0, 12); }
+function pushStateOut() {
+  return { ok: true, publicKey: vapidKeys().pub, prefs: pushPrefs(),
+    devices: pushSubs().map(s => ({ id: pushDevId(s.endpoint), ua: s.ua, at: s.at, last: s.last || '' })) };
+}
+function pushSubscribe(d) {
+  const s = d && d.sub || {}, keys = s.keys || {};
+  const endpoint = str(s.endpoint, 1000), p256dh = str(keys.p256dh, 200), auth = str(keys.auth, 60);
+  if (!PUSH_HOSTS.test(endpoint) || !/^[A-Za-z0-9_-]{80,100}$/.test(p256dh) || !/^[A-Za-z0-9_-]{16,30}$/.test(auth)) throw new Error('bad request');
+  return withLock(() => {
+    const list = pushSubs().filter(x => x.endpoint !== endpoint);
+    list.push({ endpoint, p256dh, auth, ua: ua(d), at: new Date().toISOString() });
+    savePushSubs(list);
+    return pushStateOut();
+  });
+}
+function pushUnsubscribe(d) {
+  const endpoint = str(d.endpoint, 1000), id = str(d.id, 20);
+  return withLock(() => { savePushSubs(pushSubs().filter(x => x.endpoint !== endpoint && pushDevId(x.endpoint) !== id)); return pushStateOut(); });
+}
+function pushSavePrefs(d) {
+  const src = d && d.prefs || {}, o = {};
+  PUSH_KINDS.forEach(k => { o[k] = src[k] !== false; });
+  props().setProperty('PUSH_PREFS', JSON.stringify(o));
+  return pushStateOut();
+}
+function pushTest(d) {
+  const endpoint = str(d.endpoint, 1000);
+  const r = pushSend({ title: '🔔 Сповіщення працюють', body: 'Так виглядатимуть нові заявки, перевірені уроки і публікації.', url: '/admin.html?s=settings', tag: 'test' }, 'test', endpoint);
+  return Object.assign(pushStateOut(), { sent: r.sent, failed: r.failed });
+}
+
+/** Надіслати push на всі пристрої (або на один endpoint). kind — тип із PUSH_KINDS (вимкнений тип не надсилається). */
+function pushSend(msg, kind, onlyEndpoint) {
+  const res = { sent: 0, failed: 0 };
+  if (kind !== 'test' && pushPrefs()[kind] === false) return res;
+  let subs = pushSubs(); if (onlyEndpoint) subs = subs.filter(s => s.endpoint === onlyEndpoint);
+  if (!subs.length) return res;
+  const payload = JSON.stringify({ title: String(msg.title || 'Stackup').slice(0, 120), body: String(msg.body || '').slice(0, 600), url: String(msg.url || '/admin.html'),
+    tag: String(msg.tag || kind || ''), kind: kind || '', ts: Date.now() });
+  const reqs = subs.map(s => {
+    const aud = s.endpoint.match(/^https:\/\/[^/]+/)[0];
+    return { url: s.endpoint, method: 'post', contentType: 'application/octet-stream', muteHttpExceptions: true, payload: wpSigned(wpEncrypt(payload, s.p256dh, s.auth)),
+      headers: { TTL: '86400', Urgency: 'high', 'Content-Encoding': 'aes128gcm', Authorization: vapidAuth(aud) } };
+  });
+  let out; try { out = UrlFetchApp.fetchAll(reqs); } catch (e) { out = reqs.map(r => { try { return UrlFetchApp.fetch(r.url, r); } catch (er) { return null; } }); }
+  const gone = [], nowIso = new Date().toISOString();
+  out.forEach((r, i) => {
+    const code = r ? r.getResponseCode() : 0;
+    if (code >= 200 && code < 300) { res.sent++; subs[i].last = nowIso; return; }
+    res.failed++;
+    if (code === 404 || code === 410) gone.push(subs[i].endpoint); // пристрій відписався
+    if (code === 403) { try { cache().remove('VAPID_JWT:' + subs[i].endpoint.match(/^https:\/\/[^/]+/)[0]); } catch (e) {} }
+    try { audit('push-fail', code + ' ' + subs[i].endpoint.slice(0, 60) + ' ' + (r ? String(r.getContentText()).slice(0, 120) : '')); } catch (e) {}
+  });
+  try {
+    withLock(() => {
+      const last = {}; subs.forEach(s => { if (s.last) last[s.endpoint] = s.last; });
+      savePushSubs(pushSubs().filter(s => gone.indexOf(s.endpoint) < 0).map(s => last[s.endpoint] ? Object.assign(s, { last: last[s.endpoint] }) : s));
+    });
+  } catch (e) { /* не критично */ }
+  return res;
+}
+
+/** Те саме повідомлення, що пішло в Telegram, — у push: перший рядок = заголовок, решта = текст. */
+function pushFromTelegram(html, url) {
+  const text = String(html || '').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  const lines = text.split('\n').map(s => s.trim()).filter(Boolean);
+  if (!lines.length) return;
+  let first = lines[0];
+  const cut = lines.length === 1 ? first.indexOf(': ') : -1; // «📣 Опубліковано в Instagram: Назва» → заголовок і текст
+  if (cut > 0) { lines.push(first.slice(cut + 2)); first = first.slice(0, cut); }
+  const kind = /^(🔥|🟢)/.test(first) ? 'leads' : /^(💬|🔑)/.test(first) ? 'chat' : /^(🆕|✱)/.test(first) ? 'content'
+    : /^(📣|❌)/.test(first) ? 'published' : /^☀/.test(first) ? 'digest' : /^(📚|🎓|✅ Домашк)/.test(first) ? 'academy' : 'system';
+  const tag = kind === 'chat' || kind === 'leads' ? kind + '-' + Date.now() : kind;
+  pushSend({ title: first.slice(0, 120), body: lines.slice(1).join('\n'), url: pushUrl(url, kind), tag }, kind);
+}
+/** Куди відкривати при натисканні: посилання в кабінет лишаємо, решту (Instagram тощо) ведемо в потрібний розділ. */
+function pushUrl(url, kind) {
+  const m = String(url || '').match(/^https:\/\/[^/]+(\/admin(?:\.html)?[^\s]*)$/);
+  if (m) return m[1];
+  return '/admin.html' + ({ content: '?s=content', published: '?s=content', chat: '?s=chats', leads: '?s=leads', academy: '?s=strategy' }[kind] || '');
+}
+
+/** Академія: нові уроки і перевірена домашка (content/academy/feedback/index.json). Запускається з publishDue кожні 10 хв. */
+function checkAcademy() {
+  const p = props(), base = contentBase() + 'academy/', t = '?t=' + Date.now();
+  const getJson = u => { const r = UrlFetchApp.fetch(u, { muteHttpExceptions: true }); return r.getResponseCode() === 200 ? JSON.parse(r.getContentText()) : null; };
+  let idx = null, fb = null;
+  try { idx = getJson(base + 'index.json' + t); } catch (e) { idx = null; }
+  try { fb = getJson(base + 'feedback/index.json' + t); } catch (e) { fb = null; }
+  let known; try { known = JSON.parse(p.getProperty('ACADEMY_KNOWN') || 'null'); } catch (e) { known = null; }
+  const first = !known; known = known || { lessons: [], feedback: [] };
+  const titles = {}; ((idx && idx.lessons) || []).forEach(l => { titles[l.id] = l.title; });
+  if (idx && Array.isArray(idx.lessons)) {
+    const ids = idx.lessons.map(l => String(l.id));
+    const fresh = idx.lessons.filter(l => known.lessons.indexOf(String(l.id)) < 0);
+    if (!first && fresh.length) pushSend({ title: fresh.length === 1 ? '📚 Новий урок в Академії' : '📚 Нові уроки в Академії: ' + fresh.length,
+      body: fresh.slice(0, 4).map(l => '• ' + String(l.title || l.id).slice(0, 90)).join('\n'), url: '/admin.html?s=strategy&lesson=' + encodeURIComponent(fresh[0].id), tag: 'academy-lessons' }, 'academy');
+    known.lessons = ids.slice(-400);
+  }
+  if (fb && Array.isArray(fb.items)) {
+    const keyOf = x => String(x.lesson) + '@' + String(x.date || '');
+    const fresh = fb.items.filter(x => x && x.lesson && known.feedback.indexOf(keyOf(x)) < 0);
+    if (!first) fresh.slice(0, 3).forEach(x => pushSend({ title: '✅ Домашку перевірено' + (x.grade ? ' · ' + String(x.grade).slice(0, 20) : ''),
+      body: String(titles[x.lesson] || x.title || x.lesson).slice(0, 120) + (x.note ? '\n' + String(x.note).slice(0, 200) : '\nВідкрий урок, щоб побачити відгук викладача.'),
+      url: '/admin.html?s=strategy&lesson=' + encodeURIComponent(x.lesson), tag: 'academy-fb-' + x.lesson }, 'academy'));
+    known.feedback = fb.items.map(keyOf).slice(-400);
+  }
+  p.setProperty('ACADEMY_KNOWN', JSON.stringify(known));
+}
+
+/* ---------- VAPID: ключі і підпис ES256 ---------- */
+function vapidKeys() {
+  const p = props();
+  let pub = p.getProperty('VAPID_PUBLIC'), priv = p.getProperty('VAPID_PRIVATE');
+  if (!pub || !priv) {
+    withLock(() => {
+      pub = p.getProperty('VAPID_PUBLIC'); priv = p.getProperty('VAPID_PRIVATE');
+      if (pub && priv) return;
+      const k = ecKeyPair();
+      pub = wpB64(k.pub); priv = wpB64(k.priv);
+      p.setProperties({ VAPID_PUBLIC: pub, VAPID_PRIVATE: priv });
+    });
+  }
+  return { pub, priv };
+}
+function vapidAuth(aud) {
+  const c = cache(), key = 'VAPID_JWT:' + aud, hit = c.get(key);
+  if (hit) return hit;
+  const k = vapidKeys();
+  const enc = o => wpB64(wpUtf8(JSON.stringify(o)));
+  const unsigned = enc({ typ: 'JWT', alg: 'ES256' }) + '.' + enc({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'https://stackup.studio' });
+  const sig = ecSign(wpUtf8(unsigned), wpUnB64(k.priv));
+  const v = 'vapid t=' + unsigned + '.' + wpB64(sig) + ', k=' + k.pub;
+  c.put(key, v, 6 * 3600);
+  return v;
+}
+
+/* ---------- RFC 8291: шифрування повідомлення (aes128gcm) ---------- */
+function wpEncrypt(text, p256dhB64, authB64) {
+  const uaPub = wpUnB64(p256dhB64), authSecret = wpUnB64(authB64);
+  if (uaPub.length !== 65 || uaPub[0] !== 4) throw new Error('bad request');
+  const eph = ecKeyPair();
+  const shared = ecdh(eph.priv, uaPub);
+  const prkKey = wpHmac(authSecret, shared);
+  const ikm = wpHmac(prkKey, wpUtf8('WebPush: info').concat([0], uaPub, eph.pub, [1]));
+  const salt = wpRandom(16);
+  const prk = wpHmac(salt, ikm);
+  const cek = wpHmac(prk, wpUtf8('Content-Encoding: aes128gcm').concat([0, 1])).slice(0, 16);
+  const nonce = wpHmac(prk, wpUtf8('Content-Encoding: nonce').concat([0, 1])).slice(0, 12);
+  const body = aesGcmEncrypt(cek, nonce, wpUtf8(text).concat([2]));
+  return salt.concat([0, 0, 16, 0], [65], eph.pub, body); // rs = 4096
+}
+
+/* ---------- байти ---------- */
+function wpU(a) { return Array.prototype.map.call(a, x => x & 255); }
+function wpSigned(a) { return a.map(x => (x > 127 ? x - 256 : x)); }
+function wpUtf8(s) { return wpU(Utilities.newBlob(String(s)).getBytes()); }
+function wpB64(a) { return Utilities.base64EncodeWebSafe(wpSigned(a)).replace(/=+$/, ''); }
+function wpUnB64(s) { s = String(s).replace(/=+$/, ''); return wpU(Utilities.base64DecodeWebSafe(s + '===='.slice(0, (4 - s.length % 4) % 4))); }
+function wpHmac(key, msg) { return wpU(Utilities.computeHmacSha256Signature(wpSigned(msg), wpSigned(key))); }
+function wpSha(msg) { return wpU(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, wpSigned(msg))); }
+function wpRandom(n) {
+  let out = [];
+  while (out.length < n) out = out.concat(wpSha(wpUtf8(Utilities.getUuid() + Utilities.getUuid() + Date.now() + Math.random() + out.length)));
+  return out.slice(0, n);
+}
+function wpToBig(a) { let h = '0x'; a.forEach(x => { h += (x < 16 ? '0' : '') + x.toString(16); }); return BigInt(a.length ? h : '0'); }
+function wpFromBig(v, len) { let h = v.toString(16); while (h.length < len * 2) h = '0' + h; const o = []; for (let i = 0; i < len * 2; i += 2) o.push(parseInt(h.slice(i, i + 2), 16)); return o; }
+
+/* ---------- еліптична крива P-256 ---------- */
+const EC = (() => {
+  const B = BigInt;
+  return { p: B('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff'), n: B('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551'),
+    b: B('0x5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b'),
+    G: [B('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'), B('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5')],
+    Z: B(0), O: B(1), T: B(2), H: B(3) };
+})();
+function ecMod(a, m) { const r = a % m; return r < EC.Z ? r + m : r; }
+function ecInv(a, m) {
+  let lm = EC.O, hm = EC.Z, low = ecMod(a, m), high = m;
+  while (low > EC.O) { const r = high / low; const nm = hm - lm * r, nw = high - low * r; hm = lm; high = low; lm = nm; low = nw; }
+  return ecMod(lm, m);
+}
+// точки в координатах Якобі [X, Y, Z]; null = нескінченність
+function ecDouble(P) {
+  if (!P || P[1] === EC.Z) return null;
+  const p = EC.p, X = P[0], Y = P[1], Zz = P[2], four = BigInt(4), eight = BigInt(8);
+  const YY = Y * Y % p, S = four * X % p * YY % p, Z2 = Zz * Zz % p;
+  const M = EC.H * ecMod((X - Z2) * (X + Z2), p) % p;
+  const X3 = ecMod(M * M - EC.T * S, p);
+  const Y3 = ecMod(M * (S - X3) - eight * (YY * YY % p), p);
+  const Z3 = EC.T * Y % p * Zz % p;
+  return [X3, Y3, Z3];
+}
+function ecAdd(P, Q) {
+  if (!P) return Q; if (!Q) return P;
+  const p = EC.p;
+  const Z1Z1 = P[2] * P[2] % p, Z2Z2 = Q[2] * Q[2] % p;
+  const U1 = P[0] * Z2Z2 % p, U2 = Q[0] * Z1Z1 % p;
+  const S1 = P[1] * Q[2] % p * Z2Z2 % p, S2 = Q[1] * P[2] % p * Z1Z1 % p;
+  if (U1 === U2) return S1 === S2 ? ecDouble(P) : null;
+  const H = ecMod(U2 - U1, p), R = ecMod(S2 - S1, p);
+  const HH = H * H % p, HHH = H * HH % p, V = U1 * HH % p;
+  const X3 = ecMod(R * R - HHH - EC.T * V, p);
+  const Y3 = ecMod(R * (V - X3) - S1 * HHH, p);
+  const Z3 = P[2] * Q[2] % p * H % p;
+  return [X3, Y3, Z3];
+}
+function ecMul(k, A) {
+  let R = null, P = [A[0], A[1], EC.O];
+  const bits = k.toString(2);
+  for (let i = 0; i < bits.length; i++) { R = ecDouble(R); if (bits[i] === '1') R = ecAdd(R, P); }
+  if (!R) throw new Error('ec infinity');
+  const zi = ecInv(R[2], EC.p), zi2 = zi * zi % EC.p;
+  return [R[0] * zi2 % EC.p, R[1] * zi2 % EC.p * zi % EC.p];
+}
+function ecOnCurve(x, y) { const p = EC.p; return ecMod(y * y - (x * x % p * x - EC.H * x + EC.b), p) === EC.Z; }
+function ecScalar() { return ecMod(wpToBig(wpRandom(40)), EC.n - EC.O) + EC.O; }
+function ecKeyPair() {
+  const d = ecScalar(), P = ecMul(d, EC.G);
+  return { priv: wpFromBig(d, 32), pub: [4].concat(wpFromBig(P[0], 32), wpFromBig(P[1], 32)) };
+}
+function ecdh(privBytes, pubBytes) {
+  const x = wpToBig(pubBytes.slice(1, 33)), y = wpToBig(pubBytes.slice(33, 65));
+  if (!ecOnCurve(x, y)) throw new Error('bad request');
+  return wpFromBig(ecMul(wpToBig(privBytes), [x, y])[0], 32);
+}
+function ecSign(msg, privBytes) {
+  const n = EC.n, d = wpToBig(privBytes), h = ecMod(wpToBig(wpSha(msg)), n);
+  for (;;) {
+    const k = ecScalar(), r = ecMod(ecMul(k, EC.G)[0], n);
+    if (r === EC.Z) continue;
+    const s = ecInv(k, n) * ecMod(h + r * d, n) % n;
+    if (s === EC.Z) continue;
+    return wpFromBig(r, 32).concat(wpFromBig(s, 32));
+  }
+}
+
+/* ---------- AES-128-GCM (лише шифрування) ---------- */
+const AES = (() => {
+  const sbox = [], x2 = a => ((a << 1) ^ (a & 0x80 ? 0x1b : 0)) & 255;
+  let p = 1, q = 1;
+  do {
+    p = p ^ x2(p);
+    q ^= q << 1; q ^= q << 2; q ^= q << 4; q &= 255; if (q & 0x80) q ^= 0x09;
+    const r = q ^ ((q << 1) | (q >> 7)) & 255 ^ ((q << 2) | (q >> 6)) & 255 ^ ((q << 3) | (q >> 5)) & 255 ^ ((q << 4) | (q >> 4)) & 255;
+    sbox[p] = (r ^ 0x63) & 255;
+  } while (p !== 1);
+  sbox[0] = 0x63;
+  return { sbox, x2 };
+})();
+function aesExpand(key) {
+  const w = key.slice(), S = AES.sbox; let rc = 1;
+  for (let i = 16; i < 176; i += 4) {
+    let t = w.slice(i - 4, i);
+    if (i % 16 === 0) { t = [S[t[1]] ^ rc, S[t[2]], S[t[3]], S[t[0]]]; rc = AES.x2(rc); }
+    for (let j = 0; j < 4; j++) w[i + j] = w[i - 16 + j] ^ t[j];
+  }
+  return w;
+}
+function aesBlock(w, inp) {
+  const S = AES.sbox, x2 = AES.x2;
+  let s = inp.map((b, i) => b ^ w[i]);
+  for (let r = 1; r <= 10; r++) {
+    const t = new Array(16);
+    for (let c = 0; c < 4; c++) for (let row = 0; row < 4; row++) t[c * 4 + row] = S[s[((c + row) % 4) * 4 + row]]; // SubBytes + ShiftRows
+    if (r < 10) for (let c = 0; c < 4; c++) { // MixColumns
+      const a0 = t[c * 4], a1 = t[c * 4 + 1], a2 = t[c * 4 + 2], a3 = t[c * 4 + 3];
+      t[c * 4] = x2(a0) ^ x2(a1) ^ a1 ^ a2 ^ a3; t[c * 4 + 1] = a0 ^ x2(a1) ^ x2(a2) ^ a2 ^ a3;
+      t[c * 4 + 2] = a0 ^ a1 ^ x2(a2) ^ x2(a3) ^ a3; t[c * 4 + 3] = x2(a0) ^ a0 ^ a1 ^ a2 ^ x2(a3);
+    }
+    s = t.map((b, i) => b ^ w[r * 16 + i]);
+  }
+  return s;
+}
+function gfMul(X, Y) {
+  const R = BigInt('0xe1000000000000000000000000000000'); let Z = EC.Z, V = Y;
+  for (let i = 127; i >= 0; i--) {
+    if ((X >> BigInt(i)) & EC.O) Z ^= V;
+    V = (V & EC.O) ? (V >> EC.O) ^ R : V >> EC.O;
+  }
+  return Z;
+}
+function aesGcmEncrypt(key, iv, plain) {
+  const w = aesExpand(key), H = wpToBig(aesBlock(w, new Array(16).fill(0)));
+  const j0 = iv.concat([0, 0, 0, 1]), out = [];
+  for (let i = 0, ctr = 2; i < plain.length; i += 16, ctr++) {
+    const ks = aesBlock(w, iv.concat([(ctr >>> 24) & 255, (ctr >>> 16) & 255, (ctr >>> 8) & 255, ctr & 255]));
+    plain.slice(i, i + 16).forEach((b, j) => out.push(b ^ ks[j]));
+  }
+  let g = EC.Z;
+  for (let i = 0; i < out.length; i += 16) { const blk = out.slice(i, i + 16); while (blk.length < 16) blk.push(0); g = gfMul(g ^ wpToBig(blk), H); }
+  g = gfMul(g ^ BigInt(out.length * 8), H); // довжина AAD = 0, довжина шифротексту в бітах
+  const ek = aesBlock(w, j0), tag = wpFromBig(g, 16).map((b, i) => b ^ ek[i]);
+  return out.concat(tag);
 }
