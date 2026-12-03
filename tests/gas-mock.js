@@ -47,7 +47,7 @@ function create(codePath) {
   function sheetApi(name) {
     const rows = sheets[name];
     return {
-      setName() {}, setFrozenRows() {}, deleteRow: i => rows.splice(i - 1, 1), getLastColumn: () => rows.length ? rows[0].length : 0,
+      setName() {}, setFrozenRows() {}, deleteRow: i => rows.splice(i - 1, 1), deleteRows: (i, n) => rows.splice(i - 1, n), getLastRow: () => rows.length, getLastColumn: () => rows.length ? rows[0].length : 0,
       appendRow: r => rows.push(r.map(v => (typeof v === 'string' && v[0] === "'") ? { text: v.slice(1) } : v)),
       getDataRange: () => ({ getValues: () => rows.map(r => r.map(v => v && v.text != null ? v.text : (typeof v === 'string' && /^=/.test(v) ? '#FORMULA:' + v : v))) }),
       getRange: (r, c) => ({ setValue: v => { rows[r - 1][c - 1] = (typeof v === 'string' && v[0] === "'") ? { text: v.slice(1) } : v; }, setValues(v) { rows[r - 1] = v[0].slice(); return this; }, setFontWeight() { return this; } }),

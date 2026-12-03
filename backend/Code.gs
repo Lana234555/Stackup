@@ -171,6 +171,8 @@ function doPost(e) {
       case 'pushUnsubscribe': requireSession(d); return out(pushUnsubscribe(d));
       case 'pushPrefs': requireSession(d); return out(pushSavePrefs(d));
       case 'pushTest': requireSession(d); return out(pushTest(d));
+      case 'notifs': requireSession(d); return out(notifsList());
+      case 'notifsRead': requireSession(d); return out(notifsRead(d));
       default: return out({ ok: false, error: 'unknown action' });
     }
   } catch (err) { return out({ ok: false, error: publicError(err) }); }
@@ -2081,6 +2083,7 @@ function pushTest(d) {
 /** Надіслати push на всі пристрої (або на один endpoint). kind — тип із PUSH_KINDS (вимкнений тип не надсилається). */
 function pushSend(msg, kind, onlyEndpoint) {
   const res = { sent: 0, failed: 0 };
+  if (kind !== 'test' && !msg.noLog) { try { notifLog(msg, kind); } catch (e) { /* історія не критична */ } }
   if (kind !== 'test' && pushPrefs()[kind] === false) return res;
   let subs = pushSubs(); if (onlyEndpoint) subs = subs.filter(s => s.endpoint === onlyEndpoint);
   if (!subs.length) return res;
@@ -2147,12 +2150,17 @@ function checkAcademy() {
       body: fresh.slice(0, 4).map(l => '• ' + String(l.title || l.id).slice(0, 90)).join('\n'), url: '/admin.html?s=strategy&lesson=' + encodeURIComponent(fresh[0].id), tag: 'academy-lessons' }, 'academy');
     known.lessons = ids.slice(-400);
   }
+  if (fb && Array.isArray(fb.items) && !p.getProperty('NOTIF_BACKFILL')) { // перевірені раніше домашки — у сторінку «Сповіщення», без push
+    fb.items.filter(x => x && x.lesson).forEach(x => { try { notifLog({ title: '✅ Домашку перевірено' + (x.grade ? ' · ' + String(x.grade).slice(0, 20) : ''), body: String(titles[x.lesson] || x.lesson).slice(0, 120),
+      url: '/admin.html?s=strategy&lesson=' + encodeURIComponent(x.lesson) + '&step=hw', at: x.date ? new Date(x.date + 'T12:00:00Z').toISOString() : '' }, 'academy'); } catch (e) {} });
+    p.setProperty('NOTIF_BACKFILL', '1');
+  }
   if (fb && Array.isArray(fb.items)) {
     const keyOf = x => String(x.lesson) + '@' + String(x.date || '');
     const fresh = fb.items.filter(x => x && x.lesson && known.feedback.indexOf(keyOf(x)) < 0);
     if (!first) fresh.slice(0, 3).forEach(x => pushSend({ title: '✅ Домашку перевірено' + (x.grade ? ' · ' + String(x.grade).slice(0, 20) : ''),
       body: String(titles[x.lesson] || x.title || x.lesson).slice(0, 120) + (x.note ? '\n' + String(x.note).slice(0, 200) : '\nВідкрий урок, щоб побачити відгук викладача.'),
-      url: '/admin.html?s=strategy&lesson=' + encodeURIComponent(x.lesson), tag: 'academy-fb-' + x.lesson }, 'academy'));
+      url: '/admin.html?s=strategy&lesson=' + encodeURIComponent(x.lesson) + '&step=hw', tag: 'academy-fb-' + x.lesson }, 'academy'));
     known.feedback = fb.items.map(keyOf).slice(-400);
   }
   p.setProperty('ACADEMY_KNOWN', JSON.stringify(known));
@@ -2343,4 +2351,33 @@ function aesGcmEncrypt(key, iv, plain) {
   g = gfMul(g ^ BigInt(out.length * 8), H); // довжина AAD = 0, довжина шифротексту в бітах
   const ek = aesBlock(w, j0), tag = wpFromBig(g, 16).map((b, i) => b ^ ek[i]);
   return out.concat(tag);
+}
+
+/* ---------- Сторінка «Сповіщення» в адмінці: історія всіх сповіщень (аркуш «Сповіщення») ---------- */
+const NOTIF_SHEET = 'Сповіщення';
+const NCOLS = ['id', 'at', 'kind', 'title', 'body', 'url', 'read'];
+const NOTIF_KEEP = 300;
+function notifLog(msg, kind) {
+  const sh = tableSheet(NOTIF_SHEET, NCOLS);
+  const row = { id: 'n' + Date.now().toString(36) + randomToken().slice(0, 4).replace(/[^A-Za-z0-9]/g, 'x'), at: msg.at || new Date().toISOString(), kind: kind || 'system',
+    title: str(msg.title, 160), body: str(String(msg.body || '').replace(/\n/g, ' ¶ '), 700), url: str(msg.url, 300), read: '' };
+  sh.appendRow(NCOLS.map(k => cell(row[k])));
+  const extra = sh.getLastRow() - 1 - NOTIF_KEEP;
+  if (extra > 50) sh.deleteRows(2, extra);
+}
+function notifsList() {
+  let rows = []; try { rows = tableRows(NOTIF_SHEET, NCOLS); } catch (e) { rows = []; }
+  const items = rows.map(r => ({ id: String(r.obj.id), at: String(r.obj.at), kind: String(r.obj.kind), title: String(uncell(r.obj.title) || ''), body: String(uncell(r.obj.body) || '').replace(/ ¶ /g, '\n'),
+    url: String(r.obj.url || ''), read: !!r.obj.read })).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 150);
+  return { ok: true, items, unread: items.filter(x => !x.read).length };
+}
+function notifsRead(d) {
+  const all = d.all === true, ids = Array.isArray(d.ids) ? d.ids.map(x => String(x).slice(0, 40)) : [];
+  if (!all && !ids.length) throw new Error('no ids');
+  withLock(() => {
+    let rows = []; try { rows = tableRows(NOTIF_SHEET, NCOLS); } catch (e) { rows = []; }
+    const sh = tableSheet(NOTIF_SHEET, NCOLS), col = NCOLS.indexOf('read') + 1, stamp = new Date().toISOString();
+    rows.forEach(r => { if (!r.obj.read && (all || ids.indexOf(String(r.obj.id)) >= 0)) sh.getRange(r.row, col).setValue(stamp); });
+  });
+  return notifsList();
 }

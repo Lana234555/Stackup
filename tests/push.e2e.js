@@ -58,6 +58,34 @@ const ok = (c, m) => { if (!c) throw new Error(m || 'assertion failed'); };
     ok(JSON.parse(g.props.PUSH_PREFS).digest === false);
   });
   await page.screenshot({ path: path.join(SHOTS, 'push-panel.png') });
+  await t('дзвіночок з лічильником і сторінка «Сповіщення»', async () => {
+    const h = n => new Date(Date.now() - n * 36e5).toISOString();
+    g.ctx.notifLog({ title: '📣 Опубліковано в Instagram', body: 'Сторіс «Хто ми»', url: '/admin.html?s=content', at: h(26) }, 'published');
+    g.ctx.notifLog({ title: '🔥 Нова заявка з сайту', body: '👤 Олена\n✉️ o@example.com', url: '/admin.html?s=leads', at: h(2) }, 'leads');
+    g.ctx.notifLog({ title: '✅ Домашку перевірено · 8 з 10', body: 'Що таке стратегія насправді', url: '/admin.html?s=strategy&lesson=a001&step=hw', at: h(0.1) }, 'academy');
+    await page.evaluate(() => window.StackupNotifs.reload());
+    await page.waitForFunction(() => document.querySelector('#ncBell em') && document.querySelector('#ncBell em').textContent === '3');
+    await page.click('#ncBell');
+    await page.waitForSelector('#ncPanel .nc-item.unread');
+    ok((await page.$$('#ncPanel .nc-item')).length === 3, 'items');
+    await page.waitForTimeout(500);
+  });
+  await page.screenshot({ path: path.join(SHOTS, 'nc-mobile.png') });
+  await t('клік на «Домашку перевірено» відкриває урок і знімає позначку', async () => {
+    await page.click('#ncPanel .nc-item:has-text("Домашку перевірено")');
+    await page.waitForFunction(() => document.querySelector('#ncBell em').textContent === '2', null, { timeout: 8000 });
+    await page.waitForFunction(() => { const s = document.querySelector('#acBox [data-acstep="hw"]'); return s && s.getAttribute('aria-selected') === 'true'; }, null, { timeout: 10000 });
+  });
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: path.join(SHOTS, 'nc-lesson.png') });
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.click('#ncBell'); await page.waitForSelector('#ncPanel .nc-item'); await page.waitForTimeout(500);
+  await page.screenshot({ path: path.join(SHOTS, 'nc-desktop.png') });
+  await t('прочитати все', async () => {
+    await page.click('[data-ncall]');
+    await page.waitForFunction(() => document.querySelector('#ncBell em').hidden);
+  });
   await t('без помилок JS', async () => ok(!errors.length, errors.join('; ')));
   await browser.close();
   console.log(results.join('\n')); console.log(fails ? `\n${fails} з помилками` : '\nУсе пройдено');

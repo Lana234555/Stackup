@@ -107,7 +107,7 @@ function dict(words) {
 }
 
 /* ---------- урок ---------- */
-async function openLesson(id) {
+async function openLesson(id, startStep) {
   const l = await lesson(id); if (!l) { ctx.toast && ctx.toast('<span class="mono">АКАДЕМІЯ</span> <b>Урок не знайдено.</b>'); return; }
   if (!(id in feedback)) feedback[id] = await get('feedback/' + id + '.json').catch(() => null);
   open = l; sl = 0; revealed = {}; exam = null;
@@ -115,10 +115,12 @@ async function openLesson(id) {
   if (fbk && fbk.answers && typeof fbk.answers === 'object' && !Object.values(saved).some(v => String(v || '').trim())) store.set('stackup-ac-hw-' + id, Object.assign({}, fbk.answers));
   const p = prog()[id] || {};
   step = p.prep ? (p.slides ? (p.quiz != null ? 'hw' : 'quiz') : 'slides') : 'prep';
+  if (startStep && STEPS.some(([k]) => k === startStep)) step = startStep; // зі сповіщення «Домашку перевірено» → одразу відгук
   let box = $('#acBox');
   if (!box) { box = document.createElement('div'); box.id = 'acBox'; box.className = 'ac-box'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); document.body.appendChild(box); }
   box.hidden = false; document.documentElement.classList.add('noscroll');
   drawLesson();
+  if (startStep === 'hw') setTimeout(() => { const f = box.querySelector('.ac-fb'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 250);
 }
 function closeLesson() { stopRec(); const b = $('#acBox'); if (b) { b.hidden = true; b.innerHTML = ''; } open = null; exam = null; document.documentElement.classList.remove('noscroll'); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); render(); }
 function drawLesson() {

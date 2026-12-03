@@ -134,7 +134,8 @@ document.addEventListener('click', e => {
 // натискання на сповіщення, коли адмінка вже відкрита: сервіс-воркер просить перейти за посиланням
 if (supported) navigator.serviceWorker.addEventListener('message', e => {
   const d = e.data || {};
-  if (d.type === 'push-open' && typeof d.url === 'string' && d.url.startsWith('/admin')) location.assign(d.url);
+  if (d.type === 'push-new') { ncLoad(); return; }
+  if (d.type === 'push-open' && typeof d.url === 'string' && d.url.startsWith('/admin')) { go(d.url); ncLoad(); }
 });
 
 function init() {
@@ -143,11 +144,136 @@ function init() {
   bell();
   // після входу: тихо перевірити підписку (щоб 🔔 і «цей пристрій» були правдиві)
   const wait = setInterval(() => { if (C() && document.getElementById('app') && !document.getElementById('app').hidden) { clearInterval(wait); if (!loaded) load(); } }, 1500);
-  // глибоке посилання на урок зі сповіщення «Домашку перевірено»
+  // глибоке посилання зі сповіщення («Домашку перевірено» → одразу урок)
   const lesson = new URLSearchParams(location.search).get('lesson');
-  if (lesson && /^a\d{3}$/.test(lesson)) { const t = setInterval(() => { if (window.StackupAcademy && document.getElementById('academy')) { clearInterval(t); try { window.StackupAcademy.open(lesson); } catch (e) {} } else { const b = document.querySelector('#secStrategy [data-stab="learn"]'); if (b) b.click(); } }, 700); setTimeout(() => clearInterval(t), 20000); }
+  if (lesson && /^a\d{3}$/.test(lesson)) { const w = setInterval(() => { if (loggedIn()) { clearInterval(w); setTimeout(() => openLesson(lesson, new URLSearchParams(location.search).get('step') || ''), 600); } }, 500); setTimeout(() => clearInterval(w), 30000); }
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 
+
+/* ---------- Дзвіночок і сторінка «Сповіщення» (історія, як в Instagram) ---------- */
+const ICON = { leads: '🔥', chat: '💬', content: '🆕', published: '📣', academy: '🎓', digest: '☀️', system: '⚙' };
+const KIND_NAME = { leads: 'Заявки', chat: 'Повідомлення', content: 'Контент', published: 'Публікації', academy: 'Академія', digest: 'Дайджест', system: 'Система' };
+let nc = { items: [], unread: 0, loaded: false, open: false, filter: 'all', err: '' }, ncTimer = null;
+const loggedIn = () => { const a = document.getElementById('app'); return C() && a && !a.hidden; };
+async function ncLoad() {
+  if (!loggedIn()) return;
+  if (C().demo) { nc.items = ncDemo(); nc.unread = nc.items.filter(x => !x.read).length; nc.loaded = true; ncPaint(); return; }
+  try { const r = await C().call({ action: 'notifs' }); nc.items = r.items || []; nc.unread = r.unread || 0; nc.err = ''; }
+  catch (e) { nc.err = e.message === 'unknown action' ? 'Встав новий Code.gs і зроби нову версію розгортання, тоді тут з’явиться історія.' : ''; }
+  nc.loaded = true; ncPaint();
+}
+function ncDemo() {
+  const h = n => new Date(Date.now() - n * 36e5).toISOString();
+  return [
+    { id: 'd1', at: h(0.2), kind: 'academy', title: '✅ Домашку перевірено · 8 з 10', body: 'Що таке стратегія насправді', url: '/admin.html?s=strategy&lesson=a001', read: false },
+    { id: 'd2', at: h(1), kind: 'leads', title: '🔥 Нова заявка з сайту', body: '👤 Олена\n✉️ o@example.com', url: '/admin.html?s=leads', read: false },
+    { id: 'd3', at: h(5), kind: 'published', title: '📣 Опубліковано в Instagram', body: 'Сторіс «Хто ми»', url: '/admin.html?s=content', read: true }
+  ];
+}
+function ago(iso) {
+  const t = new Date(iso).getTime(), m = Math.round((Date.now() - t) / 6e4);
+  if (!isFinite(m)) return '';
+  if (m < 1) return 'щойно'; if (m < 60) return m + ' хв'; if (m < 24 * 60) return Math.round(m / 60) + ' год';
+  const d = new Date(t); return d.toLocaleDateString('uk-UA', { day: 'numeric', month: 'short' }) + (m < 7 * 24 * 60 ? '' : '');
+}
+function dayLabel(iso) {
+  const d = new Date(iso), today = new Date(); today.setHours(0, 0, 0, 0);
+  const diff = Math.floor((today - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
+  return diff <= 0 ? 'СЬОГОДНІ' : diff === 1 ? 'ВЧОРА' : diff < 7 ? 'ЦЬОГО ТИЖНЯ' : 'РАНІШЕ';
+}
+function ncBell() {
+  let b = document.getElementById('ncBell');
+  if (!b) {
+    const top = document.querySelector('.side-top'); if (!top) return;
+    b = document.createElement('button'); b.type = 'button'; b.id = 'ncBell'; b.className = 'nc-bell'; b.setAttribute('aria-label', 'Сповіщення');
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/></svg><em></em>';
+    const rail = top.querySelector('.rail-btn'); top.insertBefore(b, rail || null);
+  }
+  const em = b.querySelector('em'); em.textContent = nc.unread > 99 ? '99+' : nc.unread || ''; em.hidden = !nc.unread;
+  b.setAttribute('aria-label', nc.unread ? 'Сповіщення: ' + nc.unread + ' нових' : 'Сповіщення');
+  try { if (navigator.setAppBadge) nc.unread ? navigator.setAppBadge(nc.unread) : navigator.clearAppBadge(); } catch (e) {}
+}
+function ncList() {
+  const items = nc.items.filter(x => nc.filter === 'all' || (nc.filter === 'unread' ? !x.read : x.kind === nc.filter));
+  if (!nc.loaded) return '<p class="nc-empty">Завантажую…</p>';
+  if (nc.err) return `<p class="nc-empty">${esc(nc.err)}</p>`;
+  if (!items.length) return `<p class="nc-empty">${nc.filter === 'unread' ? 'Усе прочитано ✓' : 'Поки що сповіщень немає. Тут з’являться нові заявки, перевірена домашка, публікації й повідомлення.'}</p>`;
+  let last = '', html = '';
+  items.forEach(x => {
+    const d = dayLabel(x.at); if (d !== last) { html += `<p class="nc-day mono">${d}</p>`; last = d; }
+    const title = String(x.title || '').replace(/^\p{Extended_Pictographic}️?\s*/u, '');
+    html += `<button type="button" class="nc-item${x.read ? '' : ' unread'}" data-ncopen="${esc(x.id)}"><span class="nc-ic k-${esc(x.kind)}">${ICON[x.kind] || '•'}</span><span class="nc-tx"><b>${esc(title)}</b>${x.body ? `<small>${esc(String(x.body).split('\n').slice(0, 3).join(' · '))}</small>` : ''}<i class="mono">${esc(KIND_NAME[x.kind] || '')} · ${esc(ago(x.at))}</i></span>${x.read ? '' : '<span class="nc-dot" aria-label="нове"></span>'}</button>`;
+  });
+  return html;
+}
+function ncPanel() {
+  let p = document.getElementById('ncPanel');
+  if (!p) {
+    p = document.createElement('div'); p.id = 'ncPanel'; p.className = 'nc-wrap'; p.hidden = true;
+    p.innerHTML = '<div class="nc-back" data-ncclose></div><aside class="nc" role="dialog" aria-modal="true" aria-labelledby="ncTitle"></aside>';
+    document.body.appendChild(p);
+  }
+  return p;
+}
+function ncPaint() {
+  ncBell();
+  const p = document.getElementById('ncPanel'); if (!p || p.hidden) return;
+  const chips = [['all', 'Усі'], ['unread', 'Нові' + (nc.unread ? ' ' + nc.unread : '')], ['academy', 'Академія'], ['leads', 'Заявки'], ['chat', 'Повідомлення'], ['published', 'Публікації'], ['content', 'Контент']];
+  const scroll = p.querySelector('.nc-list') ? p.querySelector('.nc-list').scrollTop : 0;
+  p.querySelector('.nc').innerHTML = `<header class="nc-h"><h2 id="ncTitle">Сповіщення</h2><div><button type="button" class="nc-link mono" data-ncall${nc.unread ? '' : ' disabled'}>ПРОЧИТАТИ ВСЕ</button><button type="button" class="nc-x" data-ncclose aria-label="Закрити">×</button></div></header>
+    <nav class="nc-chips">${chips.map(([k, l]) => `<button type="button" data-ncf="${k}" aria-pressed="${nc.filter === k}">${l}</button>`).join('')}</nav>
+    <div class="nc-list">${ncList()}</div>
+    <footer class="nc-f">${sub ? '<span class="mono">🔔 PUSH НА ЦЬОМУ ПРИСТРОЇ УВІМКНЕНО</span>' : supported ? '<button type="button" class="nc-push" data-push="on">🔔 Отримувати push на цьому пристрої</button>' : ''}<button type="button" class="nc-link mono" data-ncsettings>НАЛАШТУВАННЯ</button></footer>`;
+  const l = p.querySelector('.nc-list'); if (l) l.scrollTop = scroll;
+}
+function ncOpen() {
+  const p = ncPanel(); p.hidden = false; nc.open = true; document.body.classList.add('nc-on');
+  ncPaint(); ncLoad();
+  try { if (window.StackupSound) window.StackupSound.play('open'); } catch (e) {}
+}
+function ncClose() { const p = document.getElementById('ncPanel'); if (p) p.hidden = true; nc.open = false; document.body.classList.remove('nc-on'); }
+async function ncRead(ids, all) {
+  nc.items.forEach(x => { if (all || ids.indexOf(x.id) >= 0) x.read = true; });
+  nc.unread = nc.items.filter(x => !x.read).length; ncPaint();
+  if (C().demo) return;
+  try { const r = await C().call(all ? { action: 'notifsRead', all: true } : { action: 'notifsRead', ids }); nc.items = r.items; nc.unread = r.unread; ncPaint(); } catch (e) {}
+}
+/** Перейти за посиланням сповіщення всередині адмінки, без перезавантаження. */
+function go(url) {
+  let u; try { u = new URL(url, location.origin); } catch (e) { return; }
+  if (!u.pathname.startsWith('/admin')) return;
+  const s = u.searchParams.get('s'), lesson = u.searchParams.get('lesson'), lstep = u.searchParams.get('step') || '', id = u.hash.slice(1);
+  const click = sel => { const b = document.querySelector(sel); if (b) b.click(); return !!b; };
+  if (lesson && /^a\d{3}$/.test(lesson)) { openLesson(lesson, lstep); return; }
+  if (id) { click('.side-nav [data-sec="leads"]'); setTimeout(() => { try { C().open(id); } catch (e) {} }, 150); return; }
+  if (s) click(`.side-nav [data-sec="${s}"]:not([data-stab])`) || click(`[data-sec="${s}"]`);
+}
+function openLesson(lesson, lstep) {
+  if (!document.getElementById('academy')) { const b = document.querySelector('.side-nav [data-sec="strategy"][data-stab="learn"]') || document.querySelector('[data-sec="strategy"][data-stab="learn"]'); if (b) b.click(); }
+  let n = 0; const t = setInterval(() => {
+    if (window.StackupAcademy && document.getElementById('academy')) { clearInterval(t); try { window.StackupAcademy.open(lesson, lstep); } catch (e) {} }
+    else if (++n > 30) clearInterval(t);
+  }, 300);
+}
+
+document.addEventListener('click', e => {
+  if (e.target.closest('#ncBell')) { e.preventDefault(); ncOpen(); return; }
+  if (e.target.closest('[data-ncclose]')) { ncClose(); return; }
+  if (e.target.closest('[data-ncall]')) { ncRead([], true); return; }
+  const f = e.target.closest('[data-ncf]'); if (f) { nc.filter = f.dataset.ncf; ncPaint(); return; }
+  if (e.target.closest('[data-ncsettings]')) { ncClose(); go('/admin.html?s=settings'); setTimeout(() => { const p = document.getElementById('pushPanel'); if (p) p.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 400); return; }
+  const it = e.target.closest('[data-ncopen]');
+  if (it) { const x = nc.items.find(y => y.id === it.dataset.ncopen); if (!x) return; if (!x.read) ncRead([x.id]); ncClose(); go(x.url); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && nc.open) ncClose(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) ncLoad(); });
+function ncStart() {
+  if (ncTimer) return;
+  ncLoad(); ncTimer = setInterval(() => { if (!document.hidden) ncLoad(); }, 60000);
+}
+const ncWait = setInterval(() => { if (loggedIn()) { clearInterval(ncWait); ncBell(); ncStart(); } }, 1000);
+
+window.StackupNotifs = { open: ncOpen, close: ncClose, reload: ncLoad, go };
 window.StackupPush = { get active() { return store.get(); }, enable, disable, test };
 })();
