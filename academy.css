@@ -237,3 +237,38 @@
   .sc-term>b{font-size:13cqw}.sc-term i{font-size:3.2cqw}.sc-term p{font-size:4.4cqw}.sc-term small{font-size:3.4cqw}
   .sc-qm{width:16cqw;height:16cqw;font-size:9cqw}.sc-ques p{font-size:6.6cqw}
 }
+
+/* голосова відповідь */
+.ac-field{position:relative}
+.ac-field textarea{padding-bottom:52px}
+.ac-mic{position:absolute;right:10px;bottom:10px;display:flex;align-items:center;gap:8px;padding:8px 14px 8px 10px;border-radius:30px;background:var(--tc);color:var(--dark);font-size:13px;font-weight:650}
+.ac-mic i{width:12px;height:12px;border-radius:50%;background:var(--dark);position:relative}
+.ac-mic i::after{content:'';position:absolute;inset:-5px;border-radius:50%;border:2px solid transparent}
+.ac-mic.rec{background:#ff8a7a}
+.ac-mic.rec i{background:#fff;animation:acPulse 1s ease-in-out infinite}
+.ac-mic.rec i::after{border-color:#ffffff88;animation:acRing 1.2s ease-out infinite}
+@keyframes acRing{from{transform:scale(.6);opacity:1}to{transform:scale(1.8);opacity:0}}
+
+/* відгук викладача */
+.ac-fb{margin-top:16px;border:1px solid var(--tc);border-radius:12px;padding:16px 18px;background:color-mix(in srgb,var(--tc) 8%,transparent);display:grid;gap:12px}
+.ac-fb>.mono{font-size:10px;color:var(--tc);letter-spacing:.1em}
+.ac-fb b{font-size:15px}
+.ac-fb p{margin:4px 0 0;font-size:14.5px;line-height:1.6;color:var(--soft)}
+
+/* міні-екзамени */
+.ac-exams{margin-top:14px}
+.ac-exam-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.ac-exam-g>div{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:10px;background:var(--card2);border-top:3px solid var(--tc)}
+.ac-exam-g>div>.mono{font-size:9px;color:var(--muted)}
+.ac-exam-b{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 14px;border-radius:10px;border:1px solid var(--tc);background:color-mix(in srgb,var(--tc) 10%,transparent);margin-bottom:6px}
+.ac-exam-b b{font-size:14px;font-weight:650}
+.ac-exam-b .mono{font-size:9px;color:var(--tc);flex:1;text-align:right}
+.ac-exam-b em{font-style:normal;color:var(--tc)}
+.ac-exam-off{font-size:9px;color:var(--muted);margin:0 0 8px}
+.ac-exbar{height:5px;border-radius:5px;background:var(--card2);overflow:hidden;margin-bottom:14px}.ac-exbar i{display:block;height:100%;background:var(--tc);transition:width .3s}
+.ac-from{display:block;font-size:9px;color:var(--muted);margin-bottom:4px}
+.ac-result{margin-top:18px;padding:22px;border-radius:12px;background:#ff8a7a14;border:1px solid #ff8a7a66;display:flex;flex-direction:column;gap:6px}
+.ac-result.ok{background:#99daaf14;border-color:var(--mint)}
+.ac-result b{font-size:48px;letter-spacing:-.05em;line-height:1}
+.ac-result span{font-size:16px;font-weight:600}
+.ac-result small{font-size:10px;color:var(--muted)}

@@ -15,7 +15,8 @@ const TONE = { blue: '#acd2eb', peach: '#ffc29f', rose: '#f6c6cf', mint: '#99daa
 const KIND = { watch: ['▶', 'Подивитись'], read: ['❏', 'Прочитати'], listen: ['◖', 'Послухати'] };
 const STEPS = [['prep', 'Підготовка'], ['slides', 'Презентація'], ['summary', 'Конспект'], ['words', 'Словник'], ['quiz', 'Тест'], ['hw', 'Домашка']];
 
-let cur = null, index = null, lessons = {}, loading = null, host = null, ctx = {};
+let cur = null, index = null, lessons = {}, feedback = {}, loading = null, host = null, ctx = {};
+let exam = null;
 let view = store.get('stackup-ac-view', 'lessons'), q = '';
 let open = null, step = 'slides', sl = 0, revealed = {};
 const prog = () => store.get('stackup-ac-progress', {});
@@ -54,7 +55,7 @@ function render() {
   if (!cur && !L.length) body = '<p class="empty big">Перший урок Академії зʼявиться тут найближчим часом.</p>';
   else if (view === 'program') body = renderProgram();
   else if (view === 'glossary') { body = '<div id="acGloss"><p class="empty">Збираю словник…</p></div>'; }
-  else body = (next ? hero(next) : '') + `<div class="ac-grid">${L.slice().reverse().map(card).join('')}</div>`;
+  else body = (next ? hero(next) : '') + `<div class="ac-grid">${L.map(card).join('')}</div>` + examsPanel();
   host.innerHTML = `<section class="panel ac-head"><div class="panel-h"><h2>${esc((cur && cur.title) || 'Академія')}</h2><span class="mono">${done} / ${total} ПРОЙДЕНО</span></div>
     ${cur && cur.intro ? `<p class="lib-note">${text(cur.intro)}</p>` : ''}
     <div class="ac-stats"><div><b>${L.length}</b><span>уроків відкрито</span></div><div><b>${done}</b><span>пройдено</span></div><div><b>${streak()}</b><span>днів поспіль</span></div><div><b>${mins}</b><span>хвилин навчання</span></div></div>
@@ -84,13 +85,10 @@ function card(l) {
 }
 function renderProgram() {
   const pub = Object.fromEntries(index.lessons.map(l => [l.topic, l]));
-  const start = new Date((cur.start || '2026-12-02') + 'T12:00:00').getTime();
-  const pending = cur.plan.filter(p => !pub[p.topic]);
-  const planned = Object.fromEntries(pending.map((p, k) => [p.topic, new Date(Math.max(start, Date.now()) + (k + (index.lessons.length ? 1 : 0)) * DAY).toISOString().slice(0, 10)]));
   return `<div class="ac-prog">${cur.tracks.map(t => {
     const items = cur.plan.filter(p => p.track === t.id); const d = items.filter(p => pub[p.topic] && isDone(pub[p.topic].id)).length;
-    return `<section class="panel ac-track" style="--tc:${TONE[t.tone] || TONE.stone}"><div class="panel-h"><h2>${esc(t.name)}</h2><span class="mono">${d} / ${items.length}</span></div><p class="ac-about">${text(t.about)}</p>
-      <ol>${items.map(p => { const l = pub[p.topic]; return l ? `<li class="pub${isDone(l.id) ? ' done' : ''}"><button type="button" data-aclesson="${esc(l.id)}"><b>${esc(p.title)}</b><small>${esc(p.focus)}</small></button><span class="mono">${isDone(l.id) ? '✓' : 'ВІДКРИТО'}</span></li>` : `<li><div><b>${esc(p.title)}</b><small>${esc(p.focus)}</small></div><span class="mono">${esc(fmtDay(planned[p.topic]))}</span></li>`; }).join('')}</ol></section>`;
+    return `<section class="panel ac-track" style="--tc:${TONE[t.tone] || TONE.stone}"><div class="panel-h"><h2>${esc(t.name)}</h2><span class="mono">${d} / ${items.length}</span></div><p class="ac-about">${text(t.about)}</p>${examBtn(t.id)}
+      <ol>${items.map(p => { const l = pub[p.topic]; return l ? `<li class="pub${isDone(l.id) ? ' done' : ''}"><button type="button" data-aclesson="${esc(l.id)}"><b>${esc(p.title)}</b><small>${esc(p.focus)}</small></button><span class="mono">${isDone(l.id) ? '✓' : 'ВІДКРИТО'}</span></li>` : `<li><div><b>${esc(p.title)}</b><small>${esc(p.focus)}</small></div><span class="mono">ГОТУЄТЬСЯ</span></li>`; }).join('')}</ol></section>`;
   }).join('')}</div>`;
 }
 async function glossary() {
@@ -111,7 +109,10 @@ function dict(words) {
 /* ---------- урок ---------- */
 async function openLesson(id) {
   const l = await lesson(id); if (!l) { ctx.toast && ctx.toast('<span class="mono">АКАДЕМІЯ</span> <b>Урок не знайдено.</b>'); return; }
-  open = l; sl = 0; revealed = {};
+  if (!(id in feedback)) feedback[id] = await get('feedback/' + id + '.json').catch(() => null);
+  open = l; sl = 0; revealed = {}; exam = null;
+  const fbk = feedback[id], saved = store.get('stackup-ac-hw-' + id, {});
+  if (fbk && fbk.answers && typeof fbk.answers === 'object' && !Object.values(saved).some(v => String(v || '').trim())) store.set('stackup-ac-hw-' + id, Object.assign({}, fbk.answers));
   const p = prog()[id] || {};
   step = p.prep ? (p.slides ? (p.quiz != null ? 'hw' : 'quiz') : 'slides') : 'prep';
   let box = $('#acBox');
@@ -119,7 +120,7 @@ async function openLesson(id) {
   box.hidden = false; document.documentElement.classList.add('noscroll');
   drawLesson();
 }
-function closeLesson() { const b = $('#acBox'); if (b) { b.hidden = true; b.innerHTML = ''; } open = null; document.documentElement.classList.remove('noscroll'); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); render(); }
+function closeLesson() { stopRec(); const b = $('#acBox'); if (b) { b.hidden = true; b.innerHTML = ''; } open = null; exam = null; document.documentElement.classList.remove('noscroll'); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); render(); }
 function drawLesson() {
   const l = open, box = $('#acBox'); if (!l || !box) return;
   const p = prog()[l.id] || {};
@@ -184,11 +185,92 @@ function quiz(l, p) {
 }
 function homework(l, p) {
   const H = l.homework || { tasks: [] }, ans = store.get('stackup-ac-hw-' + l.id, {});
-  return `<section class="ac-sec"><h3>Домашнє завдання <span class="mono">${esc(H.minutes || '')} ХВ</span></h3>${(H.tasks || []).map((t, i) => `<div class="ac-hw"><span class="mono">ЗАВДАННЯ ${i + 1}${t.deliverable ? ' · РЕЗУЛЬТАТ: ' + esc(t.deliverable.toUpperCase()) : ''}</span><b>${esc(t.title)}</b><p>${text(t.text)}</p><textarea data-achw="${i}" rows="4" placeholder="Твоя відповідь (зберігається автоматично)">${esc(ans[i] || '')}</textarea></div>`).join('')}
-    ${H.review ? `<p class="lib-note">${text(H.review)}</p>` : ''}
+  return `<section class="ac-sec"><h3>Домашнє завдання <span class="mono">${esc(H.minutes || '')} ХВ</span></h3>${(H.tasks || []).map((t, i) => `<div class="ac-hw"><span class="mono">ЗАВДАННЯ ${i + 1}${t.deliverable ? ' · РЕЗУЛЬТАТ: ' + esc(t.deliverable.toUpperCase()) : ''}</span><b>${esc(t.title)}</b><p>${text(t.text)}</p>${field('achw-' + i, 'data-achw="' + i + '"', ans[i])}</div>`).join('')}
+    ${H.review ? `<p class="lib-note">${text(H.review)}</p>` : ''}${fbBlock(feedback[l.id])}
     <div class="ac-next"><button type="button" class="button ghost sm" data-accopy><b>Скопіювати відповіді для Claude</b><span>⧉</span></button>${ctx.saveTask ? '<button type="button" class="button ghost sm" data-actask><b>Домашку в задачі</b><span>＋</span></button>' : ''}<button type="button" class="button primary sm" data-acdone><b>${p.done ? 'Пройдено ✓' : 'Урок пройдено'}</b><span>✓</span></button></div>
     ${(l.sources || []).length ? `<p class="mono v-hint">ДЖЕРЕЛА: ${l.sources.map(s => { const u = safeUrl(s.url); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a>` : esc(s.title); }).join(' · ')}</p>` : ''}</section>`;
 }
+// поле відповіді: текст або голос (розпізнавання мовлення браузера, українська)
+function field(id, attr, val) {
+  return `<div class="ac-field"><textarea id="${id}" ${attr} rows="4" placeholder="Напиши або надиктуй відповідь (зберігається автоматично)">${esc(val || '')}</textarea><button type="button" class="ac-mic${rec && rec.target === id ? ' rec' : ''}" data-acmic="${id}" title="Відповісти голосом"><i></i><span>${rec && rec.target === id ? 'Зупинити' : 'Голосом'}</span></button></div>`;
+}
+function fbBlock(f) {
+  if (!f) return '';
+  return `<div class="ac-fb"><span class="mono">ВІДГУК ВИКЛАДАЧА${f.grade ? ' · ' + esc(String(f.grade).toUpperCase()) : ''}${f.date ? ' · ' + esc(fmtDay(f.date).toUpperCase()) : ''}</span>${(f.items || []).map(x => `<div><b>${esc(x.title)}</b><p>${text(x.text)}</p></div>`).join('')}${f.next ? `<p class="tr-use"><span class="mono">НАСТУПНИЙ КРОК</span>${text(f.next)}</p>` : ''}</div>`;
+}
+
+/* ---------- голос ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+function micState() { document.querySelectorAll('[data-acmic]').forEach(b => { const on = rec && rec.target === b.dataset.acmic; b.classList.toggle('rec', !!on); b.querySelector('span').textContent = on ? 'Зупинити' : 'Голосом'; }); }
+function stopRec() { if (rec) { try { rec.r.stop(); } catch (e) {} } }
+function startRec(id) {
+  const ta = document.getElementById(id); if (!ta) return;
+  if (!SR) { ctx.toast && ctx.toast('<span class="mono">ГОЛОС</span> <b>Цей браузер не розпізнає мовлення. Натисни мікрофон на клавіатурі телефона або відкрий у Chrome чи Safari.</b>'); return; }
+  stopRec();
+  const r = new SR(); r.lang = 'uk-UA'; r.continuous = true; r.interimResults = true;
+  const base = ta.value.trim() ? ta.value.replace(/\s*$/, ' ') : '';
+  let fin = '';
+  rec = { r, target: id };
+  r.onresult = e => {
+    let interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t.trim() + ' '; else interim += t; }
+    const el = document.getElementById(id); if (!el) return;
+    el.value = base + fin + interim; el.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  r.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') ctx.toast && ctx.toast('<span class="mono">ГОЛОС</span> <b>Дозволь доступ до мікрофона для цього сайту в налаштуваннях браузера.</b>'); };
+  r.onend = () => { if (rec && rec.r === r) rec = null; const el = document.getElementById(id); if (el) { el.value = (base + fin).trim(); el.dispatchEvent(new Event('input', { bubbles: true })); } micState(); };
+  try { r.start(); micState(); } catch (e) { rec = null; }
+}
+
+/* ---------- міні-екзамени по напрямах ---------- */
+const examBest = () => store.get('stackup-ac-exam', {});
+const trackLessons = id => index.lessons.filter(l => l.track === id);
+function examBtn(id) {
+  const n = trackLessons(id).length, b = examBest()[id];
+  if (n < 2) return `<p class="ac-exam-off mono">МІНІ-ЕКЗАМЕН ВІДКРИЄТЬСЯ ПІСЛЯ 2 УРОКІВ НАПРЯМУ</p>`;
+  return `<button type="button" class="ac-exam-b" data-acexam="${esc(id)}"><b>Міні-екзамен</b><span class="mono">${b ? 'НАЙКРАЩЕ ' + b.best + '%' + (b.best >= 80 ? ' · СКЛАДЕНО ✓' : '') : n + ' УРОКИ · ~10 ХВ'}</span><em>→</em></button>`;
+}
+function examsPanel() {
+  const t = ((cur && cur.tracks) || []).filter(x => trackLessons(x.id).length);
+  if (!t.length) return '';
+  return `<section class="panel ac-exams"><div class="panel-h"><h2>Міні-екзамени</h2><span class="mono">ЗАКРІПИТИ ЗНАННЯ ПО НАПРЯМУ</span></div><div class="ac-exam-g">${t.map(x => `<div style="--tc:${TONE[x.tone] || TONE.stone}"><span class="mono">${esc(x.name.toUpperCase())} · ${trackLessons(x.id).length} УР.</span>${examBtn(x.id)}</div>`).join('')}</div></section>`;
+}
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+async function openExam(id) {
+  const L = trackLessons(id); if (L.length < 2) return;
+  const [file, ...ls] = await Promise.all([get('exams/' + id + '.json').catch(() => null), ...L.map(l => lesson(l.id))]);
+  let qs = [];
+  ls.forEach(l => l && (l.quiz || []).forEach(q => qs.push({ ...q, from: l.title })));
+  qs = shuffle(qs).slice(0, file && (file.questions || []).length ? 6 : 12);
+  if (file) qs = shuffle((file.questions || []).map(q => ({ ...q, from: 'Екзамен' })).concat(qs)).slice(0, 15);
+  qs = qs.filter(q => Array.isArray(q.options) && q.options[q.answer] != null);
+  exam = { track: id, qs, ans: {}, kase: file && file.case };
+  open = null;
+  let box = $('#acBox');
+  if (!box) { box = document.createElement('div'); box.id = 'acBox'; box.className = 'ac-box'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); document.body.appendChild(box); }
+  box.hidden = false; document.documentElement.classList.add('noscroll');
+  drawExam();
+}
+function drawExam() {
+  const box = $('#acBox'); if (!exam || !box) return;
+  const t = track(exam.track), Q = exam.qs, a = exam.ans, all = Q.every((_, i) => a[i] != null), right = Q.filter((q, i) => a[i] === q.answer).length, pctv = Q.length ? Math.round(right / Q.length * 100) : 0;
+  box.style.setProperty('--tc', tone(exam.track));
+  const kv = store.get('stackup-ac-excase-' + exam.track, '');
+  box.innerHTML = `<div class="ac-wrap"><header class="ac-top"><div><span class="mono">МІНІ-ЕКЗАМЕН · ${esc(t.name.toUpperCase())} · ${Q.length} ПИТАНЬ</span><h2>Перевір себе: ${esc(t.name)}</h2></div><button type="button" class="ac-x" data-acclose aria-label="Закрити">✕</button></header>
+    <div class="ac-exbar"><i style="width:${Math.round(Object.keys(a).length / (Q.length || 1) * 100)}%"></i></div>
+    <section class="ac-sec">${Q.map((x, i) => `<div class="ac-q"><span class="mono ac-from">${esc(x.from || '')}</span><b>${i + 1}. ${text(x.q)}</b><div>${x.options.map((o, j) => { const v = a[i]; const cls = v == null ? '' : j === x.answer ? ' right' : j === v ? ' wrong' : ' dim'; return `<button type="button" class="ac-opt${cls}" data-acexq="${i}:${j}" ${v != null ? 'disabled' : ''}>${text(o)}</button>`; }).join('')}</div>${a[i] != null ? `<p class="ac-why">${a[i] === x.answer ? '✓ Правильно. ' : '✕ Не зовсім. '}${text(x.why || '')}</p>` : ''}</div>`).join('')}
+    ${exam.kase ? `<div class="ac-hw"><span class="mono">КЕЙС-ЗАВДАННЯ</span><b>${esc(exam.kase.title || 'Кейс')}</b><p>${text(exam.kase.text || '')}</p>${exam.kase.question ? `<p><b>${text(exam.kase.question)}</b></p>` : ''}${field('acexcase', 'data-acexcase', kv)}</div>` : ''}
+    ${all ? `<div class="ac-result ${pctv >= 80 ? 'ok' : ''}"><b>${pctv}%</b><span>${pctv >= 80 ? 'Екзамен складено. Знання закріплені.' : 'Ще трохи. Переглянь уроки з помилками і перескладай.'}</span><small class="mono">${right} З ${Q.length} · ПРОХІДНИЙ БАЛ 80%</small></div>
+    <div class="ac-next">${exam.kase ? '<button type="button" class="button ghost sm" data-acexcopy><b>Скопіювати кейс для Claude</b><span>⧉</span></button>' : ''}<button type="button" class="button ghost sm" data-acexam="${esc(exam.track)}"><b>Перескласти</b><span>↺</span></button><button type="button" class="button primary sm" data-acclose><b>Готово</b><span>✓</span></button></div>` : ''}</section></div>`;
+}
+function examAnswer(i, j) {
+  exam.ans[i] = j;
+  const Q = exam.qs;
+  if (Q.every((_, k) => exam.ans[k] != null)) { const p = Math.round(Q.filter((q, k) => exam.ans[k] === q.answer).length / Q.length * 100); const b = examBest(); const o = b[exam.track] || {}; b[exam.track] = { best: Math.max(o.best || 0, p), last: p, date: new Date().toISOString() }; store.set('stackup-ac-exam', b); }
+  const y = $('#acBox').scrollTop; drawExam(); $('#acBox').scrollTop = y;
+}
+
 function copyHw() {
   const l = open, ans = store.get('stackup-ac-hw-' + l.id, {});
   const t = `Домашка до уроку ${l.n} «${l.title}» (Академія Stackup):\n\n` + (l.homework.tasks || []).map((x, i) => `${i + 1}. ${x.title}\n${(ans[i] || '— ще не відповіла').trim()}`).join('\n\n') + '\n\nДай, будь ласка, зворотний звʼязок як викладач.';
@@ -200,9 +282,17 @@ document.addEventListener('click', e => {
   const t = e.target;
   const v = t.closest('[data-acview]'); if (v) { view = v.dataset.acview; store.set('stackup-ac-view', view); render(); return; }
   const ol = t.closest('[data-aclesson]'); if (ol) { openLesson(ol.dataset.aclesson); return; }
+  const ex = t.closest('[data-acexam]'); if (ex) { openExam(ex.dataset.acexam); return; }
+  const mic = t.closest('[data-acmic]'); if (mic) { if (rec && rec.target === mic.dataset.acmic) stopRec(); else startRec(mic.dataset.acmic); return; }
+  if (exam) {
+    if (t.closest('[data-acclose]') || t.id === 'acBox') { closeLesson(); return; }
+    const q = t.closest('[data-acexq]'); if (q) { const [i, j] = q.dataset.acexq.split(':').map(Number); examAnswer(i, j); return; }
+    if (t.closest('[data-acexcopy]')) { const k = exam.kase || {}; const v = store.get('stackup-ac-excase-' + exam.track, ''); navigator.clipboard && navigator.clipboard.writeText(`Кейс міні-екзамену «${track(exam.track).name}» (Академія Stackup):\n${k.title || ''}\n${k.question || ''}\n\nМоя відповідь:\n${v || '—'}\n\nДай, будь ласка, зворотний звʼязок як викладач.`).then(() => ctx.toast && ctx.toast('<span class="mono">СКОПІЙОВАНО</span> <b>Встав у чат з Claude.</b>')); return; }
+    return;
+  }
   if (!open) return;
   if (t.closest('[data-acclose]') || t.id === 'acBox') { closeLesson(); return; }
-  const st = t.closest('[data-acstep]'); if (st) { step = st.dataset.acstep; drawLesson(); return; }
+  const st = t.closest('[data-acstep]'); if (st) { stopRec(); step = st.dataset.acstep; drawLesson(); return; }
   const fin = t.closest('[data-acfinish]'); if (fin) { const k = fin.dataset.acfinish; if (k !== 'quiz') setProg(open.id, { [k]: true }); step = nextStep(k) || k; drawLesson(); return; }
   const sd = t.closest('[data-acslide]'); if (sd) { go(sl + +sd.dataset.acslide); return; }
   const dg = t.closest('[data-acgo]'); if (dg) { go(+dg.dataset.acgo); return; }
@@ -215,10 +305,12 @@ document.addEventListener('click', e => {
   if (t.closest('[data-acdone]')) { const p = prog()[open.id] || {}; setProg(open.id, { hw: true, done: p.done || new Date().toISOString() }); ctx.toast && ctx.toast('<span class="mono">АКАДЕМІЯ</span> <b>Урок пройдено. Завтра буде новий.</b>'); closeLesson(); return; }
 });
 document.addEventListener('input', e => {
+  if (e.target.matches('[data-acexcase]') && exam) { store.set('stackup-ac-excase-' + exam.track, e.target.value); return; }
   const h = e.target.closest('[data-achw]'); if (h && open) { const a = store.get('stackup-ac-hw-' + open.id, {}); a[h.dataset.achw] = h.value; store.set('stackup-ac-hw-' + open.id, a); return; }
   if (e.target.id === 'acQ') { q = e.target.value; const box = $('#acGloss'), d = $('#acDict'); if (box && d && box._words) d.innerHTML = dict(box._words); }
 });
 document.addEventListener('keydown', e => {
+  if (exam && e.key === 'Escape') { closeLesson(); return; }
   if (!open) return;
   if (e.key === 'Escape' && !document.fullscreenElement) { closeLesson(); return; }
   if (step !== 'slides' || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
