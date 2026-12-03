@@ -86,6 +86,18 @@ const ok = (c, m) => { if (!c) throw new Error(m || 'assertion failed'); };
     await page.click('[data-ncall]');
     await page.waitForFunction(() => document.querySelector('#ncBell em').hidden);
   });
+  await t('після входу відкривається Огляд зі Сповіщеннями і Навчанням', async () => {
+    await page.goto(`http://localhost:${WEB}/admin.html`);
+    await page.waitForSelector('#secHome:not([hidden]) #homeExtra .ac-home-next', { timeout: 15000 });
+    const txt = await page.textContent('#homeExtra');
+    ok(/Сповіщення/.test(txt) && /Навчання/.test(txt) && /ПЕРЕВІРЕНІ ДОМАШКИ/.test(txt), txt.slice(0, 200));
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: path.join(SHOTS, 'home-desktop.png') });
+    await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(400);
+    await page.screenshot({ path: path.join(SHOTS, 'home-mobile.png'), fullPage: false });
+    await page.click('#homeExtra [data-gostep="hw"]');
+    await page.waitForFunction(() => { const s = document.querySelector('#acBox [data-acstep="hw"]'); return s && s.getAttribute('aria-selected') === 'true'; }, null, { timeout: 10000 });
+  });
   await t('без помилок JS', async () => ok(!errors.length, errors.join('; ')));
   await browser.close();
   console.log(results.join('\n')); console.log(fails ? `\n${fails} з помилками` : '\nУсе пройдено');

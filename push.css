@@ -57,3 +57,26 @@
 .nc-push{font:inherit;font-size:13px;font-weight:600;color:#0f100e;background:var(--acid);border:0;border-radius:99px;padding:9px 14px;cursor:pointer}
 body.nc-on{overflow:hidden}
 @media (max-width:860px){.side-top{flex:1}}
+
+/* Огляд: Сповіщення і Навчання */
+.home-extra{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+@media (max-width:860px){.home-extra{grid-template-columns:1fr}}
+.nc-count{display:inline-block;font-style:normal;font-size:12px;font-weight:700;color:#fff;background:#ff4d4f;border-radius:99px;padding:1px 8px;vertical-align:middle;margin-left:4px}
+.nc-mini{list-style:none;margin:0;padding:0}
+.nc-mini button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;color:var(--ink);background:none;border:0;border-top:1px solid var(--line);padding:10px 2px;cursor:pointer}
+.nc-mini li:first-child button{border-top:0}
+.nc-mini button:hover b{color:var(--acid)}
+.nc-mini .nc-ic{width:34px;height:34px;font-size:15px}
+.nc-mini span:last-child{display:flex;flex-direction:column;gap:2px;min-width:0}
+.nc-mini b{font-size:14px;font-weight:500;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nc-mini .unread b{color:var(--ink);font-weight:600}
+.nc-mini small{font-size:10px;color:var(--muted);letter-spacing:.04em}
+.ac-home-bar{height:8px;border-radius:99px;background:var(--card2);overflow:hidden;margin:4px 0 8px}
+.ac-home-bar span{display:block;height:100%;background:var(--mint);border-radius:99px;min-width:4px}
+.ac-home-n,.ac-home-sub{font-size:10px;color:var(--muted);letter-spacing:.06em;margin:0 0 12px}
+.ac-home-sub{margin:16px 0 4px}
+.ac-home-next{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;text-align:left;font:inherit;color:var(--ink);background:var(--card2);border:1px solid var(--edge);border-radius:14px;padding:14px 16px;cursor:pointer;transition:border-color .2s}
+.ac-home-next:hover{border-color:var(--mint)}
+.ac-home-next .mono{font-size:10px;color:var(--mint);letter-spacing:.06em}
+.ac-home-next b{font-size:16px;font-weight:600}
+.ac-home-next i{font-style:normal;font-size:13px;color:var(--muted)}
