@@ -10,7 +10,9 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"'`]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;' }[c]));
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
 const BASE = 'content/';
-const path = p => /^[a-z0-9][a-z0-9\/._-]{0,200}$/i.test(String(p || '')) && !String(p).includes('..') ? BASE + p : '';
+const localFrames = {}; // щойно відредаговані кадри: показуємо з пам'яті, поки сайт оновлюється (~1 хв)
+const path = p => localFrames[p] || (/^[a-z0-9][a-z0-9\/._-]{0,200}$/i.test(String(p || '')) && !String(p).includes('..') ? BASE + p : '');
+const framesOf = s => { try { const f = JSON.parse((s && s.frames) || '{}'); return f && typeof f === 'object' && !Array.isArray(f) ? f : {}; } catch (e) { return {}; } };
 const link = p => /^\/[a-z0-9\/._?=&-]*$/i.test(String(p || '')) ? p : '';
 const safeHttp = u => /^https:\/\/(www\.)?instagram\.com\//.test(String(u || '')) ? u : '';
 const DAY = 864e5;
@@ -111,8 +113,9 @@ function items() {
     const at = s.at || '';
     const vars = (x.variants || []).filter(v => v && /^[a-z0-9-]{1,40}$/.test(v.id) && (v.media || []).length);
     const vr = s.variant && vars.find(v => v.id === s.variant);
-    const bm = vr ? vr.media : x.media || [], bt = vr ? (vr.thumbs && vr.thumbs.length ? vr.thumbs : vr.media) : x.thumbs || bm, ord = slideOrder(bm.length, s.slides);
-    return { ...x, variants: vars, variant: vr ? vr.id : '', st: s, status, at, baseTitle: x.title || '', title: s.title || x.title || '', baseMedia: bm, baseThumbs: bt, order: ord,
+    const fr = framesOf(s), om = vr ? vr.media : x.media || [], ot = vr ? (vr.thumbs && vr.thumbs.length ? vr.thumbs : vr.media) : x.thumbs || om;
+    const bm = om.map(p => fr[p] || p), bt = om.map((p, k) => fr[p] || ot[k] || p), ord = slideOrder(bm.length, s.slides);
+    return { ...x, variants: vars, variant: vr ? vr.id : '', st: s, status, at, baseTitle: x.title || '', title: s.title || x.title || '', baseMedia: bm, baseThumbs: bt, baseOrig: om, order: ord,
       media: ord.map(i => bm[i]), thumbs: ord.map(i => bt[i] || bm[i]),
       baseCaption: x.caption || '', caption: s.caption || x.caption || '', time: at || x.proposedAt || '' };
   });
@@ -437,8 +440,8 @@ function varTiles(x) {
 /* попередній перегляд варіанта: нічого не зберігає, поки не натиснеш «Обрати» */
 function withVariant(x, vid) {
   const raw = allRaw().find(a => a.id === x.id) || x, vr = (x.variants || []).find(v => v.id === vid);
-  const bm = vr ? vr.media : raw.media || [], bt = vr ? (vr.thumbs && vr.thumbs.length ? vr.thumbs : vr.media) : raw.thumbs || bm;
-  return { ...x, baseMedia: bm, baseThumbs: bt, order: range(bm.length) };
+  const fr = framesOf(x.st), om = vr ? vr.media : raw.media || [], ot = vr ? (vr.thumbs && vr.thumbs.length ? vr.thumbs : vr.media) : raw.thumbs || om;
+  return { ...x, baseMedia: om.map(p => fr[p] || p), baseThumbs: om.map((p, k) => fr[p] || ot[k] || p), baseOrig: om, order: range(om.length) };
 }
 const previewOf = x => ed && ed.id === x.id && ed.pv != null && ed.pv !== (x.variant || '') ? ed.pv : null;
 function variantsBlock(x, locked) {
@@ -484,6 +487,7 @@ function renderViewer() {
       ${n > 1 && x.kind !== 'reel' ? `<div class="v-dots">${media.map((_, k) => `<button type="button" data-goto="${k}" aria-label="Кадр ${k + 1}"${k === slide ? ' aria-current="true"' : ''}></button>`).join('')}</div>
       <div class="v-thumbs${canOrder ? ' edit' : ''}">${thumbsAll.map((t, k) => `<span class="v-th${canOrder && ed.off[ordIdx[k]] ? ' off' : ''}"><button type="button" data-goto="${k}"${k === slide ? ' aria-current="true"' : ''}><img src="${esc(path(t))}" alt="" loading="lazy"><em class="mono">${k + 1}</em></button>${canOrder ? `<span class="v-th-acts"><button type="button" data-move="${k}" data-dir="-1" aria-label="Перемістити кадр ${k + 1} лівіше"${k ? '' : ' disabled'}>‹</button><button type="button" data-hide="${k}" aria-label="${ed.off[ordIdx[k]] ? 'Повернути' : 'Приховати'} кадр ${k + 1}">${ed.off[ordIdx[k]] ? '＋' : '−'}</button><button type="button" data-move="${k}" data-dir="1" aria-label="Перемістити кадр ${k + 1} правіше"${k < n - 1 ? '' : ' disabled'}>›</button></span>` : ''}</span>`).join('')}</div>
       ${canOrder ? '<p class="mono v-hint center">‹ › ЗМІНИТИ ПОРЯДОК · − ПРИХОВАТИ КАДР</p>' : ''}` : ''}
+      ${phEditBtn(x, vx, ordIdx[slide], locked)}
     </div>
     <div class="v-side">
       <div class="v-nav"><span class="mono">${i + 1} / ${all.length}</span><div class="pager"><button type="button" data-step="-1" aria-label="Попередня"${i > 0 ? '' : ' disabled'}>←</button><button type="button" data-step="1" aria-label="Наступна"${i < all.length - 1 ? '' : ' disabled'}>→</button></div><button type="button" class="icon-btn" id="vClose" aria-label="Закрити">×</button></div>
@@ -513,6 +517,106 @@ function renderViewer() {
     </div>
   </div>`;
 }
+/* ---------- «Редагувати фото»: Лана сама посуває, наближує, освітлює фото під текстом ----------
+   Генератор кладе поруч із кадрами edit.json (яке фото, де стоїть) і oNN.png (текст без фото).
+   Тут ми малюємо фото + шар тексту на canvas і зберігаємо готовий JPEG як новий кадр. */
+const editMeta = {};
+function editUrlOf(src) { const m = /^ig\/([a-z0-9-]+)\/([a-z0-9]+-)?\d+\.jpg$/.exec(src || ''); return m ? 'ig/' + m[1] + '/' + (m[2] || '') + 'edit.json' : ''; }
+function loadEditMeta(src) {
+  const u = editUrlOf(src); if (!u) return null;
+  if (!(u in editMeta)) { editMeta[u] = undefined; fetchJson(BASE + u).then(j => { editMeta[u] = j && j.frames ? j : null; if (open) renderViewer(); }).catch(() => { editMeta[u] = null; }); }
+  const j = editMeta[u]; return j && j.frames[src] ? { ...j.frames[src], w: j.w, h: j.h } : null;
+}
+function phEditBtn(x, vx, idx, locked) {
+  if (locked || x.kind === 'reel' || !vx.baseOrig) return '';
+  const src = vx.baseOrig[idx], meta = loadEditMeta(src); if (!meta) return '';
+  const edited = vx.baseMedia[idx] !== src;
+  return `<div class="v-phed"><button type="button" class="button ghost sm" data-phedit="${esc(src)}"><b>Редагувати фото на цьому кадрі</b><span>✎</span></button>${edited ? `<span class="mono">ФОТО ВІДРЕДАГОВАНО ТОБОЮ · <button type="button" class="link mono" data-phreset="${esc(src)}">ПОВЕРНУТИ ОРИГІНАЛ</button></span>` : ''}</div>`;
+}
+let phe = null;
+const loadImg = u => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = u; });
+function posOf(pos) {
+  const kw = { left: 0, top: 0, center: .5, right: 1, bottom: 1 }, a = String(pos || 'center').trim().split(/\s+/);
+  const v = t => t in kw ? kw[t] : /%$/.test(t) ? Math.min(1, Math.max(0, parseFloat(t) / 100)) : .5;
+  if (a.length === 1) { if (a[0] === 'top' || a[0] === 'bottom') return [.5, v(a[0])]; return [v(a[0]), .5]; }
+  return [v(a[0]), v(a[1])];
+}
+async function openPhEdit(src) {
+  const x = items().find(i => i.id === open), meta = loadEditMeta(src); if (!x || !meta) return;
+  C.toast('<span class="mono">ФОТО</span> <b>Завантажую…</b>', 4000);
+  let img, ov;
+  try { [img, ov] = await Promise.all([loadImg(BASE + meta.photo), loadImg(BASE + meta.overlay)]); } catch (e) { return C.toast('<b>Не вдалося відкрити фото. Спробуй ще раз.</b>'); }
+  const W = meta.w, H = meta.h, cover = Math.max(W / img.width, H / img.height), contain = Math.min(W / img.width, H / img.height) / cover;
+  const [px, py] = posOf(meta.pos);
+  phe = { id: x.id, src, img, ov, W, H, cover, contain, z: meta.fit ? contain : 1, px, py, br: 0, bw: meta.bw, start: null };
+  phe.init = { z: phe.z, px, py };
+  let box = $('#phEd'); if (!box) { box = document.createElement('div'); box.id = 'phEd'; box.className = 'phed-wrap'; document.body.appendChild(box); }
+  box.innerHTML = `<div class="phed" role="dialog" aria-modal="true" aria-labelledby="phH">
+    <div class="rq-top"><h2 id="phH">✎ Редагувати фото</h2><button type="button" class="icon-btn" data-phclose aria-label="Закрити">×</button></div>
+    <div class="phed-body"><canvas id="phCv" width="${W}" height="${H}" aria-label="Кадр. Перетягни, щоб посунути фото"></canvas>
+    <div class="phed-side">
+      <p class="mono v-hint">ПЕРЕТЯГНИ ФОТО ПАЛЬЦЕМ АБО МИШКОЮ. ТЕКСТ ЛИШАЄТЬСЯ НА МІСЦІ.</p>
+      <div class="phed-quick"><button type="button" data-phq="fit">Фото цілком</button><button type="button" data-phq="cover">На весь кадр</button><button type="button" data-phq="center">По центру</button><button type="button" data-phq="init">Як було</button></div>
+      <label class="v-label mono" for="phZ">НАБЛИЗИТИ / ВІДДАЛИТИ</label><input type="range" id="phZ" min="${Math.round(contain * 80)}" max="300" value="${Math.round(phe.z * 100)}">
+      <label class="v-label mono" for="phB">ЯСКРАВІСТЬ</label><input type="range" id="phB" min="-50" max="50" value="0">
+      <div class="v-acts"><button type="button" class="button primary" data-phsave><b>Зберегти кадр</b><span>✓</span></button><button type="button" class="button ghost" data-phclose><b>Скасувати</b></button></div>
+      <p class="rq-hint">Збережений кадр одразу піде в публікацію замість старого. Оригінал можна повернути будь-коли.</p>
+    </div></div></div>`;
+  box.hidden = false; document.documentElement.classList.add('noscroll');
+  const cv = $('#phCv');
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); phe.start = { x: e.clientX, y: e.clientY, px: phe.px, py: phe.py }; });
+  cv.addEventListener('pointermove', e => { if (!phe || !phe.start) return; const k = phe.W / cv.getBoundingClientRect().width, s = phe.cover * phe.z;
+    const dw = phe.img.width * s, dh = phe.img.height * s, cl = v => Math.min(1, Math.max(0, v));
+    if (Math.abs(phe.W - dw) > 1) phe.px = cl(phe.start.px + (e.clientX - phe.start.x) * k / (phe.W - dw));
+    if (Math.abs(phe.H - dh) > 1) phe.py = cl(phe.start.py + (e.clientY - phe.start.y) * k / (phe.H - dh));
+    drawPh(); });
+  const end = () => { if (phe) phe.start = null; }; cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  cv.addEventListener('wheel', e => { e.preventDefault(); setZoom(phe.z * (e.deltaY < 0 ? 1.05 : 1 / 1.05)); }, { passive: false });
+  drawPh();
+}
+function setZoom(z) { if (!phe) return; phe.z = Math.min(3, Math.max(phe.contain * .8, z)); const r = $('#phZ'); if (r) r.value = Math.round(phe.z * 100); drawPh(); }
+function drawPh() {
+  const cv = $('#phCv'); if (!cv || !phe) return;
+  const c = cv.getContext('2d'), { W, H, img } = phe, s = phe.cover * phe.z, dw = img.width * s, dh = img.height * s;
+  c.fillStyle = '#131412'; c.fillRect(0, 0, W, H);
+  if (dw < W - 1 || dh < H - 1) { // фото менше кадру: за ним те саме фото, розмите й темне
+    const t = document.createElement('canvas'); t.width = 36; t.height = Math.round(36 * H / W);
+    const tc = t.getContext('2d'), cs = Math.max(t.width / img.width, t.height / img.height);
+    tc.drawImage(img, (t.width - img.width * cs) / 2, (t.height - img.height * cs) / 2, img.width * cs, img.height * cs);
+    c.imageSmoothingQuality = 'high'; c.drawImage(t, -W * .1, -H * .1, W * 1.2, H * 1.2);
+    c.fillStyle = 'rgba(19,20,18,.5)'; c.fillRect(0, 0, W, H);
+  }
+  if (phe.bw && 'filter' in c) c.filter = 'grayscale(1) contrast(1.08)';
+  c.drawImage(img, (W - dw) * phe.px, (H - dh) * phe.py, dw, dh);
+  c.filter = 'none';
+  if (phe.br) { c.save(); c.beginPath(); c.rect((W - dw) * phe.px, (H - dh) * phe.py, dw, dh); c.clip(); c.fillStyle = phe.br > 0 ? `rgba(255,255,255,${phe.br / 140})` : `rgba(0,0,0,${-phe.br / 100})`; c.fillRect(0, 0, W, H); c.restore(); }
+  c.drawImage(phe.ov, 0, 0, W, H);
+}
+function closePhEdit() { phe = null; const b = $('#phEd'); if (b) { b.hidden = true; b.innerHTML = ''; } if ($('#viewer').hidden) document.documentElement.classList.remove('noscroll'); }
+async function savePhEdit() {
+  if (!phe || busy) return; const cv = $('#phCv'), data = cv.toDataURL('image/jpeg', .9), b64 = data.split(',')[1], { id, src } = phe;
+  busy = true; const btn = $('[data-phsave]'); if (btn) btn.disabled = true;
+  try {
+    let out, st;
+    if (C.demo) { const all = demoState(); out = src.replace(/([^/]+)\.jpg$/, 'e-$1-' + Date.now().toString(36) + '.jpg'); const fr = framesOf(all[id]); fr[src] = out; st = { ...(all[id] || { status: 'review' }), frames: JSON.stringify(fr), updated: new Date().toISOString() }; all[id] = st; store.set('stackup-demo-content', all); }
+    else { const r = await C.call({ action: 'contentFrame', id, src, image: b64 }); out = r.path; st = r.state; }
+    localFrames[out] = data; state[id] = st;
+    closePhEdit(); renderAll(); if (open) renderViewer();
+    C.toast('<span class="mono">ГОТОВО</span> <b>Кадр збережено. Він піде в публікацію замість старого.</b>', 5000);
+  } catch (e) { C.toast('<span class="mono">ПОМИЛКА</span> <b>' + esc(e.message === 'github not connected' ? 'Щоб зберігати фото, підключи GitHub (Налаштування → GitHub).' : e.message === 'locked item' ? 'Пост уже опубліковано.' : e.message === 'too many requests' ? 'Забагато збережень, спробуй за годину.' : 'Не вдалося зберегти. Спробуй ще раз.') + '</b>', 7000); if (btn) btn.disabled = false; }
+  finally { busy = false; }
+}
+async function resetPhEdit(src) {
+  const x = items().find(i => i.id === open); if (!x || busy) return; busy = true;
+  try {
+    let st;
+    if (C.demo) { const all = demoState(), fr = framesOf(all[x.id]); delete fr[src]; st = { ...(all[x.id] || { status: 'review' }), frames: JSON.stringify(fr) }; all[x.id] = st; store.set('stackup-demo-content', all); }
+    else st = (await C.call({ action: 'contentFrameReset', id: x.id, src })).state;
+    state[x.id] = st; renderAll(); renderViewer(); C.toast('<span class="mono">ГОТОВО</span> <b>Повернуто оригінальний кадр.</b>');
+  } catch (e) { C.toast('<b>Не вдалося. Спробуй ще раз.</b>'); }
+  finally { busy = false; }
+}
+
 /* «Переписати з Claude»: текст підставляється в поле, зберігається лише коли натиснеш «Зберегти» або «Затвердити» */
 const RW_MODES = [['fresh', 'Новий варіант'], ['short', 'Коротше'], ['live', 'Живіше'], ['hook', 'Сильніший гачок'], ['sell', 'Продаючий'], ['en', 'English']];
 let rwUndo = null, rwBusy = false;
@@ -608,12 +712,46 @@ function openLib(gid, k) {
 }
 
 /* ---------- налаштування ---------- */
+/* ---------- Кодові слова: що людина отримує і що одразу відповідає бот ---------- */
+let cw = null, cwLoading = false;
+const CW_DEMO = { on: false, words: [
+  { word: 'АУДИТ', gives: 'Безкоштовний міні-аудит сайту: 5 пунктів за 48 годин. Максимум 5 на тиждень.', reply: 'Привіт! Надішліть посилання на сайт, і за 48 годин ми надішлемо розбір 5 пунктів. Безкоштовно.', next: 'Чекай посилання → розбір за 48 год → запропонуй дзвінок 15 хв.' },
+  { word: 'ФОНД', gives: 'Фондам: безкоштовний розбір сторінки донатів. Один фонд на тиждень.', reply: 'Привіт! Надішліть посилання на сайт або сторінку донатів і назву фонду. Розбір 5 пунктів прийде за 48 годин.', next: 'Перевір фонд → черга (1 на тиждень) → розбір за 48 год.' }] };
+function loadCw() {
+  if (cw || cwLoading) return; cwLoading = true;
+  (C.demo ? Promise.resolve({ codewords: store.get('stackup-demo-cw', CW_DEMO) }) : C.call({ action: 'codewords' }))
+    .then(r => { cw = r.codewords; if (sec === 'settings') renderSettings(); }).catch(() => {}).finally(() => { cwLoading = false; });
+}
+function cwPanel() {
+  loadCw();
+  if (!cw) return '<section class="panel cw-panel"><div class="panel-h"><h2>Кодові слова</h2></div><p class="lib-note">Завантажую…</p></section>';
+  return `<section class="panel cw-panel"><div class="panel-h"><h2>Кодові слова і бот</h2><button type="button" class="pill ${cw.on ? 'mint' : 'line'} cw-on" data-cwon aria-pressed="${cw.on}">${cw.on ? 'БОТ ВІДПОВІДАЄ' : 'БОТ ВИМКНЕНО'}</button></div>
+    <p class="lib-note">Людина пише слово з посту (наприклад «ФОНД») у Direct або Telegram-боту. Бот <b>одразу</b> відповідає текстом нижче, один раз на людину, а тобі в Telegram приходить сповіщення з наступним кроком. Розмова з’являється в «Чатах».</p>
+    ${cw.words.map((w, k) => `<div class="cw-item" data-cwi="${k}">
+      <div class="cw-top"><input type="text" class="cw-word" data-cwf="word" value="${esc(w.word)}" maxlength="30" aria-label="Слово"><button type="button" class="link mono" data-cwdel="${k}">ВИДАЛИТИ</button></div>
+      <label class="v-label mono">ЩО ЛЮДИНА ОТРИМУЄ</label><textarea rows="2" data-cwf="gives" maxlength="400">${esc(w.gives)}</textarea>
+      <label class="v-label mono">БОТ ВІДПОВІДАЄ</label><textarea rows="5" data-cwf="reply" maxlength="1000">${esc(w.reply)}</textarea>
+      <label class="v-label mono">ТВІЙ НАСТУПНИЙ КРОК</label><textarea rows="2" data-cwf="next" maxlength="300">${esc(w.next)}</textarea></div>`).join('')}
+    <div class="set-acts"><button type="button" class="button primary sm" data-cwsave><b>Зберегти</b><span>✓</span></button><button type="button" class="button ghost sm" data-cwadd><b>Додати слово</b><span>＋</span></button></div></section>`;
+}
+function cwRead() {
+  return { on: cw.on, words: [...document.querySelectorAll('.cw-item')].map(el => { const o = {}; el.querySelectorAll('[data-cwf]').forEach(f => { o[f.dataset.cwf] = f.value.trim(); }); o.word = (o.word || '').toUpperCase(); return o; }) };
+}
+async function cwSave(next) {
+  const c = next || cwRead();
+  try {
+    if (C.demo) { store.set('stackup-demo-cw', c); cw = c; } else cw = (await C.call({ action: 'codewordsSave', codewords: c })).codewords;
+    renderSettings(); C.toast('<span class="mono">ЗБЕРЕЖЕНО</span> <b>' + (cw.on ? 'Бот відповідає на кодові слова.' : 'Тексти збережено. Бот поки вимкнений.') + '</b>');
+  } catch (e) { C.toast('<b>Не вдалося зберегти. Спробуй ще раз.</b>'); }
+}
 function renderSettings() {
+  if (cw && document.querySelector('.cw-item')) { const on = cw.on; cw = cwRead(); cw.on = on; } // не губити набране при автооновленні
   const exp = ig.tokenExp ? new Date(ig.tokenExp) : null;
   $('#secSettings').innerHTML = head('Налаштування', '') + `<nav class="more-nav">${[['tasks', '☐', 'Задачі', 'Що зробити і коли'], ['strategy', '◎', 'Стратегія', 'Тренди, ринок, клієнти'], ['learn', '✎', 'Навчання', 'Урок щодня'], ['mail', '✉', 'Розсилки', 'Листи клієнтам'], ['library', '❒', 'Матеріали', 'Бренд, логотипи, фото']].map(([k, i, l, d]) => `<button type="button" ${k === 'learn' ? 'data-sec="strategy" data-stab="learn"' : `data-sec="${k}"`}><span>${i}</span><b>${l}</b><small>${d}</small></button>`).join('')}</nav><div class="set-grid">
     <section class="panel"><div class="panel-h"><h2>Claude в адмінці</h2>${ai.connected ? '<span class="pill mint">ПІДКЛЮЧЕНО</span>' : C.demo ? '<span class="pill line">ДЕМО</span>' : '<span class="pill peach">ПОТРІБЕН КЛЮЧ</span>'}</div>
       <p class="lib-note">Аналіз заявок, чернетки відповідей і нагадувань. Claude нічого не надсилає сам: чернетка з’являється в полі листа, а надсилаєш ти після підтвердження.</p>
       ${ai.connected ? '' : `<ol class="steps"><li>Зайди на console.anthropic.com, увійди і поповни баланс (вистачить $5–10 на місяці).</li><li>API keys → Create key, скопіюй ключ (починається з sk-ant-).</li><li>Google Apps Script → Project Settings → Script properties: <code>ANTHROPIC_KEY</code> = ключ.</li><li>Онови сторінку. Ключ не потрапляє в адмінку і в браузер.</li></ol>`}</section>
+    ${cwPanel()}
     <section class="panel"><div class="panel-h"><h2>Claude малює варіанти постів</h2>${github.connected ? '<span class="pill mint">ПІДКЛЮЧЕНО</span>' : C.demo ? '<span class="pill line">ДЕМО</span>' : '<span class="pill peach">ПОТРІБЕН КЛЮЧ</span>'}</div>
       <p class="lib-note">Кнопка «Переробити візуал» передає запит Claude через репозиторій сайту. Щогодини з 9:00 до 22:00 Claude малює варіанти, і вони з’являються в пості для вибору.</p>
       ${github.connected ? '' : `<ol class="steps"><li>GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token.</li><li>Repository access: лише <code>Stackup</code>. Permissions → Contents: <b>Read and write</b>. Більше нічого.</li><li>Google Apps Script → Script properties: <code>GH_TOKEN</code> = токен. Запусти <code>connectGitHub</code> для перевірки.</li><li>Без ключа запит теж зберігається: адмінка скопіює його, і ти надішлеш мені в чат.</li></ol>`}</section>
@@ -984,6 +1122,17 @@ document.addEventListener('click', e => {
   const px = t.closest('[data-proxy]'); if (px) { const b = document.getElementById(px.dataset.proxy); if (b) b.click(); return; }
   const bzt = t.closest('[data-bztext]'); if (bzt) { $('#bkZoom').hidden = true; openRq(['bank-' + bzt.dataset.bztext], TEXT_RQ); return; }
   if (t.closest('#bkZoom')) { const p = t.closest('[data-bpick]'); if (p) { const id = p.dataset.bpick; bankSel = bankSel.includes(id) ? bankSel.filter(x => x !== id) : bankSel.concat(id); renderContent(); } $('#bkZoom').hidden = true; return; }
+  if (t.closest('[data-cwon]') && cw) { const c = cwRead(); c.on = !cw.on; cwSave(c); return; }
+  if (t.closest('[data-cwsave]') && cw) { cwSave(); return; }
+  if (t.closest('[data-cwadd]') && cw) { cw = cwRead(); cw.words.push({ word: '', gives: '', reply: '', next: '' }); renderSettings(); return; }
+  const cwd = t.closest('[data-cwdel]'); if (cwd && cw) { cw = cwRead(); cw.words.splice(+cwd.dataset.cwdel, 1); renderSettings(); return; }
+  if (t.closest('#phEd')) {
+    if (t.closest('[data-phclose]') || t.id === 'phEd') { closePhEdit(); return; }
+    if (t.closest('[data-phsave]')) { savePhEdit(); return; }
+    const q = t.closest('[data-phq]'); if (q && phe) { const k = q.dataset.phq;
+      if (k === 'fit') { phe.px = .5; phe.py = .5; setZoom(phe.contain); } else if (k === 'cover') setZoom(1); else if (k === 'center') { phe.px = .5; phe.py = .5; drawPh(); } else { phe.px = phe.init.px; phe.py = phe.init.py; setZoom(phe.init.z); } }
+    return;
+  }
   if (t.closest('#rqBox')) {
     if (t.closest('[data-rqclose]') || t.id === 'rqBox') { closeRq(); return; }
     const k = t.closest('[data-rqkeep]'); if (k && rq) { rq.wish = $('#rqWish').value; rq.keep = k.dataset.rqkeep; renderRq(); return; }
@@ -1002,6 +1151,8 @@ document.addEventListener('click', e => {
   const rc = t.closest('[data-rqcopy]'); if (rc) { const r = requests.find(x => x.id === rc.dataset.rqcopy); if (r && navigator.clipboard) navigator.clipboard.writeText(rqText(r)).then(() => C.toast('<span class="mono">СКОПІЙОВАНО</span> <b>Встав це в чат зі мною.</b>')); return; }
   if (t.closest('#viewer')) {
     const ro = t.closest('[data-rqopen]'); if (ro) { openRq([ro.dataset.rqopen]); return; }
+    const pe = t.closest('[data-phedit]'); if (pe) { openPhEdit(pe.dataset.phedit); return; }
+    const pr = t.closest('[data-phreset]'); if (pr) { resetPhEdit(pr.dataset.phreset); return; }
     const va = t.closest('[data-variant]'); if (va) { const x = items().find(i => i.id === open); if (x) { if (!ed || ed.id !== x.id) startEdit(x); ed.pv = va.dataset.variant; slide = 0; renderViewer(); const f = $('#viewer .v-frame'); if (f && window.innerWidth < 900) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
     const vp = t.closest('[data-vpick]'); if (vp) { const x = items().find(i => i.id === open); if (!x || !ed) return; const v = ed.pv, k = vp.dataset.vpick;
       if (k === 'cancel' || v == null) { ed.pv = null; slide = 0; renderViewer(); return; }
@@ -1019,6 +1170,8 @@ document.addEventListener('click', e => {
   }
 }, true);
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('#phEd') && !$('#phEd').hidden) { e.stopPropagation(); closePhEdit(); return; }
+  if ($('#phEd') && !$('#phEd').hidden) return;
   if (e.key === 'Escape' && $('#rqBox') && !$('#rqBox').hidden) { e.stopPropagation(); closeRq(); return; }
   if (e.key === 'Escape' && $('#bkZoom') && !$('#bkZoom').hidden) { e.stopPropagation(); $('#bkZoom').hidden = true; return; }
   if ($('#viewer').hidden) { if (e.key === 'Enter' && e.target.matches && e.target.matches('.ccard[data-item]')) openItem(e.target.dataset.item); return; }
@@ -1030,6 +1183,8 @@ document.addEventListener('keydown', e => {
 document.addEventListener('input', e => {
   const id = e.target.id;
   if (id === 'vCaption') $('#capLen').textContent = e.target.value.length + ' / 2200';
+  if (id === 'phZ') setZoom(+e.target.value / 100);
+  if (id === 'phB' && phe) { phe.br = +e.target.value; drawPh(); }
 });
 document.addEventListener('change', e => {
 });

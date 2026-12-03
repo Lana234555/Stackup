@@ -1,0 +1,27 @@
+{
+ "w": 1080,
+ "h": 1920,
+ "frames": {
+  "ig/zsu-mykolai-2026-stories/01.jpg": {
+   "photo": "bank/stock/zsu-soldier-smile.jpg",
+   "overlay": "ig/zsu-mykolai-2026-stories/o01.png",
+   "fit": true,
+   "pos": "center 27%",
+   "bw": false
+  },
+  "ig/zsu-mykolai-2026-stories/02.jpg": {
+   "photo": "bank/stock/zsu-three-soldiers.jpg",
+   "overlay": "ig/zsu-mykolai-2026-stories/o02.png",
+   "fit": true,
+   "pos": "center 25%",
+   "bw": false
+  },
+  "ig/zsu-mykolai-2026-stories/03.jpg": {
+   "photo": "bank/stock/xmas-lights-pine.jpg",
+   "overlay": "ig/zsu-mykolai-2026-stories/o03.png",
+   "fit": false,
+   "pos": "center",
+   "bw": false
+  }
+ }
+}

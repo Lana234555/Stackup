@@ -1,0 +1,27 @@
+{
+ "w": 1080,
+ "h": 1920,
+ "frames": {
+  "ig/gt-2026-stories/01.jpg": {
+   "photo": "bank/stock/woman-laptop-garden.jpg",
+   "overlay": "ig/gt-2026-stories/o01.png",
+   "fit": true,
+   "pos": "center 74%",
+   "bw": false
+  },
+  "ig/gt-2026-stories/02.jpg": {
+   "photo": "bank/photos/macbook-hands.jpg",
+   "overlay": "ig/gt-2026-stories/o02.png",
+   "fit": false,
+   "pos": "center",
+   "bw": false
+  },
+  "ig/gt-2026-stories/03.jpg": {
+   "photo": "bank/photos/cafe-notebook.jpg",
+   "overlay": "ig/gt-2026-stories/o03.png",
+   "fit": false,
+   "pos": "center",
+   "bw": false
+  }
+ }
+}
