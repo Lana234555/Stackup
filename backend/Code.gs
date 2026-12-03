@@ -143,6 +143,10 @@ function doPost(e) {
       case 'contentAdopt': requireSession(d); return out(contentAdopt(d));
       case 'contentRequest': requireSession(d); return out(contentRequest(d));
       case 'contentRewrite': requireSession(d); return out(contentRewrite(d));
+      case 'contentFrame': requireSession(d); return out(contentFrame(d));
+      case 'codewords': requireSession(d); return out(codewordsGet());
+      case 'codewordsSave': requireSession(d); return out(codewordsSave(d));
+      case 'contentFrameReset': requireSession(d); return out(contentFrameReset(d));
       // задачі
       case 'tasks': requireSession(d); return out(tasksList());
       case 'taskSave': requireSession(d); return out(taskSave(d));
@@ -668,7 +672,7 @@ function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setM
         запустіть connectInstagram(). Токен оновлюється сам (раз на тиждень).
    ===================================================================== */
 const CONTENT_SHEET = 'Контент';
-const CCOLS = ['id', 'status', 'at', 'caption', 'comment', 'container', 'children', 'igId', 'permalink', 'publishedAt', 'error', 'tries', 'updated', 'title', 'slides', 'variant'];
+const CCOLS = ['id', 'status', 'at', 'caption', 'comment', 'container', 'children', 'igId', 'permalink', 'publishedAt', 'error', 'tries', 'updated', 'title', 'slides', 'variant', 'frames'];
 const C_OPS = ['approve', 'changes', 'review', 'skip', 'edit'];
 const IG_API = 'https://graph.instagram.com/v23.0';
 const SITE_URL = 'https://stackup.studio';
@@ -790,7 +794,7 @@ function saveContent(r, patch) {
   return o;
 }
 function publicState(o) {
-  const x = {}; ['status', 'at', 'caption', 'comment', 'igId', 'permalink', 'publishedAt', 'error', 'updated', 'title', 'slides', 'variant'].forEach(k => { x[k] = o[k] == null ? '' : String(o[k]); });
+  const x = {}; ['status', 'at', 'caption', 'comment', 'igId', 'permalink', 'publishedAt', 'error', 'updated', 'title', 'slides', 'variant', 'frames'].forEach(k => { x[k] = o[k] == null ? '' : String(o[k]); });
   return x;
 }
 
@@ -1000,6 +1004,45 @@ function gh(method, path, body) {
   if (code >= 300) throw new Error('github error');
   return JSON.parse(res.getContentText() || '{}');
 }
+/** Кадр, який Лана відредагувала сама (фото посунуте / наближене): base64 JPEG → content/ig/<dir>/e-….jpg */
+function ghPutImage(path, b64, message) {
+  if (!/^content\/ig\/[a-z0-9-]{1,80}\/e-[a-z0-9-]{1,60}\.jpg$/.test(path)) throw new Error('bad request');
+  return gh('put', '/contents/' + path, { message, branch: 'main', content: b64 });
+}
+function framesOf(o) { let f = {}; try { f = JSON.parse(String(o && o.frames || '') || '{}') || {}; } catch (e) { f = {}; } return typeof f === 'object' && !Array.isArray(f) ? f : {}; }
+/** «Редагувати фото» в кабінеті: зберегти готовий кадр і підставити його замість оригіналу. */
+function contentFrame(d) {
+  const id = str(d.id, 80), src = str(d.src, 200), b64 = String(d.image || '');
+  if (!/^[a-z0-9-]{1,80}$/.test(id)) throw new Error('bad item');
+  const it = itemById(manifest(true), id);
+  if (!it) throw new Error('bad item');
+  const all = (it.media || []).concat(...(it.variants || []).map(v => (v && v.media) || []));
+  const m = /^ig\/([a-z0-9-]{1,80})\/([a-z0-9-]{1,40})\.jpg$/.exec(src);
+  if (!m || all.indexOf(src) < 0) throw new Error('bad request');
+  if (!/^\/9j\/[A-Za-z0-9+\/=]+$/.test(b64) || b64.length > 6e6) throw new Error('bad image');
+  if (!ghConnected()) throw new Error('github not connected');
+  rateLimit('frame', 60);
+  const out = 'ig/' + m[1] + '/e-' + m[2] + '-' + Date.now().toString(36) + '.jpg';
+  ghPutImage('content/' + out, b64, 'Lana edited photo: ' + src);
+  return withLock(() => {
+    const r = contentRows()[id];
+    if (r && ['published', 'publishing'].indexOf(String(r.obj.status)) >= 0) throw new Error('locked item');
+    const fr = framesOf(r && r.obj);
+    if (d.reset === true) delete fr[src]; else fr[src] = out;
+    return { ok: true, path: out, state: publicState(saveContent(r, { id, frames: JSON.stringify(fr) })) };
+  });
+}
+/** Повернути оригінальний кадр (без завантаження). */
+function contentFrameReset(d) {
+  const id = str(d.id, 80), src = str(d.src, 200);
+  if (!/^[a-z0-9-]{1,80}$/.test(id)) throw new Error('bad item');
+  return withLock(() => {
+    const r = contentRows()[id];
+    if (r && ['published', 'publishing'].indexOf(String(r.obj.status)) >= 0) throw new Error('locked item');
+    const fr = framesOf(r && r.obj); delete fr[src];
+    return { ok: true, state: publicState(saveContent(r, { id, frames: JSON.stringify(fr) })) };
+  });
+}
 function ghPut(path, text, message) {
   if (!/^content\/requests\/[a-z0-9-]{1,60}\.json$/.test(path)) throw new Error('bad request');
   return gh('put', '/contents/' + path, { message, branch: 'main', content: Utilities.base64Encode(text, Utilities.Charset.UTF_8) });
@@ -1083,7 +1126,8 @@ function captionOf(o, item) { return String(o.caption || item.caption || '').sli
 /** Кадри в порядку, який ви виставили в кабінеті (приховані не публікуються). */
 function mediaOf(o, item) {
   const v = o.variant && (item.variants || []).filter(x => x && x.id === String(o.variant))[0];
-  const base = (v && v.media && v.media.length ? v.media : item.media) || [];
+  const fr = framesOf(o);
+  const base = ((v && v.media && v.media.length ? v.media : item.media) || []).map(x => fr[x] || x);
   if (!o.slides) return base;
   const seen = {}, idx = String(o.slides).split(',').map(Number).filter(i => Number.isInteger(i) && i >= 0 && i < base.length && !seen[i] && (seen[i] = true));
   return idx.length ? idx.map(i => base[i]) : base;
@@ -1682,7 +1726,8 @@ function pollTelegram(ctx) {
     const name = [from.first_name, from.last_name].filter(Boolean).join(' ') || from.username || 'Telegram';
     const start = /^\/start(?:\s+(\S{1,64}))?\s*$/.exec(text);
     const lead = peerLead(ctx, peer, 'telegram', name, from.username ? '@' + from.username : '', start && start[1]);
-    addMsg(ctx, lead, 'telegram', 'in', start ? '👋 Почав(ла) розмову з ботом' : text, new Date((+msg.date || 0) * 1000 || Date.now()).toISOString(), 'tg' + msg.chat.id + ':' + msg.message_id, peer);
+    const added = addMsg(ctx, lead, 'telegram', 'in', start ? '👋 Почав(ла) розмову з ботом' : text, new Date((+msg.date || 0) * 1000 || Date.now()).toISOString(), 'tg' + msg.chat.id + ':' + msg.message_id, peer);
+    if (added && !start) codewordReply(ctx, lead, 'telegram', peer, text);
   });
   if (next !== off) p.setProperty('TG_OFFSET', String(next));
 }
@@ -1704,7 +1749,8 @@ function pollInstagram(ctx) {
       const mine = !!(m.from && String(m.from.id) !== String(other.id));
       if (mine && !ctx.peers[peer]) return; // ваш перший лист незнайомцю: картку створимо, коли людина відповість
       const lead = peerLead(ctx, peer, 'instagram', handle || 'Instagram', handle, null);
-      addMsg(ctx, lead, 'instagram', mine ? 'out' : 'in', str(m.message, 4000) || '[вкладення]', new Date(t).toISOString(), 'ig' + m.id, peer);
+      const added = addMsg(ctx, lead, 'instagram', mine ? 'out' : 'in', str(m.message, 4000) || '[вкладення]', new Date(t).toISOString(), 'ig' + m.id, peer);
+      if (added && !mine) codewordReply(ctx, lead, 'instagram', peer, m.message);
     });
   });
   p.setProperty('IG_DM_SEEN', String(newest));
@@ -1732,6 +1778,60 @@ function flushChatNotices(ctx) {
     telegram('💬 <b>' + esc(l.company || l.name || 'Клієнт') + '</b> · ' + (last.channel === 'telegram' ? 'Telegram' : 'Instagram') + '\n\n' + esc(String(last.text).slice(0, 300)) + (by[id].length > 1 ? '\n\n<i>+ ще ' + (by[id].length - 1) + '</i>' : ''),
       /^https:\/\//.test(adminUrl) ? adminUrl + '#' + id : '');
   });
+}
+
+
+/* =====================================================================
+   КОДОВІ СЛОВА («АУДИТ», «ФОНД», …): людина пише слово в Direct або боту Telegram →
+   бот одразу відповідає (що вона отримає і що надіслати), а Лані приходить сповіщення з наступним кроком.
+   Тексти редагуються в кабінеті: Налаштування → Кодові слова. Вимкнено, поки Лана не ввімкне.
+   ===================================================================== */
+const CODEWORDS_DEFAULT = [
+  { word: 'АУДИТ', gives: 'Безкоштовний міні-аудит сайту: 5 пунктів, що заважає заявкам, за 48 годин. Максимум 5 на тиждень.',
+    reply: 'Привіт! Дякуємо, що написали «АУДИТ» 🙌\nНадішліть, будь ласка, посилання на ваш сайт і одним реченням: що хочете від нього (більше заявок, продажів, довіри).\nЗа 48 годин Лана зі Stackup надішле розбір 5 пунктів: що заважає клієнтам написати і що виправити першим. Це безкоштовно і ні до чого не зобов’язує.',
+    next: 'Чекай посилання на сайт → за 48 год надішли розбір 5 пунктів (шаблон у Матеріалах) → запропонуй дзвінок 15 хв.' },
+  { word: 'ФОНД', gives: 'Для фондів і громадських ініціатив: безкоштовний розбір сайту або сторінки донатів (кнопка «Допомогти», оплата з телефона, довіра, швидкість). Один фонд на тиждень.',
+    reply: 'Привіт! Дякуємо за вашу роботу 💛\nНадішліть посилання на сайт або сторінку донатів і назву фонду.\nМи безкоштовно перевіримо 5 речей: чи видно кнопку «Допомогти», скільки кроків до донату з телефона, чи є звіти й контакти, як швидко відкривається сторінка, і що виправити першим. Розбір прийде за 48 годин.\nБезкоштовно беремо один фонд на тиждень, тож якщо черга — напишемо, коли ваша.',
+    next: 'Перевір, чи це справжній фонд (ЄДРПОУ/звіти) → постав у чергу (1 на тиждень) → розбір 5 пунктів за 48 год.' },
+  { word: 'СВІТЛО', gives: 'Для інтернет-магазинів: проходимо покупку з телефона як клієнт і за 48 годин надсилаємо відео з конкретними правками кошика.',
+    reply: 'Привіт! Ви написали «СВІТЛО» ⚡\nНадішліть посилання на ваш магазин. Ми пройдемо покупку з телефона, як ваш клієнт (навіть при слабкому інтернеті), і за 48 годин надішлемо коротке відео з конкретними правками кошика й оформлення замовлення. Безкоштовно.',
+    next: 'Чекай посилання → запиши екран телефона, проходячи покупку → надішли відео + 3–5 правок.' },
+  { word: 'ДОСТУПНІСТЬ', gives: 'Безкоштовна перевірка доступності сайту (контраст, шрифти, клавіатура, підписи до фото) з коротким відео і правками.',
+    reply: 'Привіт! Дякуємо, що написали «ДОСТУПНІСТЬ» 🤍\nНадішліть посилання на сайт. За 48 годин надішлемо коротке відео і список правок: контраст, розмір шрифтів, чи можна користуватися з клавіатури, підписи до фото. Для магазинів, що продають у ЄС, це ще й вимога закону. Безкоштовно.',
+    next: 'Чекай посилання → перевір контраст, шрифти, клавіатуру, alt → відео + список правок.' }
+];
+function codewordsCfg() {
+  let c = null; try { c = JSON.parse(props().getProperty('CODEWORDS') || 'null'); } catch (e) { c = null; }
+  if (!c || !Array.isArray(c.words)) c = { on: false, words: CODEWORDS_DEFAULT };
+  return c;
+}
+function cwNorm(t) { return String(t || '').toUpperCase().replace(/[«»"'“”„.,!?:;()\-–—]/g, ' ').replace(/\s+/g, ' ').trim(); }
+function codewordOf(text, cfg) {
+  const t = cwNorm(text); if (!t || t.length > 80) return null;
+  return cfg.words.filter(w => w && w.word && (' ' + t + ' ').indexOf(' ' + cwNorm(w.word) + ' ') >= 0)[0] || null;
+}
+/** Після нового вхідного повідомлення: якщо в ньому кодове слово — бот відповідає один раз на людину і слово. */
+function codewordReply(ctx, lead, channel, peer, text) {
+  const cfg = ctx.cw || (ctx.cw = codewordsCfg());
+  if (!cfg.on) return;
+  const w = codewordOf(text, cfg); if (!w || !String(w.reply || '').trim()) return;
+  const ext = 'cw:' + peer + ':' + cwNorm(w.word);
+  if (ctx.ext[ext]) return;
+  try {
+    if (channel === 'telegram') { const j = tgApi('sendMessage', { chat_id: peer.slice(3), text: String(w.reply).slice(0, 4000), disable_web_page_preview: true }); if (!j.ok) throw new Error('TG'); }
+    else if (channel === 'instagram') igSend(peer.slice(3), String(w.reply).slice(0, 1000));
+    else return;
+  } catch (e) { audit('codeword-error', lead + ' · ' + String(e.message).slice(0, 120)); return; }
+  addMsg(ctx, lead, channel, 'out', '🤖 ' + String(w.reply), new Date().toISOString(), ext, peer);
+  telegram('🔑 <b>«' + esc(w.word) + '»</b> · ' + (channel === 'telegram' ? 'Telegram' : 'Instagram') + '\nБот уже відповів. Наступний крок: ' + esc(String(w.next || 'відповісти людині.')));
+}
+function codewordsGet() { return { ok: true, codewords: codewordsCfg(), defaults: CODEWORDS_DEFAULT }; }
+function codewordsSave(d) {
+  const c = d.codewords || {};
+  const words = (Array.isArray(c.words) ? c.words : []).slice(0, 20).map(w => ({ word: str(w && w.word, 30).toUpperCase(), gives: str(w && w.gives, 400), reply: str(w && w.reply, 1000), next: str(w && w.next, 300) })).filter(w => w.word && /^[A-ZА-ЯІЇЄҐ0-9]{2,30}$/.test(w.word));
+  const cfg = { on: c.on === true, words };
+  props().setProperty('CODEWORDS', JSON.stringify(cfg));
+  return { ok: true, codewords: cfg };
 }
 
 /* ---------- кабінет ---------- */

@@ -765,6 +765,34 @@ code{font:500 12px 'IBM Plex Mono',monospace;background:var(--card2);padding:2px
 .v-rw button.busy{opacity:1;border-color:var(--acid);animation:rwPulse 1s ease-in-out infinite}
 @keyframes rwPulse{50%{background:var(--card2)}}
 .bk-zoomer figcaption .button+.button{margin-left:6px}
+/* «Редагувати фото» (2026-12-03) */
+.v-phed{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;margin-top:12px}
+.v-phed>.mono{font-size:9.5px;color:var(--mint)}
+.v-phed .link{font-size:9.5px}
+.phed-wrap{position:fixed;inset:0;z-index:120;background:#070806f0;display:grid;place-items:center;padding:16px;overflow:auto}
+.phed-wrap[hidden]{display:none}
+.phed{width:min(980px,100%);background:var(--card);border:1px solid var(--edge);border-radius:18px;padding:20px 22px 22px;display:flex;flex-direction:column;gap:12px;box-shadow:0 30px 80px #000000b0}
+.phed-body{display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:start}
+#phCv{height:min(72vh,760px);width:auto;max-width:100%;border-radius:12px;touch-action:none;cursor:grab;background:#131412;display:block}
+#phCv:active{cursor:grabbing}
+.phed-side{display:flex;flex-direction:column;gap:10px;min-width:0}
+.phed-side input[type=range]{width:100%;accent-color:var(--acid)}
+.phed-quick{display:flex;flex-wrap:wrap;gap:6px}
+.phed-quick button{font-size:12.5px;padding:7px 12px;border:1px solid var(--edge);border-radius:30px;background:var(--card2);color:var(--ink)}
+.phed-quick button:hover{border-color:var(--acid)}
+@media (max-width:760px){
+  .phed{padding:14px 12px 16px}
+  .phed-body{grid-template-columns:1fr;gap:12px}
+  #phCv{height:58vh;width:auto;margin:0 auto}
+}
+
+/* Кодові слова (2026-12-03) */
+.cw-panel{grid-column:1/-1}
+.cw-on{cursor:pointer;border:0}
+.cw-item{border-top:1px solid var(--line);padding:14px 0 6px;display:flex;flex-direction:column;gap:6px}
+.cw-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.cw-word{font:700 18px/1.2 inherit;letter-spacing:.04em;background:var(--card2);border:1px solid var(--edge);border-radius:8px;padding:8px 12px;color:var(--acid);width:min(260px,100%);text-transform:uppercase}
+.cw-item textarea{width:100%;background:var(--card2);border:1px solid var(--edge);border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.5;color:var(--ink);resize:vertical}
 /* жест з краю екрана: стрілка «назад / вперед» (лише телефон) */
 .swipe-hint{display:none}
 @media(max-width:860px){
