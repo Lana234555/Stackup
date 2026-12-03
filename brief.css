@@ -35,6 +35,9 @@ main{flex:1}
 .b-intro{display:grid;grid-template-columns:1.1fr .9fr;gap:6%;padding:100px 6.4% 60px;align-items:center;background:linear-gradient(90deg,transparent calc(100% - 1px),#e6e6de 0);background-size:calc(100% / 12) 100%}
 .facts{display:flex;gap:34px;list-style:none;padding:0;margin:38px 0 0;font-size:11px;color:var(--muted)}
 .facts b{display:block;font:650 34px 'DM Sans',sans-serif;letter-spacing:-.05em;color:var(--ink);margin-bottom:4px}
+.facts b svg{width:30px;height:45px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.fact-voice{display:none}
+.has-voice .fact-voice{display:block}
 .b-intro-art{position:relative;height:380px}
 .note{position:absolute;padding:18px;width:200px;box-shadow:0 20px 45px #0000000d;display:flex;flex-direction:column;gap:30px;animation:bob 8s ease-in-out infinite}
 .note .mono{font-size:10px}

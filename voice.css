@@ -1,0 +1,27 @@
+/* STACKUP. — голосові відповіді (voice.js). Кольори беруться з токенів сторінки, якщо вони є. */
+.vx{position:relative;display:block}
+.vx>input,.vx>textarea{padding-right:52px!important}
+.vx-btn{position:absolute;right:0;top:7px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;
+  border:1px solid var(--vx-line,#cdd2c0);background:var(--vx-bg,transparent);color:var(--vx-ink,#181917);cursor:pointer;
+  transition:background .2s,color .2s,border-color .2s,box-shadow .12s,transform .2s;-webkit-tap-highlight-color:transparent}
+.vx-btn::after{content:"";position:absolute;inset:-4px;border-radius:50%}/* більша зона дотику на телефоні */
+.vx-btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.vx-btn svg rect{fill:currentColor;stroke:none}
+.vx-btn svg rect[x="9"]{fill:none;stroke:currentColor;stroke-width:1.8}
+.vx-btn:hover{border-color:var(--vx-ink,#181917)}
+.vx-btn:focus-visible{outline:2px solid #769b08;outline-offset:3px}
+.vx-btn.on{background:var(--vx-ink,#181917);color:var(--vx-paper,#f6f6f0);border-color:var(--vx-ink,#181917);
+  box-shadow:0 0 0 calc(3px + var(--lvl,0) * 11px) var(--vx-pulse,#ffb99099)}
+.vx-btn.on:not([style*="--lvl"]){animation:vx-pulse 1.4s ease-in-out infinite}
+.vx-btn.wait{pointer-events:none;color:transparent;border-color:transparent}
+.vx-btn.wait::before{content:"";position:absolute;inset:6px;border-radius:50%;border:2px solid var(--vx-line,#cdd2c0);border-top-color:var(--vx-ink,#181917);animation:vx-spin .8s linear infinite}
+.vx-rec>input,.vx-rec>textarea{border-bottom-color:var(--vx-ink,#181917)!important}
+.vx-status{display:block;margin-top:8px;font:500 12px/1.5 'IBM Plex Mono',monospace;letter-spacing:.03em;color:var(--vx-muted,#77786f)}
+.vx-status.vx-rec{color:#b2481b}
+.vx-status.vx-ok{color:#4d6a10}
+.vx-status.vx-err{color:#9a4a1e}
+.vx-status button{font:inherit;text-decoration:underline;text-underline-offset:3px;color:var(--vx-ink,#181917);background:none;border:0;padding:0;cursor:pointer}
+@keyframes vx-pulse{50%{box-shadow:0 0 0 9px var(--vx-pulse,#ffb99099)}}
+@keyframes vx-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.vx-btn.on{box-shadow:0 0 0 4px var(--vx-pulse,#ffb99099)!important;animation:none}.vx-btn.wait::before{animation-duration:2s}}
+@media print{.vx-btn,.vx-status{display:none!important}.vx>input,.vx>textarea{padding-right:0!important}}

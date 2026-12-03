@@ -755,6 +755,35 @@ t('варіанти візуалу: вибір варіанту, публіку�
   calls.length = 0; g.ctx.publishDue();
   eq(calls.filter(c => c.body.is_carousel_item === 'true').map(c => c.body.image_url.split('/').pop()).join(), 'v1-01.jpg,v1-02.jpg');
 });
+/* ---------- голосові відповіді в брифі ---------- */
+t('voice: без GEMINI_KEY сервер каже «ні», розшифровка недоступна', () => {
+  const g = fresh(); eq(g.post({ action: 'voice' }).server, false);
+  eq(g.post({ action: 'transcribe', audio: 'AAAA', mime: 'audio/webm' }).error, 'voice not configured');
+});
+t('voice: розшифровка йде в Gemini з ключем у заголовку і повертає текст', () => {
+  const g = fresh(); g.props.GEMINI_KEY = 'gem-secret'; let sent;
+  g.hooks.reply = (url, o) => { if (/generativelanguage/.test(url)) { sent = { url, o }; return { candidates: [{ content: { parts: [{ text: '«Ми продаємо каву.»' }] } }] }; } };
+  eq(g.post({ action: 'voice' }).server, true);
+  const r = g.post({ action: 'transcribe', audio: 'GkXfo59ChoEBQveBAULygQRC', mime: 'audio/mp4', lang: 'ua', question: 'Чим займається компанія?' });
+  ok(r.ok, JSON.stringify(r)); eq(r.text, 'Ми продаємо каву.');
+  eq(sent.o.headers['x-goog-api-key'], 'gem-secret'); ok(!/gem-secret/.test(sent.url), 'ключ не в адресі');
+  const body = JSON.parse(sent.o.payload); eq(body.contents[0].parts[1].inline_data.mime_type, 'audio/m4a');
+  ok(/Ukrainian/.test(body.contents[0].parts[0].text));
+});
+t('voice: захист — тип, розмір, ліміт на годину, помилки Gemini без деталей', () => {
+  const g = fresh(); g.props.GEMINI_KEY = 'k';
+  g.hooks.reply = url => /generativelanguage/.test(url) ? { candidates: [{ content: { parts: [{ text: 'ok' }] } }] } : undefined;
+  eq(g.post({ action: 'transcribe', audio: 'AAAA', mime: 'video/mp4' }).error, 'bad request');
+  eq(g.post({ action: 'transcribe', audio: '<script>', mime: 'audio/webm' }).error, 'bad request');
+  eq(g.post({ action: 'transcribe', audio: 'A'.repeat(6 * 1024 * 1024 + 1), mime: 'audio/webm' }).error, 'audio too long');
+  for (let i = 0; i < 120; i++) eq(g.post({ action: 'transcribe', audio: 'AAAA', mime: 'audio/webm;codecs=opus' }).text, 'ok');
+  eq(g.post({ action: 'transcribe', audio: 'AAAA', mime: 'audio/webm' }).error, 'too many requests');
+  const h = fresh(); h.props.GEMINI_KEY = 'k';
+  h.hooks.reply = url => /generativelanguage/.test(url) ? { __code: 400, error: { message: 'API key not valid' } } : undefined;
+  eq(h.post({ action: 'transcribe', audio: 'AAAA', mime: 'audio/webm' }).error, 'voice error');
+  h.hooks.reply = url => /generativelanguage/.test(url) ? { __code: 429, error: { message: 'quota' } } : undefined;
+  eq(h.post({ action: 'transcribe', audio: 'AAAA', mime: 'audio/webm' }).error, 'voice busy');
+});
 for (const [m, n] of results) console.log(m, n);
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
