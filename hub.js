@@ -29,7 +29,8 @@ const SECS = ['home', 'chats', 'leads', 'content', 'tasks', 'mail', 'strategy', 
 const TITLES = { home: 'Огляд', chats: 'Чати', leads: 'Заявки', content: 'Контент', tasks: 'Задачі', mail: 'Розсилки', strategy: 'Стратегія', library: 'Матеріали', settings: 'Налаштування' };
 const CTABS = [['fresh', '✱ Нове'], ['review', 'На затвердженні'], ['changes', 'Правки'], ['scheduled', 'Заплановано'], ['published', 'Опубліковано'], ['all', 'Усе'], ['bank', '✱ Банк постів'], ['plan', 'Календар'], ['grid', 'Сітка профілю']];
 
-let sec = SECS.includes(new URLSearchParams(location.search).get('s')) ? new URLSearchParams(location.search).get('s') : store.get('stackup-hub-sec', 'home');
+// після входу завжди Огляд (Лана, 2026-12-03); інший розділ лише за посиланням ?s=…
+let sec = SECS.includes(new URLSearchParams(location.search).get('s')) ? new URLSearchParams(location.search).get('s') : 'home';
 let ctab = store.get('stackup-hub-ctab', 'review');
 let libOnly = store.get('stackup-hub-lib', 'all');
 let manifest = { items: [] }, library = null, state = {}, ig = { connected: false }, ai = { connected: false }, loaded = false, busy = false, open = null, slide = 0, month = null, pollT = null, ed = null;

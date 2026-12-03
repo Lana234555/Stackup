@@ -30,6 +30,7 @@ self.addEventListener('push', e => {
   const title = d.title || 'Stackup';
   const opts = { body: d.body || '', tag: d.tag || undefined, renotify: !!d.tag, icon: '/assets/icons/crm-192.png', badge: '/assets/icons/crm-192.png',
     timestamp: d.ts || Date.now(), data: { url: typeof d.url === 'string' && d.url.startsWith('/admin') ? d.url : '/admin.html' } };
+  self.clients.matchAll({ type: 'window' }).then(l => l.forEach(c => c.postMessage({ type: 'push-new' }))).catch(() => {});
   e.waitUntil(self.registration.showNotification(title, opts).then(() => (self.navigator && self.navigator.setAppBadge ? self.registration.getNotifications().then(n => self.navigator.setAppBadge(n.length)).catch(() => {}) : null)));
 });
 self.addEventListener('notificationclick', e => {

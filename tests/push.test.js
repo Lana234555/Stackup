@@ -149,5 +149,27 @@ t('вимкнути на пристрої', () => {
   ok(r.devices.length === 0);
 });
 
+t('сторінка «Сповіщення»: історія, непрочитані, позначити прочитаним', () => {
+  const r = g.post({ action: 'notifs', token });
+  ok(r.ok && r.items.length >= 5, 'items ' + r.items.length);
+  ok(r.items.some(x => /Домашку перевірено/.test(x.title) && /lesson=a001/.test(x.url)), 'домашка в історії');
+  ok(r.items.some(x => /Опубліковано в Instagram/.test(x.title) && x.kind === 'published'), 'публікація');
+  ok(!r.items.some(x => /працюють/.test(x.title)), 'тест не потрапляє в історію');
+  ok(r.items[0].at >= r.items[r.items.length - 1].at, 'нові зверху');
+  ok(r.unread === r.items.length, 'усі непрочитані');
+  const one = g.post({ action: 'notifsRead', token, ids: [r.items[0].id] });
+  ok(one.unread === r.unread - 1 && one.items[0].read, 'одне прочитане');
+  ok(g.post({ action: 'notifsRead', token, all: true }).unread === 0, 'усі прочитані');
+  ok(g.post({ action: 'notifs' }).error === 'unauthorized', 'без сесії');
+});
+t('стара перевірена домашка потрапляє в історію один раз (без push)', () => {
+  const g2 = create(CODE); signIn(g2);
+  g2.props.ACADEMY_KNOWN = JSON.stringify({ lessons: ['a001'], feedback: ['a001@2026-12-03'] });
+  g2.hooks.reply = url => /academy\/index\.json/.test(url) ? { lessons: [{ id: 'a001', title: 'Стратегія' }] } : /feedback\/index\.json/.test(url) ? { items: [{ lesson: 'a001', date: '2026-12-03', grade: '8 з 10' }] } : null;
+  g2.ctx.checkAcademy(); g2.ctx.checkAcademy();
+  const items = g2.ctx.notifsList().items;
+  ok(items.length === 1 && /8 з 10/.test(items[0].title) && /Стратегія/.test(items[0].body), JSON.stringify(items));
+});
+
 console.log(`\n${pass} пройдено, ${fail} з помилками`);
 process.exit(fail ? 1 : 0);
