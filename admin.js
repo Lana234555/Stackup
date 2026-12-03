@@ -388,6 +388,13 @@ function renderTable() {
 }
 
 /* ---------- меню сторінки «Заявки» ---------- */
+// посилання, які надсилаємо клієнтам: бриф, портфоліо, ціни (кожен ринок — окремий файл)
+const CLIENT_LINKS = [
+  ['brief', 'Бриф', [['/brief.html?mode=has', 'є ТЗ'], ['/brief.html?mode=none', 'створити ТЗ']]],
+  ['portfolio', 'Портфоліо', [['/content/library/portfolio/Stackup-cases-UA.pdf', 'UA'], ['/content/library/portfolio/Stackup-case-studies-EN.pdf', 'EN']]],
+  ['prices', 'Ціни', [['/content/library/prices/Stackup-prices-Ukraine.pdf', 'Україна'], ['/content/library/prices/Stackup-pricing-Europe.pdf', 'Європа'], ['/content/library/prices/Stackup-pricing-USA.pdf', 'США']]]
+];
+const LINK_ICO = { brief: '✎', portfolio: '◫', prices: '$' };
 function leadSubnav() {
   const n = s => items.filter(x => x.status === s).length, unread = items.filter(isUnread).length;
   const b = (attr, label, on, cnt, hot) => `<button type="button" ${attr} aria-pressed="${on}">${label}<em${hot && cnt ? ' class="hot"' : ''}>${cnt || ''}</em></button>`;
@@ -402,8 +409,8 @@ function leadSubnav() {
     ${schema.tags.length ? `<div class="sn-g mono">ТЕГИ</div>${schema.tags.map(t => b(`data-subtag="${esc(t.id)}"`, `<i class="sn-tag ${esc(t.tone || 'peach')}"></i>${esc(t.name)}`, F.tag === t.id, items.filter(x => tagsOf(x.id).includes(t.id)).length)).join('')}` : ''}
     <div class="sn-g mono">ДІЇ</div>
     ${b('data-selmode="1"', (selecting ? '<span class="ico">×</span>Завершити вибір' : '<span class="ico">☐</span>Вибрати кілька'), selecting, '')}
-    <button type="button" data-copylink="/brief.html?mode=has"><span class="ico">✎</span>Бриф: є ТЗ<em>⧉</em></button>
-    <button type="button" data-copylink="/brief.html?mode=none"><span class="ico">✚</span>Бриф: створити ТЗ<em>⧉</em></button>`;
+    <div class="sn-g mono">ДЛЯ КЛІЄНТА · КОПІЮВАТИ</div>
+    ${CLIENT_LINKS.map(([k, l, list]) => list.map(([u, n]) => `<button type="button" data-copylink="${u}"><span class="ico">${LINK_ICO[k]}</span>${l}: ${n}<em>⧉</em></button>`).join('')).join('')}`;
 }
 
 /* ---------- масові дії ---------- */
@@ -426,6 +433,21 @@ function renderBulk() {
     <button type="button" class="bk-del mono" data-bulk="delete"${dis}>ВИДАЛИТИ</button></span>
     <button type="button" class="icon-btn" data-bulk="close" aria-label="Завершити вибір">×</button>`;
 }
+// сервер відповів «unknown action»: з'ясовуємо, яку саме версію коду запущено за адресою, яку використовує адмінка
+async function serverCheck() {
+  let info = null; try { info = await (await fetch(EP + '?action=ping', { cache: 'no-store', credentials: 'omit' })).json(); } catch (e) {}
+  const id = (EP.match(/\/s\/([^/]+)\/exec/) || [])[1] || '';
+  const short = id ? id.slice(0, 12) + '…' + id.slice(-6) : EP;
+  alert((info && info.bulk ? 'Сервер уже новий, але дія не пройшла. Онови сторінку і спробуй ще раз.' :
+    'За адресою, яку використовує адмінка, досі працює СТАРИЙ код (без масових дій).\n\n' +
+    'Адмінка звертається до розгортання з ID:\n' + short + '\n\n' +
+    'Як виправити:\n' +
+    '1. Відкрий той проєкт Apps Script, у якого в Project Settings → Script properties є TG_TOKEN (у тебе два проєкти з однаковою назвою).\n' +
+    '2. Встав новий Code.gs і обов’язково натисни «Зберегти» (дискета або Ctrl+S).\n' +
+    '3. Deploy → Manage deployments. Знайди розгортання, чий ID починається так само, як вище. Натисни олівець → Version: New version → Deploy.\n' +
+    '   НЕ «New deployment»: воно створює нову адресу, і адмінка про неї не знає.\n\n' +
+    'Перевірка: відкрий у браузері ' + EP + '?action=ping — у відповіді має бути "bulk":true.'));
+}
 async function runBulk(op, value) {
   const ids = [...sel]; if (!ids.length || !op) return;
   const n = ids.length, word = n === 1 ? 'заявку' : n < 5 ? 'заявки' : 'заявок';
@@ -436,7 +458,7 @@ async function runBulk(op, value) {
   if (op === 'delete') { items = items.filter(x => !sel.has(x.id)); ids.forEach(id => { delete profiles[id]; delete cache[id]; }); if (sel.has(current)) closeDrawer(); }
   sel.clear(); render();
   try { await apiPost({ action: 'bulk', op, ids, value, confirm: op === 'delete' }); document.dispatchEvent(new CustomEvent('stackup:leads')); }
-  catch (e) { items = backup.items; profiles = backup.profiles; ids.forEach(id => sel.add(id)); render(); alert(/unknown action/i.test(e.message) ? 'Масові дії ще не підключені на сервері.\n\nВстав новий Code.gs у Google Apps Script і створи нову версію розгортання (Deploy → Manage deployments → New version). Після цього видалення запрацює.' : 'Не вдалося виконати дію: ' + e.message); }
+  catch (e) { items = backup.items; profiles = backup.profiles; ids.forEach(id => sel.add(id)); render(); if (/unknown action/i.test(e.message)) serverCheck(); else alert('Не вдалося виконати дію: ' + e.message); }
 }
 
 /* ---------- drawer ---------- */
@@ -756,6 +778,7 @@ if (DEMO) setTimeout(() => {
 
 /* ---------- спільне з hub.js (контент, огляд, матеріали) ---------- */
 window.StackupCRM = {
+  links: CLIENT_LINKS,
   subnav: () => leadSubnav(),
   demo: DEMO,
   call: body => authed(body),

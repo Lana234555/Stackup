@@ -287,6 +287,7 @@ function renderCompose() {
     ${ch === 'email' ? `<input type="text" id="chSubject" maxlength="200" placeholder="Тема листа" value="${esc(d.subject || defaultSubject(id))}" aria-label="Тема листа"${writing ? ' disabled' : ''}>` : ''}
     <div class="ch-box"><textarea id="chText" rows="2" maxlength="${ch === 'email' ? 20000 : 4000}" placeholder="${ch === 'email' ? 'Текст листа…' : 'Повідомлення…'}" aria-label="Текст повідомлення"${writing ? ' disabled' : ''}>${esc(d.text || '')}</textarea>
       <div class="ch-writing" aria-hidden="${!writing}"><span class="ai-spark">✱</span><b>Claude пише ${a.busy === 'followup' ? 'нагадування' : 'відповідь'}</b><span class="dots"><i></i><i></i><i></i></span><span class="sk-l w90"></span><span class="sk-l w70"></span><span class="sk-l w40"></span></div></div>
+    <div class="ch-links" role="group" aria-label="Вставити посилання"><span class="mono">ВСТАВИТИ</span>${(C.links || []).map(([k, l, list]) => `<span class="ch-lg"><b>${l}</b>${list.map(([u, n]) => `<button type="button" data-cins="${esc(u)}"${writing ? ' disabled' : ''} title="Вставити посилання в повідомлення">${esc(n)}</button>`).join('')}</span>`).join('')}</div>
     <div class="ch-tools">
       <button type="button" class="ch-ai" data-cai="reply"${a.busy ? ' disabled' : ''}><span class="ai-spark">✱</span>Відповідь від Claude</button>
       <button type="button" class="ch-ai" data-cai="followup"${a.busy ? ' disabled' : ''}><span>↻</span>Нагадування</button>
@@ -513,6 +514,7 @@ async function addTask(t) {
 document.addEventListener('click', e => {
   const t = e.target;
   const cv = t.closest('[data-chat]'); if (cv) { e.preventDefault(); e.stopPropagation(); $('#toast').hidden = true; C.open(cv.dataset.chat, 'chat'); return; }
+  const ci = t.closest('[data-cins]'); if (ci) { const x = $('#chText'); if (!x || x.disabled) return; const u = location.origin + ci.dataset.cins, a = x.selectionStart ?? x.value.length, z = x.selectionEnd ?? a, pre = x.value.slice(0, a), ins = (pre && !/\s$/.test(pre) ? ' ' : '') + u + ' '; x.value = pre + ins + x.value.slice(z); x.focus(); x.setSelectionRange(a + ins.length, a + ins.length); x.dispatchEvent(new Event('input', { bubbles: true })); return; }
   const cf = t.closest('[data-cfilter]'); if (cf) { filter = cf.dataset.cfilter; store.set('stackup-chat-filter', filter); render(); return; }
   if (t.closest('#chRefresh')) { inbox.loaded = inbox.loaded && true; loadInbox(); return; }
   const cc = t.closest('[data-ccopy]'); if (cc) { const u = cc.dataset.ccopy; navigator.clipboard && navigator.clipboard.writeText(u).then(() => C.toast('<span class="mono">СКОПІЙОВАНО</span> <b>' + esc(u) + '</b>')); return; }
