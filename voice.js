@@ -76,6 +76,7 @@ function toBase64(blob) {
 function enhance(el) {
   if (el.dataset.voice === 'on' || el.dataset.voice === 'off') return;
   el.dataset.voice = 'on';
+  checkServer(); // заздалегідь, щоб натискання мікрофона спрацьовувало одразу
   const wrap = document.createElement('span');
   wrap.className = 'vx' + (el.tagName === 'TEXTAREA' ? ' vx-area' : '');
   el.parentNode.insertBefore(wrap, el);
@@ -249,7 +250,6 @@ function init(o) {
   if (!SR && !CAN_REC) return; // браузер не вміє ні того, ні іншого — без кнопок
   opts = Object.assign({ selector: 'textarea', endpoint: '' }, o);
   document.documentElement.classList.add('has-voice');
-  checkServer();
   const go = () => {
     const root = $(opts.root);
     if (!root) return;
