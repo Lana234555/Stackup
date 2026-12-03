@@ -43,6 +43,7 @@ body{background:#fff}
 .btn{display:inline-flex;align-items:center;gap:22px;padding:30px 44px;border-radius:99px;background:${GRAD};color:${C.ink};font:800 40px Montserrat;box-shadow:0 0 120px rgba(253,170,126,.55)}
 .pill{display:inline-block;padding:12px 26px;border-radius:99px;font:700 26px Montserrat;color:${C.ink}}
 .big{display:flex;align-items:center;justify-content:center;border-radius:50%;font-weight:800;letter-spacing:-.06em}
+body.ov{background:transparent}.ov .ph{visibility:hidden}.ov .fr.edph{background:transparent}.ov .fr::after{display:none}
 .st{position:absolute;filter:drop-shadow(0 20px 40px rgba(0,0,0,.45))}
 .ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0}
 .phs{position:absolute;inset:0;z-index:1}
@@ -69,6 +70,10 @@ body{background:#fff}
 //  layout "card"  — фото в рамці-картці з поворотом поверх градієнта (x, y, w, h, rot)
 //  layout "arch"  — фото в арці (x, y, w, h)
 //  layout "split" — фото праворуч/ліворуч на половину кадру (side: "right" | "left")
+//  layout "fit"   — фото ЦІЛКОМ, нічого не обрізано (люди видно повністю): саме фото по центру,
+//                   а за ним те саме фото, розмите й темне. pos — де стоїть фото ("center 62%" = трохи нижче центру)
+// Для кадрів із "full" і "fit" генератор ще пише шар тексту oNN.png і edit.json,
+// щоб Лана могла сама посунути / наблизити / освітлити фото в кабінеті (Контент → пост → «Редагувати фото»).
 const photoFile = ph => {
   const file = path.resolve(ROOT, ph.src);
   if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file)) throw new Error('photo not found: ' + ph.src);
@@ -98,6 +103,9 @@ function photoLayer(ph, W, H, story) {
       <div class="phs" style="background:linear-gradient(${left ? 270 : 90}deg,${C.ink} 0%,rgba(19,20,18,0) 40%)"></div></div>`;
   }
   const d = ph.dim == null ? .5 : ph.dim, sh = ph.shade || 'top';
+  const base = lay === 'fit'
+    ? `<img class="ph" src="file://${file}" style="filter:blur(46px) brightness(.5);transform:scale(1.2)"><img class="ph" src="file://${file}" style="object-fit:contain;object-position:${ph.pos || 'center'};${grain(ph)}">`
+    : img();
   const tint = ph.paper ? '244,244,236' : '19,20,18';
   const grad = sh === 'bottom'
     ? `linear-gradient(180deg,rgba(${tint},${d * .5}) 0%,rgba(${tint},0) 30%,rgba(${tint},${d * .6}) 55%,rgba(${tint},${Math.min(.95, d * 1.7)}) 100%)`
@@ -105,17 +113,18 @@ function photoLayer(ph, W, H, story) {
     : sh === 'left' ? `linear-gradient(90deg,rgba(${tint},${Math.min(.92, d * 1.6)}) 0%,rgba(${tint},${d * .6}) 45%,rgba(${tint},0) 75%)`
     : sh === 'all' ? `rgba(${tint},${d})`
     : `linear-gradient(180deg,rgba(${tint},${Math.min(.95, d * 1.6)}) 0%,rgba(${tint},${d * .7}) 40%,rgba(${tint},0) 62%,rgba(${tint},${d * .9}) 100%)`;
-  return `${img()}<div class="phs" style="background:${grad}"></div>`;
+  return `${base}<div class="phs" style="background:${grad}"></div>`;
 }
 
 function bg(i, c1, c2, W, H, f, light, story) {
   const ph = photoOf(f);
-  if (ph && (ph.layout || 'full') === 'full') return photoLayer(ph, W, H, story);
+  if (ph && ['full', 'fit'].includes(ph.layout || 'full')) return photoLayer(ph, W, H, story);
   if (light) return `<div class="blob" style="left:${-260 + (i % 2) * 380}px;top:-300px;width:820px;height:820px;background:${c1};filter:blur(170px);opacity:.45"></div><div class="blob" style="left:520px;top:${H - 560}px;width:760px;height:760px;background:${c2};filter:blur(170px);opacity:.4"></div><div class="lines"></div>${ph ? photoLayer(ph, W, H, story) : ''}`;
   const blob = (x, y, d, c, o, b) => `<div class="blob" style="left:${x}px;top:${y}px;width:${d}px;height:${d}px;background:${c};filter:blur(${b}px);opacity:${o}"></div>`;
   return blob(-300 + (i % 2) * 380, -260, 900, c1, .9, 150) + blob(480, H - 670 - (i % 3) * 120, 900, c2, .85, 150) + blob(620, H * .3, 520, C.lav, .35, 140) + '<div class="lines"></div>' + (ph ? photoLayer(ph, W, H, story) : '');
 }
 
+const editable = f => { const ph = photoOf(f); return !!ph && ['full', 'fit'].includes(ph.layout || 'full'); };
 function frame(f, i, n, spec) {
   const story = spec.format !== 'post';
   const W = 1080, H = story ? 1920 : 1350;
@@ -170,11 +179,11 @@ function frame(f, i, n, spec) {
   const foot = story && spec.foot !== false
     ? `<div class="abs ey" style="left:${pad}px;top:1655px;z-index:30;display:flex;align-items:center;gap:14px"><span style="width:14px;height:14px;background:${LOGO_DOT}"></span>${esc(spec.foot || spec.title)}</div><div class="abs ey" style="right:${pad}px;top:1655px;z-index:30">${String(i + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}</div>`
     : (!story ? `<div class="abs ey" style="left:${pad}px;top:${H - 96}px;z-index:30;font-size:18px">${esc(spec.footLeft || 'stackup.studio')}</div>${n > 1 ? `<div class="abs ey" style="right:${pad}px;top:${H - 96}px;z-index:30;font-size:18px">${String(i + 1).padStart(2, '0')} / ${String(n).padStart(2, '0')}</div>` : ''}` : '');
-  const light = (f.theme || spec.theme) === 'light' && lay !== 'full' && lay !== 'top' && lay !== 'split';
+  const light = (f.theme || spec.theme) === 'light' && !['full', 'fit', 'top', 'split'].includes(lay);
   const inkText = f.ink || light;
   const posCss = f.place === 'bottom' ? `bottom:${(story ? 330 : 150) - (f.y || 0)}px` : f.place === 'center' ? `top:50%;transform:translateY(-50%)` : `top:${top + (f.y || 0)}px`;
   const credit = ph && ph.credit ? `<div class="abs" style="right:${pad}px;top:${story ? 1610 : H - 130}px;z-index:30;font:500 17px Montserrat;opacity:.55;text-align:right">Фото: ${esc(ph.credit)}</div>` : '';
-  return `<div class="fr${light ? ' light' : ''}${inkText ? ' ink' : ''}" id="f${i}" style="width:${W}px;height:${H}px">${bg(i + (spec.seed || 0), c1, c2, W, H, f, light, story)}
+  return `<div class="fr${light ? ' light' : ''}${inkText ? ' ink' : ''}${editable(f) ? ' edph' : ''}" id="f${i}" style="width:${W}px;height:${H}px">${bg(i + (spec.seed || 0), c1, c2, W, H, f, light, story)}
     <div class="logo" style="top:${story ? 205 : 58}px">STACKUP<i></i></div>
     <div class="abs" style="left:${pad + (f.x || 0)}px;${posCss};right:${pad}px;z-index:20${f.width ? `;width:${f.width}px` : ''}${f.align ? `;text-align:${f.align}` : ''}">${body}</div>${st}${credit}${foot}</div>`;
 }
@@ -205,6 +214,21 @@ function frame(f, i, n, spec) {
     await el.screenshot({ path: path.join(out, prefix + nn + '.jpg'), type: 'jpeg', quality: 92 });
     media.push(`ig/${dir}/${prefix}${nn}.jpg`);
   }
+  // шар тексту без фото (прозорий) + edit.json — для «Редагувати фото» в кабінеті
+  const edit = { w: 1080, h: spec.format !== 'post' ? 1920 : 1350, frames: {} };
+  if (frames.some(editable)) {
+    await p.evaluate(() => document.body.classList.add('ov'));
+    for (let i = 0; i < frames.length; i++) {
+      if (!editable(frames[i])) continue;
+      const nn = String(i + 1).padStart(2, '0'), ph = photoOf(frames[i]);
+      await p.locator('#f' + i).screenshot({ path: path.join(out, prefix + 'o' + nn + '.png'), omitBackground: true });
+      edit.frames[`ig/${dir}/${prefix}${nn}.jpg`] = { photo: path.relative(path.join(ROOT, 'content'), photoFile(ph)).split(path.sep).join('/'), overlay: `ig/${dir}/${prefix}o${nn}.png`,
+        fit: ph.layout === 'fit', pos: ph.pos || 'center', bw: !!ph.bw };
+    }
+    await p.evaluate(() => document.body.classList.remove('ov'));
+  }
+  const editFile = path.join(out, prefix + 'edit.json');
+  if (Object.keys(edit.frames).length) fs.writeFileSync(editFile, JSON.stringify(edit, null, 1)); else if (fs.existsSync(editFile)) fs.unlinkSync(editFile);
   // thumbnails 360px wide
   const tp = await b.newPage({ viewport: { width: 400, height: 700 } });
   for (let i = 0; i < frames.length; i++) {

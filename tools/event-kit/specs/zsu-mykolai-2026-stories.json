@@ -11,16 +11,17 @@
   {
    "photo": {
     "src": "content/bank/stock/zsu-soldier-smile.jpg",
-    "pos": "62% center",
-    "dim": 0.55,
+    "pos": "center 27%",
+    "dim": 0.35,
     "shade": "bottom",
-    "credit": "Сухопутні війська ЗСУ · CC BY 4.0"
+    "credit": "Сухопутні війська ЗСУ · CC BY 4.0",
+    "layout": "fit"
    },
    "place": "bottom",
    "eyebrow": "6 грудня · День ЗСУ",
    "h1": "Дякуємо",
    "upper": true,
-   "size": 150,
+   "size": 130,
    "h2": "тим, хто нас тримає.",
    "hl": "peach",
    "body": "Ми працюємо, будуємо і плануємо наступний рік **завдяки вам.**"
@@ -28,14 +29,15 @@
   {
    "photo": {
     "src": "content/bank/stock/zsu-three-soldiers.jpg",
-    "pos": "35% center",
-    "dim": 0.75,
-    "shade": "bottom"
+    "pos": "center 25%",
+    "dim": 0.35,
+    "shade": "bottom",
+    "layout": "fit"
    },
    "tpl": "quote",
    "quote": "Борітеся — поборете,\nвам Бог помагає!\nЗа вас правда, за вас слава\nі воля святая!",
    "author": "Тарас Шевченко, «Кавказ»",
-   "size": 64,
+   "size": 58,
    "quoteColor": "sky",
    "place": "bottom"
   },
