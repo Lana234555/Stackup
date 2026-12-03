@@ -20,6 +20,8 @@
  * Налаштування — див. backend/README.md (один раз, ~10 хв).
  */
 
+// Версія коду сервера. Кабінет перевіряє її через ?action=ping і показує банер, якщо розгортання працює на старому коді.
+const BACKEND_VERSION = '2026-12-03';
 const ROOT_NAME = 'Stackup — Брифи';
 const SHEET_NAME = 'Заявки';
 const LOG_SHEET = 'Журнал';
@@ -178,7 +180,7 @@ function doPost(e) {
 
 function doGet(e) {
   const q = e && e.parameter || {};
-  if (q.action === 'ping') return out({ ok: true, app: 'stackup-briefs' });
+  if (q.action === 'ping') return out({ ok: true, app: 'stackup-briefs', v: BACKEND_VERSION });
   // дані кабінету через GET більше не віддаються: токени не мають потрапляти в адресу
   return out({ ok: false, error: 'unauthorized' });
 }
