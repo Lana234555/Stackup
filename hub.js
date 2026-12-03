@@ -25,15 +25,15 @@ const STATUS = {
 };
 const SECS = ['home', 'chats', 'leads', 'content', 'tasks', 'mail', 'strategy', 'library', 'settings'];
 const TITLES = { home: 'Огляд', chats: 'Чати', leads: 'Заявки', content: 'Контент', tasks: 'Задачі', mail: 'Розсилки', strategy: 'Стратегія', library: 'Матеріали', settings: 'Налаштування' };
-const CTABS = [['review', 'На затвердженні'], ['changes', 'Правки'], ['scheduled', 'Заплановано'], ['published', 'Опубліковано'], ['all', 'Усе'], ['bank', '✱ Банк постів'], ['plan', 'Календар'], ['grid', 'Сітка профілю']];
+const CTABS = [['fresh', '✱ Нове'], ['review', 'На затвердженні'], ['changes', 'Правки'], ['scheduled', 'Заплановано'], ['published', 'Опубліковано'], ['all', 'Усе'], ['bank', '✱ Банк постів'], ['plan', 'Календар'], ['grid', 'Сітка профілю']];
 
 let sec = SECS.includes(new URLSearchParams(location.search).get('s')) ? new URLSearchParams(location.search).get('s') : store.get('stackup-hub-sec', 'home');
 let ctab = store.get('stackup-hub-ctab', 'review');
 let libOnly = store.get('stackup-hub-lib', 'all');
 let manifest = { items: [] }, library = null, state = {}, ig = { connected: false }, ai = { connected: false }, loaded = false, busy = false, open = null, slide = 0, month = null, pollT = null, ed = null;
-let tasks = [], tasksLoaded = false, insights = null, cal = null;
+let tasks = [], tasksLoaded = false, insights = null, cal = null, growth = null;
 let bankData = null, bankSel = [], requests = [], github = { connected: false }, rq = null;
-const RQ_CHANGES = [['colors', 'Інші кольори'], ['photo', 'З моїм фото'], ['nophoto', 'Без фото'], ['minimal', 'Мінімалізм'], ['bright', 'Яскравіше'], ['dark', 'Темніше'], ['stickers', 'Мої стікери'], ['type', 'Інший шрифт'], ['layout', 'Інша композиція']];
+const RQ_CHANGES = [['copy', 'Новий текст на картинці'], ['colors', 'Інші кольори'], ['photo', 'З моїм фото'], ['nophoto', 'Без фото'], ['minimal', 'Мінімалізм'], ['bright', 'Яскравіше'], ['dark', 'Темніше'], ['stickers', 'Мої стікери'], ['type', 'Інший шрифт'], ['layout', 'Інша композиція']];
 
 /* ---------- дані ---------- */
 async function fetchJson(u) { const r = await fetch(u + (u.includes('?') ? '&' : '?') + 't=' + Date.now(), { cache: 'no-store', credentials: 'omit' }); if (!r.ok) throw new Error('http ' + r.status); return r.json(); }
@@ -55,8 +55,8 @@ async function loadTasks() {
   try { tasks = (await C.call({ action: 'tasks' })).items || []; tasksLoaded = true; } catch (e) { if (e.message === 'unauthorized') throw e; }
 }
 async function loadStatic() {
-  const [a, b] = await Promise.all([fetchJson(BASE + 'insights.json').catch(() => null), fetchJson(BASE + 'calendar.json').catch(() => null)]);
-  if (a) insights = a; if (b) cal = b;
+  const [a, b, g] = await Promise.all([fetchJson(BASE + 'insights.json').catch(() => null), fetchJson(BASE + 'calendar.json').catch(() => null), fetchJson(BASE + 'growth.json').catch(() => null)]);
+  if (a) insights = a; if (b) cal = b; if (g) growth = g;
 }
 async function act(id, op, extra) {
   if (busy) return; busy = true;
@@ -99,7 +99,7 @@ function bankIndex() {
   ((bankData && bankData.sets) || []).forEach(set => (set.items || []).forEach(b => { if (/^[a-z][1-9]$/.test(b.id)) ix['bank-' + b.id] = { ...b, set }; }));
   return ix;
 }
-function bankAsItem(id, b) { return { id, kind: 'post', title: b.title, media: [b.media], thumbs: [b.thumb], caption: '', note: 'З банку постів · ' + b.set.title, series: 'Банк постів', bank: true }; }
+function bankAsItem(id, b) { return { id, kind: 'post', title: b.title, media: [b.media], thumbs: [b.thumb], caption: '', note: 'З банку постів · ' + b.set.title, series: 'Банк постів', bank: true, added: b.added || '' }; }
 function allRaw() {
   const have = new Set(manifest.items.map(x => x.id)), ix = bankIndex();
   return manifest.items.concat(Object.keys(state).filter(id => !have.has(id) && ix[id]).map(id => bankAsItem(id, ix[id])));
@@ -118,6 +118,15 @@ function items() {
   });
 }
 const byStatus = st => items().filter(x => x.status === st);
+/* «Нове»: що Claude створив або оновив, а ти ще не відкривала (на цьому пристрої) */
+let seen = store.get('stackup-seen', null);
+if (!seen || typeof seen !== 'object') { seen = { _base: Date.now() - 2 * DAY }; store.set('stackup-seen', seen); }
+const tsOf = v => { const t = Date.parse(v || ''); return isNaN(t) ? 0 : t; };
+function stampOf(x) { return Math.max(tsOf(x.updated), tsOf(x.created), tsOf(x.added), ...(x.variants || []).map(v => tsOf(v && (v.updated || v.created)))); }
+const isFresh = x => { const t = stampOf(x); return t > 0 && t > (seen[x.id] || seen._base || 0); };
+function markSeen(ids) { const now = Date.now(); ids.forEach(id => { seen[id] = now; }); store.set('stackup-seen', seen); }
+const freshItems = () => items().filter(isFresh);
+const newTag = x => isFresh(x) ? '<em class="new-tag">НОВЕ</em>' : '';
 const feed = x => x.kind !== 'stories';
 
 /* ---------- розділи ---------- */
@@ -131,7 +140,8 @@ function setSec(s, tab) {
 function applySec() {
   $('#app').dataset.sec = sec;
   $$('.sec').forEach(el => { el.hidden = el.dataset.section !== sec; });
-  $$('[data-sec]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sec === sec && (!b.dataset.ctab || b.dataset.ctab === ctab || (b.dataset.ctab === 'review' && !['plan', 'grid'].includes(ctab))))));
+  const isLearn = ['learn', 'basics'].includes(stab);
+  $$('[data-sec]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.sec !== 'strategy' || !b.closest('.side-nav, .tabbar, .more-nav') || (b.dataset.stab === 'learn') === isLearn) && b.dataset.sec === sec && (!b.dataset.ctab || b.dataset.ctab === ctab || (b.dataset.ctab === 'review' && !['plan', 'grid'].includes(ctab))))));
   const r = byStatus('review').length, ch = byStatus('changes').length;
   $('#cntReview').textContent = r || ''; $('#tabReview').textContent = r || '';
   const nNew = C.leads().filter(C.isUnread).length; $('#tabNew').textContent = nNew || '';
@@ -139,7 +149,8 @@ function applySec() {
   document.title = TITLES[sec] + ' — Stackup';
   const nChat = window.StackupChat ? window.StackupChat.unread() : 0;
   $('#cntChats').textContent = nChat || ''; $('#tabChats').textContent = nChat || '';
-  $('#grpLeads').textContent = (nNew + nChat) || ''; $('#grpContent').textContent = r || ''; $('#grpWork').textContent = hot || '';
+  const nFresh = freshItems().length;
+  $('#grpLeads').textContent = (nNew + nChat) || ''; $('#grpContent').textContent = (r + nFresh) || ''; $('#grpWork').textContent = hot || '';
   sideGroups();
   void ch;
 }
@@ -162,10 +173,10 @@ function renderSubnav() {
   let html = '';
   if (sec === 'leads' && C.subnav) html = C.subnav();
   if (sec === 'content') {
-    const it = items(), count = t => t === 'all' ? it.length : it.filter(x => x.status === t).length;
-    const CI = { review: '◉', changes: '✎', scheduled: '◷', published: '✓', all: '❏', plan: '▤', grid: '⊞', bank: '✦' };
-    const btn = ([k, l]) => `<button type="button" data-ctab-only="${k}" aria-pressed="${ctab === k}"><span class="ico">${CI[k] || '•'}</span>${esc(l.replace('✱ ', ''))}${['plan', 'grid', 'bank'].includes(k) ? '' : `<em${k === 'review' && count(k) ? ' class="hot"' : ''}>${count(k) || ''}</em>`}</button>`;
-    html = `<div class="sn-h">Контент</div><div class="sn-g mono">ПУБЛІКАЦІЇ</div>${CTABS.filter(([k]) => ['review', 'changes', 'scheduled', 'published', 'all'].includes(k)).map(btn).join('')}
+    const it = items(), count = t => t === 'all' ? it.length : t === 'fresh' ? it.filter(isFresh).length : it.filter(x => x.status === t).length;
+    const CI = { fresh: '✱', review: '◉', changes: '✎', scheduled: '◷', published: '✓', all: '❏', plan: '▤', grid: '⊞', bank: '✦' };
+    const btn = ([k, l]) => `<button type="button" data-ctab-only="${k}" aria-pressed="${ctab === k}"><span class="ico">${CI[k] || '•'}</span>${esc(l.replace('✱ ', ''))}${['plan', 'grid', 'bank'].includes(k) ? '' : `<em${(k === 'review' || k === 'fresh') && count(k) ? ' class="hot"' : ''}>${count(k) || ''}</em>`}</button>`;
+    html = `<div class="sn-h">Контент</div><div class="sn-g mono">ПУБЛІКАЦІЇ</div>${CTABS.filter(([k]) => ['fresh', 'review', 'changes', 'scheduled', 'published', 'all'].includes(k)).map(btn).join('')}
       <div class="sn-g mono">ПЛАНУВАННЯ</div>${CTABS.filter(([k]) => ['plan', 'grid'].includes(k)).map(btn).join('')}
       <div class="sn-g mono">ІДЕЇ</div>${CTABS.filter(([k]) => k === 'bank').map(btn).join('')}`;
   }
@@ -188,10 +199,11 @@ function taskSubnav() {
 }
 // Стратегія: вкладки, згруповані за змістом
 function stratSubnav() {
-  const I = { trends: '✺', dates: '▤', clients: '◎', week: '◷', market: '◈', learn: '✎', basics: '❏' }, L = Object.fromEntries(STABS);
+  const I = { trends: '✺', dates: '▤', free: '$', clients: '◎', week: '◷', market: '◈', learn: '✎', basics: '❏' }, L = Object.fromEntries(STABS);
   const b = k => `<button type="button" data-stab="${k}" aria-pressed="${stab === k}"><span class="ico">${I[k]}</span>${esc(L[k])}</button>`;
+  if (['learn', 'basics'].includes(stab)) return `<div class="sn-h">Навчання</div><div class="sn-g mono">УРОКИ</div>${b('learn')}${b('basics')}`;
   const nav = stab === 'trends' && trDays().length ? `<div class="sn-tr">${trCal()}</div>` : '';
-  return `<div class="sn-h">Стратегія</div><div class="sn-g mono">ЩОДНЯ</div>${b('trends')}${nav}${b('dates')}<div class="sn-g mono">РІСТ</div>${b('clients')}${b('week')}${b('market')}<div class="sn-g mono">НАВЧАННЯ</div>${b('learn')}${b('basics')}`;
+  return `<div class="sn-h">Стратегія</div><div class="sn-g mono">ЩОДНЯ</div>${b('trends')}${nav}${b('dates')}<div class="sn-g mono">РІСТ</div>${b('free')}${b('clients')}${b('week')}${b('market')}`;
 }
 // Огляд і Налаштування: перехід до блоків сторінки
 function jumpSubnav(title, root) {
@@ -228,7 +240,7 @@ function tile(x, big) {
   const n = x.kind === 'reel' ? '▶' : (x.media || []).length > 1 ? '❐ ' + x.media.length : '';
   return `<button type="button" class="ctile${big ? ' big' : ''} k-${esc(x.kind)}" data-item="${esc(x.id)}">
     <span class="ctile-img"><img src="${esc(thumbOf(x))}" alt="" loading="lazy">${n ? `<i>${n}</i>` : ''}</span>
-    <span class="ctile-meta"><span class="mono">${esc(KIND[x.kind] || x.kind)}${x.time ? ' · ' + esc(when(x.time)) : ''}</span><b>${esc(x.title)}</b>${chip(x.status)}</span>
+    <span class="ctile-meta"><span class="mono">${esc(KIND[x.kind] || x.kind)}${x.time ? ' · ' + esc(when(x.time)) : ''} ${newTag(x)}</span><b>${esc(x.title)}</b>${chip(x.status)}</span>
   </button>`;
 }
 function igBanner() {
@@ -246,7 +258,7 @@ function renderHome() {
   const kp = (l, n, t, sec2, tab) => `<button type="button" class="kpi ${t}" data-sec="${sec2}"${tab ? ` data-ctab="${tab}"` : ''}><span class="mono">${l}</span><b>${n}</b></button>`;
   $('#secHome').innerHTML = head(esc(hello) + '<span class="serif">, Лано.</span>', esc(fmt(new Date(), { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase())) +
     igBanner() +
-    `<div class="kpis hub-kpis">${kp('НОВІ ЗАЯВКИ', unread.length, unread.length ? 'acid' : '', 'leads')}${kp('ЗАЯВКИ В РОБОТІ', work.length, '', 'leads')}${kp('НА ЗАТВЕРДЖЕННІ', review.length, review.length ? 'acid' : '', 'content', 'review')}${kp('ПУБЛІКАЦІЙ ЗА 7 ДНІВ', week, '', 'content', 'plan')}${kp('ТЕРМІНОВІ ЗАДАЧІ', hotTasks().length, hotTasks().length ? 'acid' : '', 'tasks')}</div>
+    `<div class="kpis hub-kpis">${kp('НОВІ ЗАЯВКИ', unread.length, unread.length ? 'acid' : '', 'leads')}${kp('ЗАЯВКИ В РОБОТІ', work.length, '', 'leads')}${kp('НОВЕ ВІД CLAUDE', it.filter(isFresh).length, it.filter(isFresh).length ? 'acid' : '', 'content', 'fresh')}${kp('НА ЗАТВЕРДЖЕННІ', review.length, review.length ? 'acid' : '', 'content', 'review')}${kp('ПУБЛІКАЦІЙ ЗА 7 ДНІВ', week, '', 'content', 'plan')}${kp('ТЕРМІНОВІ ЗАДАЧІ', hotTasks().length, hotTasks().length ? 'acid' : '', 'tasks')}</div>
     <div class="home-grid">
       <section class="panel wide"><div class="panel-h"><h2>Чекає на тебе</h2><button type="button" class="link mono" data-sec="content" data-ctab="review">УСІ ${review.length} →</button></div>
         ${review.length ? `<div class="strip-row">${review.slice(0, 8).map(x => tile(x)).join('')}</div>` : '<p class="empty">Усе затверджено. Нові пости з’являться тут, щойно я їх підготую.</p>'}
@@ -262,16 +274,16 @@ function renderHome() {
 /* ---------- контент ---------- */
 function renderContent() {
   const it = items();
-  const count = t => t === 'all' ? it.length : it.filter(x => x.status === t).length;
+  const count = t => t === 'all' ? it.length : t === 'fresh' ? it.filter(isFresh).length : it.filter(x => x.status === t).length;
   const tabs = CTABS.map(([k, l]) => `<button type="button" role="tab" data-ctab-only="${k}" aria-selected="${ctab === k}">${l}${['plan', 'grid', 'bank'].includes(k) ? '' : ` <sup>${count(k)}</sup>`}</button>`).join('');
-  const tools = ctab === 'changes' && count('changes') ? '<button type="button" class="button ghost sm" id="copyChanges"><b>Скопіювати правки для Claude</b><span>⧉</span></button>' : '';
+  const tools = ctab === 'fresh' && count('fresh') ? '<button type="button" class="button ghost sm" id="seenAll"><b>Позначити все переглянутим</b><span>✓</span></button>' : ctab === 'changes' && count('changes') ? '<button type="button" class="button ghost sm" id="copyChanges"><b>Скопіювати правки для Claude</b><span>⧉</span></button>' : '';
   let body;
   if (ctab === 'bank') body = bankView();
   else if (ctab === 'plan') body = calendar(it);
   else if (ctab === 'grid') body = grid(it);
   else {
-    const list = (ctab === 'all' ? it : it.filter(x => x.status === ctab)).sort((a, b) => (new Date(a.time || 8e15)) - (new Date(b.time || 8e15)));
-    const empty = { review: 'Усе затверджено. Коли я підготую нове, воно з’явиться тут, а в Telegram прийде сповіщення.', changes: 'Немає публікацій на правках.', scheduled: 'Нічого не заплановано.', published: 'Ще нічого не опубліковано.', all: 'Контенту поки немає.' }[ctab] || '';
+    const list = ctab === 'fresh' ? it.filter(isFresh).sort((a, b) => stampOf(b) - stampOf(a)) : (ctab === 'all' ? it : it.filter(x => x.status === ctab)).sort((a, b) => (new Date(a.time || 8e15)) - (new Date(b.time || 8e15)));
+    const empty = { fresh: 'Нового немає: усе нове ти вже переглянула.', review: 'Усе затверджено. Коли я підготую нове, воно з’явиться тут, а в Telegram прийде сповіщення.', changes: 'Немає публікацій на правках.', scheduled: 'Нічого не заплановано.', published: 'Ще нічого не опубліковано.', all: 'Контенту поки немає.' }[ctab] || '';
     body = list.length ? `<div class="cgrid">${list.map(x => card(x)).join('')}</div>` : `<p class="empty big">${empty}</p>`;
   }
   $('#secContent').innerHTML = head('Instagram', ig.connected ? '@' + esc(ig.username).toUpperCase() + ' · АВТОПУБЛІКАЦІЯ УВІМКНЕНА' : 'АВТОПУБЛІКАЦІЮ НЕ ПІДКЛЮЧЕНО', tools) + igBanner() +
@@ -279,10 +291,10 @@ function renderContent() {
 }
 function card(x) {
   const thumbs = (x.thumbs || x.media || []).slice(0, x.kind === 'stories' ? 4 : 3);
-  return `<article class="ccard s-${esc(x.status)}" data-item="${esc(x.id)}" tabindex="0">
+  return `<article class="ccard s-${esc(x.status)}${isFresh(x) ? ' fresh' : ''}" data-item="${esc(x.id)}" tabindex="0">
     <div class="ccard-media k-${esc(x.kind)}">${thumbs.map(t => `<img src="${esc(path(t))}" alt="" loading="lazy">`).join('')}${x.kind === 'reel' ? '<i class="play">▶</i>' : ''}</div>
     <div class="ccard-body">
-      <div class="ccard-top"><span class="mono">${esc(KIND[x.kind] || '')}${(x.media || []).length > 1 ? ' · ' + x.media.length : ''}${x.highlight ? ' · ХАЙЛАЙТ ' + esc(x.highlight.toUpperCase()) : ''}${(x.variants || []).length ? ' · ✱ ' + x.variants.length + ' ВАР.' : ''}${pendingFor(x.id).length ? ' · ✱ МАЛЮЮ' : ''}</span>${chip(x.status)}</div>
+      <div class="ccard-top"><span class="mono">${esc(KIND[x.kind] || '')}${(x.media || []).length > 1 ? ' · ' + x.media.length : ''}${x.highlight ? ' · ХАЙЛАЙТ ' + esc(x.highlight.toUpperCase()) : ''}${(x.variants || []).length ? ' · ✱ ' + x.variants.length + ' ВАР.' : ''}${pendingFor(x.id).length ? ' · ✱ МАЛЮЮ' : ''} ${newTag(x)}</span>${chip(x.status)}</div>
       <h3>${esc(x.title)}</h3>
       <p class="ccard-when mono">${x.status === 'published' ? 'ОПУБЛІКОВАНО ' + esc(when(x.st.publishedAt).toUpperCase()) : x.at ? 'ВИЙДЕ ' + esc(when(x.at).toUpperCase()) : x.proposedAt ? 'ПРОПОНУЮ ' + esc(when(x.proposedAt).toUpperCase()) : 'БЕЗ ДАТИ'}</p>
       ${x.status === 'changes' && x.st.comment ? `<p class="ccard-comment">«${esc(x.st.comment)}»</p>` : x.status === 'failed' ? `<p class="ccard-comment err">${esc(x.st.error)}</p>` : `<p class="ccard-note">${esc(x.note || '')}</p>`}
@@ -301,7 +313,7 @@ function calendar(it) {
   for (let i = 0; i < shift; i++) cells += '<div class="cal-d pad"></div>';
   for (let d = 1; d <= days; d++) {
     const dt = new Date(y, m, d), list = map[key(dt)] || [], today = key(dt) === key(now);
-    cells += `<div class="cal-d${today ? ' today' : ''}${list.length ? ' has' : ''}${dt < new Date(now.getFullYear(), now.getMonth(), now.getDate()) ? ' past' : ''}"><span class="cal-n">${d}<em>${esc(fmt(dt, { weekday: 'short' }))}</em></span>${list.map(x => `<button type="button" class="cal-i s-${esc(x.status)}" data-item="${esc(x.id)}" title="${esc(x.title)}"><img src="${esc(thumbOf(x))}" alt="" loading="lazy"><span><span class="mono">${esc(fmt(x.time, { hour: '2-digit', minute: '2-digit' }))} · ${esc(KIND[x.kind] || '')}</span>${esc(x.title)}</span></button>`).join('')}</div>`;
+    cells += `<div class="cal-d${today ? ' today' : ''}${list.length ? ' has' : ''}${dt < new Date(now.getFullYear(), now.getMonth(), now.getDate()) ? ' past' : ''}"><span class="cal-n">${d}<em>${esc(fmt(dt, { weekday: 'short' }))}</em></span>${list.map(x => `<button type="button" class="cal-i s-${esc(x.status)}" data-item="${esc(x.id)}" title="${esc(x.title)}"><img src="${esc(thumbOf(x))}" alt="" loading="lazy"><span><span class="mono">${esc(fmt(x.time, { hour: '2-digit', minute: '2-digit' }))} · ${esc(KIND[x.kind] || '')} ${newTag(x)}</span>${esc(x.title)}</span></button>`).join('')}</div>`;
   }
   const noDate = it.filter(x => !x.time && !['skipped', 'published'].includes(x.status));
   return `<div class="cal-bar"><button type="button" class="icon-btn" data-month="-1" aria-label="Попередній місяць">‹</button><h2>${esc(fmt(month, { month: 'long', year: 'numeric' }))}</h2><button type="button" class="icon-btn" data-month="1" aria-label="Наступний місяць">›</button>
@@ -316,7 +328,7 @@ function grid(it) {
   return `<div class="ig-phone">
     <div class="ig-prof"><img src="${avatar}" alt=""><div><b>${esc(ig.username || 'stackup.studio')}</b><span>Веб-студія · Київ<br>Сайти, які справді працюють ✦</span></div></div>
     <p class="mono ig-hint">ТАК БУДЕ ВИГЛЯДАТИ ПРОФІЛЬ. НАПІВПРОЗОРІ ЩЕ ЧЕКАЮТЬ НА ЗАТВЕРДЖЕННЯ.</p>
-    <div class="ig-grid">${list.map(x => `<button type="button" class="ig-cell s-${esc(x.status)}" data-item="${esc(x.id)}"><img src="${esc(thumbOf(x))}" alt="${esc(x.title)}" loading="lazy">${x.kind === 'reel' ? '<i>▶</i>' : (x.media || []).length > 1 ? '<i>❐</i>' : ''}${x.pin ? '<s>📌</s>' : ''}</button>`).join('') || '<p class="empty">Поки порожньо.</p>'}</div>
+    <div class="ig-grid">${list.map(x => `<button type="button" class="ig-cell s-${esc(x.status)}" data-item="${esc(x.id)}"><img src="${esc(thumbOf(x))}" alt="${esc(x.title)}" loading="lazy">${x.kind === 'reel' ? '<i>▶</i>' : (x.media || []).length > 1 ? '<i>❐</i>' : ''}${x.pin ? '<s>📌</s>' : ''}${isFresh(x) ? '<em class="new-tag">НОВЕ</em>' : ''}</button>`).join('') || '<p class="empty">Поки порожньо.</p>'}</div>
   </div>`;
 }
 
@@ -337,11 +349,12 @@ function bankView() {
   const rqList = reqs.length ? `<details class="panel bk-reqs"${requests.some(r => !reqDone(r)) ? ' open' : ''}><summary><b>Мої запити до Claude</b><span class="mono">${requests.filter(r => !reqDone(r)).length} В РОБОТІ</span></summary>
     ${reqs.map(r => `<div class="bk-rq"><span class="pill ${reqDone(r) ? 'mint' : 'peach'}">${reqDone(r) ? 'Готово' : 'Малюю'}</span><div><b>${esc(r.items.map(titleOf).join(', '))}</b><small class="mono">${esc(when(r.created).toUpperCase())} · ${r.count} ВАР. · ${r.keep === 'topic' ? 'ЛИШЕ ТЕМА' : 'ТЕКСТ І ТЕМА'}${r.changes.length ? ' · ' + esc(r.changes.map(c => (RQ_CHANGES.find(x => x[0] === c) || [, c])[1]).join(', ').toUpperCase()) : ''}</small>${r.wish ? `<small>«${esc(r.wish)}»</small>` : ''}</div>${!reqDone(r) && r.gh !== 'ok' ? `<button type="button" class="link mono" data-rqcopy="${esc(r.id)}">СКОПІЮВАТИ ДЛЯ CLAUDE</button>` : ''}</div>`).join('')}</details>` : '';
   const n = bankSel.length;
-  return `<p class="bk-lead">Обери пости, які відгукуються. <b>Взяти в план</b> — пост іде на затвердження як є${ai.connected ? ', підпис напише Claude' : ''}. <b>Переробити під мене</b> — зберігаю тему й текст, а Claude малює нові варіанти візуалу, з яких обереш.</p>
+  return `<p class="bk-lead">Обери пости, які відгукуються. <b>Взяти в план</b> — пост іде на затвердження як є${ai.connected ? ', підпис напише Claude' : ''}. <b>Переробити під мене</b> — зберігаю тему й текст, а Claude малює нові варіанти візуалу, з яких обереш. <b>Переписати текст</b> — та сама тема, але Claude пише новий текст на картинці.</p>
     ${rqList}${rows}
     <div class="bk-bar${n ? ' in' : ''}" aria-live="polite"><span><b>${n}</b> <span class="mono">ОБРАНО${n > 9 ? ' · МАКСИМУМ 9' : ''}</span></span>
       <button type="button" class="link mono" data-bclear>СКИНУТИ</button>
       <button type="button" class="button ghost sm" data-badopt${n && n <= 9 ? '' : ' disabled'}><b>Взяти в план як є</b><span>✓</span></button>
+      <button type="button" class="button ghost sm" data-brqtext${n && n <= 9 ? '' : ' disabled'}><b>Переписати текст</b><span>✎</span></button>
       <button type="button" class="button primary sm" data-brq${n && n <= 9 ? '' : ' disabled'}><b>Переробити під мене</b><span>✱</span></button></div>`;
 }
 async function adoptBank() {
@@ -364,8 +377,8 @@ async function adoptBank() {
   finally { busy = false; }
 }
 /* вікно «Переробити візуал» */
-function openRq(ids) {
-  rq = { ids, keep: 'text', changes: [], wish: '', count: 3 };
+function openRq(ids, opt) {
+  rq = { ids, keep: 'text', changes: [], wish: '', count: 3, ...(opt || {}) };
   let box = $('#rqBox'); if (!box) { box = document.createElement('div'); box.id = 'rqBox'; box.className = 'rq-wrap'; document.body.appendChild(box); }
   renderRq(); box.hidden = false; document.documentElement.classList.add('noscroll'); setTimeout(() => { const w = $('#rqWish'); w && w.focus(); }, 50);
 }
@@ -375,7 +388,7 @@ function renderRq() {
   if (!rq) return;
   const its = rq.ids.map(rqItem).filter(Boolean);
   $('#rqBox').innerHTML = `<div class="rq" role="dialog" aria-modal="true" aria-labelledby="rqH">
-    <div class="rq-top"><h2 id="rqH">✱ Переробити візуал</h2><button type="button" class="icon-btn" data-rqclose aria-label="Закрити">×</button></div>
+    <div class="rq-top"><h2 id="rqH">${rq.changes.includes('copy') ? '✎ Переписати текст на картинці' : '✱ Переробити візуал'}</h2><button type="button" class="icon-btn" data-rqclose aria-label="Закрити">×</button></div>
     <div class="rq-items">${its.map(x => `<figure><img src="${esc(path((x.thumbs || x.media || [])[0]))}" alt=""><figcaption>${esc(x.title)}</figcaption></figure>`).join('')}</div>
     <p class="v-label mono">ЩО ЗБЕРЕГТИ</p>
     <div class="rq-seg" role="radiogroup">${[['text', 'Тему і текст', 'слово в слово'], ['topic', 'Лише тему', 'текст можна переписати']].map(([k, l, h]) => `<button type="button" role="radio" aria-checked="${rq.keep === k}" data-rqkeep="${k}"><b>${l}</b><small>${h}</small></button>`).join('')}</div>
@@ -413,31 +426,47 @@ async function sendRq() {
 function bankZoom(id) {
   const b = (bankData.sets || []).flatMap(s => s.items.map(x => ({ ...x, set: s }))).find(x => x.id === id); if (!b) return;
   let z = $('#bkZoom'); if (!z) { z = document.createElement('div'); z.id = 'bkZoom'; z.className = 'bk-zoomer'; document.body.appendChild(z); }
-  z.innerHTML = `<figure><img src="${esc(path(b.media))}" alt="${esc(b.title)}"><figcaption><b>${esc(b.title)}</b><span class="mono">${esc(b.set.title.toUpperCase())}</span><button type="button" class="button ${bankSel.includes(id) ? 'ghost' : 'primary'} sm" data-bpick="${esc(id)}" data-bzclose><b>${bankSel.includes(id) ? 'Зняти вибір' : 'Обрати'}</b><span>✓</span></button></figcaption></figure>`;
+  z.innerHTML = `<figure><img src="${esc(path(b.media))}" alt="${esc(b.title)}"><figcaption><b>${esc(b.title)}</b><span class="mono">${esc(b.set.title.toUpperCase())}</span><button type="button" class="button ${bankSel.includes(id) ? 'ghost' : 'primary'} sm" data-bpick="${esc(id)}" data-bzclose><b>${bankSel.includes(id) ? 'Зняти вибір' : 'Обрати'}</b><span>✓</span></button><button type="button" class="button ghost sm" data-bztext="${esc(id)}"><b>Переписати текст</b><span>✎</span></button></figcaption></figure>`;
   z.hidden = false;
 }
+const TEXT_RQ = { keep: 'topic', changes: ['copy'] };
+function varTiles(x) {
+  const orig = (allRaw().find(a => a.id === x.id) || x);
+  return [{ id: '', label: 'Оригінал', thumb: (orig.thumbs || orig.media || [])[0], n: (orig.media || []).length }].concat((x.variants || []).map((y, k) => ({ id: y.id, label: y.label || 'Варіант ' + (k + 1), thumb: (y.thumbs && y.thumbs[0]) || y.media[0], n: y.media.length })));
+}
+/* попередній перегляд варіанта: нічого не зберігає, поки не натиснеш «Обрати» */
+function withVariant(x, vid) {
+  const raw = allRaw().find(a => a.id === x.id) || x, vr = (x.variants || []).find(v => v.id === vid);
+  const bm = vr ? vr.media : raw.media || [], bt = vr ? (vr.thumbs && vr.thumbs.length ? vr.thumbs : vr.media) : raw.thumbs || bm;
+  return { ...x, baseMedia: bm, baseThumbs: bt, order: range(bm.length) };
+}
+const previewOf = x => ed && ed.id === x.id && ed.pv != null && ed.pv !== (x.variant || '') ? ed.pv : null;
 function variantsBlock(x, locked) {
   const pend = pendingFor(x.id);
   const v = x.variants || [];
-  const orig = (allRaw().find(a => a.id === x.id) || x);
-  const tiles = [{ id: '', label: 'Оригінал', thumb: (orig.thumbs || orig.media || [])[0] }].concat(v.map((y, k) => ({ id: y.id, label: y.label || 'Варіант ' + (k + 1), thumb: (y.thumbs && y.thumbs[0]) || y.media[0] })));
-  return `${v.length ? `<p class="v-label mono">ВАРІАНТИ ВІЗУАЛУ <em>${v.length} ВІД CLAUDE</em></p>
-    <div class="v-vars">${tiles.map(t => `<button type="button" data-variant="${esc(t.id)}" aria-pressed="${(x.variant || '') === t.id}"${locked ? ' disabled' : ''}><img src="${esc(path(t.thumb))}" alt="" loading="lazy"><span>${esc(t.label)}</span></button>`).join('')}</div>` : ''}
+  const tiles = varTiles(x), pv = previewOf(x), cur = pv != null ? pv : (x.variant || '');
+  const pt = pv != null && tiles.find(t => t.id === pv);
+  return `${v.length ? `<p class="v-label mono">ВАРІАНТИ ВІЗУАЛУ <em>${v.length} ВІД CLAUDE · НАТИСНИ, ЩОБ ПОДИВИТИСЬ</em></p>
+    <div class="v-vars">${tiles.map(t => `<button type="button" data-variant="${esc(t.id)}" aria-pressed="${cur === t.id}"${(x.variant || '') === t.id ? ' class="chosen"' : ''}><img src="${esc(path(t.thumb))}" alt="" loading="lazy"><span>${esc(t.label)}${t.n > 1 ? ' · ' + t.n : ''}</span>${(x.variant || '') === t.id ? '<i class="mono">ОБРАНО</i>' : ''}</button>`).join('')}</div>
+    ${pt ? `<div class="v-pv"><p><span class="mono">ПЕРЕГЛЯДАЄШ</span><b>${esc(pt.label)}</b>${locked ? ' Пост уже опубліковано, змінити візуал не можна.' : ' Поки що нічого не змінено.'}</p>
+      ${locked ? '' : `<div class="v-acts"><button type="button" class="button primary sm" data-vpick="approve"><b>Затвердити цей варіант</b><span>✓</span></button><button type="button" class="button ghost sm" data-vpick="edit"><b>Обрати без затвердження</b><span>✎</span></button></div>`}
+      <button type="button" class="link mono" data-vpick="cancel">ПОВЕРНУТИСЯ ДО ОБРАНОГО</button></div>` : ''}` : ''}
     ${pend.length ? `<p class="v-note"><span class="mono">✱ CLAUDE МАЛЮЄ НОВІ ВАРІАНТИ</span>Запит від ${esc(when(pend[0].created))}. Коли будуть готові, прийде сповіщення.</p>` : ''}
     ${locked || x.kind === 'reel' ? '' : `<button type="button" class="button ghost sm v-redo" data-rqopen="${esc(x.id)}"><b>Переробити візуал з ШІ</b><span>✱</span></button>`}`;
 }
 
 /* ---------- перегляд публікації ---------- */
 function startEdit(x) { const n = x.baseMedia.length; ed = { id: x.id, order: x.order.concat(range(n).filter(i => !x.order.includes(i))), off: {} }; range(n).forEach(i => { if (!x.order.includes(i)) ed.off[i] = 1; }); }
-function openItem(id) { open = id; slide = 0; ed = null; renderViewer(); $('#viewer').hidden = false; document.documentElement.classList.add('noscroll'); requestAnimationFrame(() => $('#viewer').classList.add('in')); }
-function closeItem() { open = null; $('#viewer').classList.remove('in'); document.documentElement.classList.remove('noscroll'); setTimeout(() => { if (!open) { $('#viewer').hidden = true; $('#viewer').innerHTML = ''; } }, 220); }
+function openItem(id) { markSeen([id]); rwUndo = null; open = id; slide = 0; ed = null; renderViewer(); $('#viewer').hidden = false; document.documentElement.classList.add('noscroll'); requestAnimationFrame(() => $('#viewer').classList.add('in')); }
+function closeItem() { open = null; $('#viewer').classList.remove('in'); document.documentElement.classList.remove('noscroll'); setTimeout(() => { if (!open) { $('#viewer').hidden = true; $('#viewer').innerHTML = ''; } }, 220); renderAll(); }
 function renderViewer() {
   const x = items().find(i => i.id === open); if (!x) return closeItem();
   if (!ed || ed.id !== x.id) startEdit(x);
   const locked = ['published', 'publishing'].includes(x.status);
-  const canOrder = !locked && x.kind !== 'reel' && x.baseMedia.length > 1;
-  const ordIdx = canOrder ? ed.order : x.order;
-  const media = ordIdx.map(i => x.baseMedia[i]), thumbsAll = ordIdx.map(i => x.baseThumbs[i] || x.baseMedia[i]), n = media.length;
+  const pv = previewOf(x), vx = pv != null ? withVariant(x, pv) : x;
+  const canOrder = pv == null && !locked && x.kind !== 'reel' && x.baseMedia.length > 1;
+  const ordIdx = canOrder ? ed.order : vx.order;
+  const media = ordIdx.map(i => vx.baseMedia[i]), thumbsAll = ordIdx.map(i => vx.baseThumbs[i] || vx.baseMedia[i]), n = media.length;
   slide = Math.max(0, Math.min(slide, n - 1));
   const off = canOrder && ed.off[ordIdx[slide]];
   const stage = x.kind === 'reel' && x.video
@@ -449,7 +478,7 @@ function renderViewer() {
   const all = items(), i = all.findIndex(a => a.id === x.id);
   $('#viewer').innerHTML = `<div class="v-in" role="dialog" aria-modal="true" aria-label="${esc(x.title)}">
     <div class="v-stage k-${esc(x.kind)}">
-      <div class="v-frame">${stage}
+      <div class="v-frame">${stage}${pv != null ? `<span class="v-pvtag mono">ПЕРЕГЛЯД · ${esc((varTiles(x).find(t => t.id === pv) || {}).label || '')}</span>` : ''}
         ${n > 1 && x.kind !== 'reel' ? `<button type="button" class="v-arrow l" data-slide="-1" aria-label="Назад"${slide ? '' : ' disabled'}>‹</button><button type="button" class="v-arrow r" data-slide="1" aria-label="Далі"${slide < n - 1 ? '' : ' disabled'}>›</button>` : ''}
       </div>
       ${n > 1 && x.kind !== 'reel' ? `<div class="v-dots">${media.map((_, k) => `<button type="button" data-goto="${k}" aria-label="Кадр ${k + 1}"${k === slide ? ' aria-current="true"' : ''}></button>`).join('')}</div>
@@ -467,6 +496,7 @@ function renderViewer() {
       ${x.status === 'published' ? `<p class="v-note mint"><span class="mono">ОПУБЛІКОВАНО ${esc(when(x.st.publishedAt).toUpperCase())}</span>${safeHttp(x.st.permalink) ? `<a href="${esc(x.st.permalink)}" target="_blank" rel="noopener noreferrer">Відкрити в Instagram ↗</a>` : 'Готово.'}${x.highlight ? ` Додай ці сторіс у хайлайт «${esc(x.highlight)}» у застосунку Instagram.` : ''}</p>` : ''}
       ${x.kind !== 'stories' ? `<label class="v-label mono" for="vCaption">ПІДПИС <em id="capLen">${draftCap.length} / 2200</em></label>
       <textarea id="vCaption" data-id="${esc(x.id)}" rows="9" maxlength="2200"${locked ? ' readonly' : ''}>${esc(draftCap)}</textarea>
+      ${locked ? '' : `<div class="v-rw"><span class="mono">✱ ПЕРЕПИСАТИ З CLAUDE</span>${RW_MODES.map(([k, l]) => `<button type="button" data-rw="${k}">${l}</button>`).join('')}${rwUndo && rwUndo.id === x.id ? '<button type="button" class="link mono" data-rwundo>↶ ПОВЕРНУТИ ПОПЕРЕДНІЙ</button>' : ''}</div>`}
       <button type="button" class="link mono" id="copyCap">КОПІЮВАТИ ПІДПИС</button>` : `<p class="v-label mono">СТОРІС ВИЙДУТЬ ПО ЧЕРЗІ, КАДР ЗА КАДРОМ</p>`}
       ${locked ? '' : `<label class="v-label mono" for="vAt">ДАТА І ЧАС ПУБЛІКАЦІЇ ${x.proposedAt && !x.at ? '<em>ПРОПОНУЮ ' + esc(when(x.proposedAt).toUpperCase()) + '</em>' : ''}</label>
       <input type="datetime-local" id="vAt" data-id="${esc(x.id)}" value="${esc(draftAt)}">
@@ -483,19 +513,50 @@ function renderViewer() {
     </div>
   </div>`;
 }
-function viewerAct(op) {
+/* «Переписати з Claude»: текст підставляється в поле, зберігається лише коли натиснеш «Зберегти» або «Затвердити» */
+const RW_MODES = [['fresh', 'Новий варіант'], ['short', 'Коротше'], ['live', 'Живіше'], ['hook', 'Сильніший гачок'], ['sell', 'Продаючий'], ['en', 'English']];
+let rwUndo = null, rwBusy = false;
+async function rewriteCaption(mode) {
+  const x = items().find(i => i.id === open), box = $('#vCaption'); if (!x || !box || rwBusy) return;
+  if (!ai.connected && !C.demo) return C.toast('<span class="mono">CLAUDE</span> <b>Claude ще не підключено (Налаштування → Claude).</b>', 6000);
+  rwBusy = true; const before = box.value;
+  $$('#viewer [data-rw]').forEach(b => { b.disabled = true; if (b.dataset.rw === mode) b.classList.add('busy'); });
+  try {
+    let cap;
+    if (C.demo) { await new Promise(ok => setTimeout(ok, 700)); cap = demoRewrite(mode, before, x); }
+    else cap = (await C.call({ action: 'contentRewrite', id: x.id, mode, caption: before, variant: previewOf(x) != null ? previewOf(x) : x.variant })).caption;
+    if (!cap) throw new Error('empty');
+    rwUndo = { id: x.id, text: before };
+    box.value = cap; renderViewer();
+    C.toast('<span class="mono">CLAUDE</span> <b>Новий підпис у полі. Збережи або затверди, якщо подобається.</b>', 5000);
+  } catch (e) { C.toast('<span class="mono">ПОМИЛКА</span> <b>' + esc(e.message === 'too many requests' ? 'Забагато запитів до Claude, спробуй за годину.' : 'Claude не відповів. Спробуй ще раз.') + '</b>', 6000); renderViewer(); }
+  finally { rwBusy = false; }
+}
+function demoRewrite(mode, cur, x) {
+  const t = x.title || 'цей пост';
+  return { fresh: 'Сайт, який працює, поки ти спиш ✨\n\n' + t + ' — про те, як дрібниці вирішують, чи напише клієнт.\n\nПишіть «САЙТ» у Direct, покажемо, що можна покращити вже цього тижня.\n\n#stackup #вебдизайн #сайтпідключ #малийбізнес',
+    short: t + '. Коротко: гарний сайт = більше заявок.\nПишіть у Direct 👋\n\n#stackup #вебдизайн',
+    live: 'Чесно? Ми теж колись думали, що «і так норм» 😅\n\n' + (cur || t) .split('\n')[0] + '\n\nНапиши нам, поговоримо по-людськи.\n\n#stackup #вебстудія',
+    hook: 'Стоп. Твій сайт втрачає клієнтів прямо зараз.\n\n' + (cur || t).split('\n').slice(1).join('\n'),
+    sell: 'Клієнти йдуть з сайту за 3 секунди? Ми це виправляємо.\n\nStackup робить сайти, які продають: швидкі, зрозумілі, з чіткою кнопкою «Замовити».\n\nНапиши «АУДИТ» у Direct, і ми безкоштовно покажемо 5 точок росту.\n\n#stackup #сайтпідключ #продажі #вебдизайн',
+    en: 'Your website should work as hard as you do.\n\n' + t + ' — small details decide whether a client reaches out.\n\nDM us “SITE” and we’ll show what to fix this week.\n\n#stackup #webdesign #smallbusiness' }[mode] || cur;
+}
+function viewerAct(op, variant) {
   const x = items().find(i => i.id === open); if (!x) return;
+  if (variant == null && previewOf(x) != null && op !== 'changes' && op !== 'skip' && op !== 'review') variant = previewOf(x); // що бачиш, те й затверджуєш
   const cap = $('#vCaption') ? $('#vCaption').value : undefined;
   const capOut = cap == null ? undefined : cap.trim() === x.baseCaption.trim() ? '' : cap; // '' = підпис від Claude
   const tv = $('#vTitle') ? $('#vTitle').value.trim() : undefined;
   const titleOut = tv == null ? undefined : !tv || tv === x.baseTitle ? '' : tv;
   let slidesOut;
-  if (ed && ed.id === x.id && x.kind !== 'reel' && x.baseMedia.length > 1) {
+  if (variant != null) slidesOut = ''; // у варіанта свої кадри, всі по порядку
+  else if (ed && ed.id === x.id && x.kind !== 'reel' && x.baseMedia.length > 1) {
     const inc = ed.order.filter(i => !ed.off[i]);
     if (!inc.length) return C.toast('<b>Залиш хоча б один кадр.</b>');
     slidesOut = inc.join(',') === range(x.baseMedia.length).join(',') ? '' : inc.join(',');
   }
   const edits = { caption: capOut, title: titleOut, slides: slidesOut };
+  if (variant != null) edits.variant = variant;
   if (op === 'approve') {
     const v = $('#vAt').value, d = new Date(v);
     if (!v || isNaN(d)) return C.toast('<b>Вкажіть дату і час.</b>');
@@ -549,7 +610,7 @@ function openLib(gid, k) {
 /* ---------- налаштування ---------- */
 function renderSettings() {
   const exp = ig.tokenExp ? new Date(ig.tokenExp) : null;
-  $('#secSettings').innerHTML = head('Налаштування', '') + `<nav class="more-nav">${[['tasks', '☐', 'Задачі', 'Що зробити і коли'], ['strategy', '◎', 'Стратегія', 'Тренди, ринок, навчання'], ['mail', '✉', 'Розсилки', 'Листи клієнтам'], ['library', '❒', 'Матеріали', 'Бренд, логотипи, фото']].map(([k, i, l, d]) => `<button type="button" data-sec="${k}"><span>${i}</span><b>${l}</b><small>${d}</small></button>`).join('')}</nav><div class="set-grid">
+  $('#secSettings').innerHTML = head('Налаштування', '') + `<nav class="more-nav">${[['tasks', '☐', 'Задачі', 'Що зробити і коли'], ['strategy', '◎', 'Стратегія', 'Тренди, ринок, клієнти'], ['learn', '✎', 'Навчання', 'Урок щодня'], ['mail', '✉', 'Розсилки', 'Листи клієнтам'], ['library', '❒', 'Матеріали', 'Бренд, логотипи, фото']].map(([k, i, l, d]) => `<button type="button" ${k === 'learn' ? 'data-sec="strategy" data-stab="learn"' : `data-sec="${k}"`}><span>${i}</span><b>${l}</b><small>${d}</small></button>`).join('')}</nav><div class="set-grid">
     <section class="panel"><div class="panel-h"><h2>Claude в адмінці</h2>${ai.connected ? '<span class="pill mint">ПІДКЛЮЧЕНО</span>' : C.demo ? '<span class="pill line">ДЕМО</span>' : '<span class="pill peach">ПОТРІБЕН КЛЮЧ</span>'}</div>
       <p class="lib-note">Аналіз заявок, чернетки відповідей і нагадувань. Claude нічого не надсилає сам: чернетка з’являється в полі листа, а надсилаєш ти після підтвердження.</p>
       ${ai.connected ? '' : `<ol class="steps"><li>Зайди на console.anthropic.com, увійди і поповни баланс (вистачить $5–10 на місяці).</li><li>API keys → Create key, скопіюй ключ (починається з sk-ant-).</li><li>Google Apps Script → Project Settings → Script properties: <code>ANTHROPIC_KEY</code> = ключ.</li><li>Онови сторінку. Ключ не потрапляє в адмінку і в браузер.</li></ol>`}</section>
@@ -682,7 +743,7 @@ const validEmail = e => /^[^\s@<>"'(),;:\\]+@[^\s@<>"'(),;:\\]+\.[a-z]{2,}$/i.te
 function renderMail() { if (window.StackupMail) window.StackupMail.render(); }
 
 /* ---------- стратегія ---------- */
-const STABS = [['trends', 'Тренди дня'], ['clients', 'Пошук клієнтів'], ['week', 'Стратегія тижня'], ['market', 'Ринок і конкуренти'], ['learn', 'Академія'], ['basics', 'Базові уроки'], ['dates', 'Свята і можливості']];
+const STABS = [['trends', 'Тренди дня'], ['free', 'Маркетинг 0 $'], ['clients', 'Пошук клієнтів'], ['week', 'Стратегія тижня'], ['market', 'Ринок і конкуренти'], ['learn', 'Академія'], ['basics', 'Базові уроки'], ['dates', 'Свята і можливості']];
 let stab = store.get('stackup-hub-stab', 'trends');
 const learnDone = () => store.get('stackup-learn-done', {});
 const text = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>');
@@ -763,11 +824,59 @@ function renderClients(I) {
     ${(c.scripts || []).length ? `<h3 class="sub-h">Готові повідомлення</h3>${c.scripts.map((x, k) => `<details class="panel wk-old"><summary><b>${esc(x.title)}</b><span class="mono">${esc(x.when || '')}</span></summary><p class="cl-script">${text(x.text)}</p><div class="v-acts"><button type="button" class="button ghost sm" data-clscript="${k}"><b>Скопіювати</b><span>⧉</span></button></div></details>`).join('')}` : ''}
     ${(c.avoid || []).length ? `<section class="panel minus"><div class="panel-h"><h2>Чого не робимо</h2></div>${ul(c.avoid)}</section>` : ''}`;
 }
+/* Маркетинг 0 $: банк безкоштовних ідей з content/growth.json, сортування за «результат / зусилля» */
+const MKT = [['all', 'Усі ринки'], ['ua', 'Україна'], ['eu', 'Європа'], ['us', 'США']];
+const MKT_FLAG = { ua: 'UA', eu: 'EU', us: 'US' };
+const LVL = ['', 'мало', 'середньо', 'багато'];
+const PHASE = { now: ['ЗАРАЗ, У ГРУДНІ', 'mint'], launch: ['ПІСЛЯ ЗАПУСКУ', 'peach'], always: ['ЩОТИЖНЯ', 'blue'], later: ['КОЛИ БУДЕ ЧАС', 'lav'] };
+let gMkt = store.get('stackup-growth-mkt', 'all');
+const gDone = () => store.get('stackup-growth-done', {});
+const gScore = x => (x.impact || 1) * 2 - (x.effort || 1);
+const gFresh = x => x.added && Date.now() - new Date(x.added + 'T12:00:00').getTime() < 8 * DAY;
+function gCard(x) {
+  const done = gDone()[x.id], ph = PHASE[x.phase];
+  const dots = (n, cls) => `<i class="g-dots ${cls}">${[1, 2, 3].map(k => `<b${k <= n ? ' class="on"' : ''}></b>`).join('')}</i>`;
+  return `<details class="panel g-card${done ? ' done' : ''}" id="g-${esc(x.id)}"${gOpen.has('g-' + x.id) ? ' open' : ''}><summary>
+    <div class="g-top"><span class="mono">${esc(String(x.channel || '').toUpperCase())}</span>${(x.market || []).map(m => `<em class="g-flag mono">${MKT_FLAG[m] || esc(m)}</em>`).join('')}${gFresh(x) ? '<i class="pill acid g-new">НОВЕ</i>' : ''}${done ? '<i class="pill mint">ЗРОБЛЕНО</i>' : ''}</div>
+    <h3>${esc(x.title)}</h3>
+    <div class="g-meta"><span>Результат ${dots(x.impact, 'imp')}</span><span>Зусилля ${dots(x.effort, 'eff')}</span>${x.time ? `<span class="mono">⏱ ${esc(x.time)}</span>` : ''}</div></summary>
+    ${x.why ? `<p>${text(x.why)}</p>` : ''}
+    ${(x.steps || []).length ? `<p class="mono g-l">ЯК ЗРОБИТИ</p><ol class="g-steps">${x.steps.map(s => `<li>${text(s)}</li>`).join('')}</ol>` : ''}
+    ${x.metric ? `<p class="tr-use"><span class="mono">ЯК ЗРОЗУМІТИ, ЩО СПРАЦЮВАЛО</span>${text(x.metric)}</p>` : ''}
+    ${x.script ? `<p class="mono g-l">ГОТОВИЙ ТЕКСТ</p><p class="cl-script">${text(x.script)}</p>` : ''}
+    ${ph ? `<small class="mono g-ph">КОЛИ: ${ph[0]}</small>` : ''}
+    <div class="v-acts">${done ? '' : `<button type="button" class="button primary sm" data-gtask="${esc(x.id)}"><b>＋ Задача</b><span>☐</span></button>`}${x.script ? `<button type="button" class="button ghost sm" data-gscript="${esc(x.id)}"><b>Скопіювати текст</b><span>⧉</span></button>` : ''}<button type="button" class="button ghost sm" data-gdone="${esc(x.id)}"><b>${done ? 'Повернути' : 'Зроблено'}</b><span>✓</span></button></div></details>`;
+}
+const gOpen = new Set();
+document.addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('g-card')) { if (d.open) gOpen.add(d.id); else gOpen.delete(d.id); } }, true);
+function gRerender() { renderStrategy(); renderSubnav(); }
+function renderGrowth() {
+  const G = growth;
+  if (!G) return '<p class="empty big">Банк ідей ще завантажується.</p>';
+  const all = (G.ideas || []).filter(x => gMkt === 'all' || (x.market || []).includes(gMkt)).sort((a, b) => gScore(b) - gScore(a) || (a.effort || 1) - (b.effort || 1));
+  const done = gDone(), left = all.filter(x => !done[x.id]);
+  const quick = left.filter(x => (x.effort || 1) === 1 && (x.impact || 1) >= 2), big = left.filter(x => (x.effort || 1) >= 2 && (x.impact || 1) === 3), rest = left.filter(x => !quick.includes(x) && !big.includes(x)), fin = all.filter(x => done[x.id]);
+  const F = G.focus || {}, fl = (F.ids || []).map(id => (G.ideas || []).find(x => x.id === id)).filter(Boolean);
+  const grp = (t, sub, l) => l.length ? `<h3 class="sub-h">${t} <sup class="mono">${l.length}</sup></h3>${sub ? `<p class="g-sub">${sub}</p>` : ''}<div class="g-grid">${l.map(gCard).join('')}</div>` : '';
+  const fresh = (G.ideas || []).filter(gFresh).length;
+  return `<section class="panel acid-p"><div class="panel-h"><h2>Маркетинг 0 $</h2><span class="mono">ОНОВЛЕНО ${esc(String(G.updated || '').toUpperCase())}${fresh ? ` · НОВИХ ІДЕЙ: ${fresh}` : ''}</span></div>${G.intro ? `<p class="lib-note">${text(G.intro)}</p>` : ''}
+      <div class="mk-facts g-facts"><div><b>${(G.ideas || []).length}</b><span>ідей у банку</span></div><div><b>${Object.keys(done).length}</b><span>зроблено</span></div><div><b>${quick.length}</b><span>швидких перемог</span></div></div></section>
+    ${F.title ? `<section class="panel"><div class="panel-h"><h2>Головне зараз</h2></div><div class="tr-focus"><span class="mono">ФОКУС</span><b>${text(F.title)}</b>${F.why ? `<p>${text(F.why)}</p>` : ''}</div>${fl.length ? `<ol class="g-focus">${fl.map(x => `<li${done[x.id] ? ' class="done"' : ''} data-gjump="${esc(x.id)}" role="link" tabindex="0"><span class="g-fl">${esc(x.title)}</span>${done[x.id] ? ' <i class="pill mint">✓</i>' : ''}</li>`).join('')}</ol>` : ''}</section>` : ''}
+    <div class="chips g-mkt" role="group" aria-label="Ринок">${MKT.map(([k, l]) => `<button type="button" data-gmkt="${k}" aria-pressed="${gMkt === k}">${l}</button>`).join('')}</div>
+    ${grp('Швидкі перемоги', 'Мало часу, помітний результат. Почни з них.', quick)}
+    ${grp('Великі ставки', 'Більше часу, але саме вони можуть принести постійний потік заявок.', big)}
+    ${grp('Фоном і на потім', '', rest)}
+    ${grp('Зроблено', '', fin)}
+    ${(G.principles || []).length ? `<section class="panel plus"><div class="panel-h"><h2>Правила безкоштовного маркетингу</h2></div>${ul(G.principles)}</section>` : ''}
+    ${(G.avoid || []).length ? `<section class="panel minus"><div class="panel-h"><h2>Чого не робимо</h2></div>${ul(G.avoid)}</section>` : ''}
+    <p class="mono v-hint">НОВІ ІДЕЇ З’ЯВЛЯЮТЬСЯ З ПОЗНАЧКОЮ «НОВЕ»</p>`;
+}
 function renderStrategy() {
   const I = insights || {};
   const tabs = STABS.map(([k, l]) => `<button type="button" role="tab" data-stab="${k}" aria-selected="${stab === k}">${l}</button>`).join('');
   let body = '';
   if (stab === 'learn') body = '<div id="academy"></div>';
+  else if (stab === 'free') body = renderGrowth();
   else if (!insights && stab !== 'dates') body = '<p class="empty big">Звіти ще готуються. Перший з’явиться тут найближчим часом.</p>';
   else if (stab === 'trends') {
     body = renderTrend();
@@ -800,7 +909,7 @@ function renderStrategy() {
     const byMonth = {}; list.forEach(e => { const k = e.date.slice(0, 7); (byMonth[k] = byMonth[k] || []).push(e); });
     body = list.length ? Object.entries(byMonth).map(([k, l]) => `<section class="panel"><div class="panel-h"><h2>${esc(fmt(k + '-15T12:00:00', { month: 'long', year: 'numeric' }))}</h2><span class="mono">${l.length}</span></div><ul class="evs">${l.map(evRow).join('')}</ul></section>`).join('') : '<p class="empty big">Календар свят ще не завантажено.</p>';
   }
-  $('#secStrategy').innerHTML = head('Стратегія', insights && insights.updated ? 'ОНОВЛЕНО ' + esc(when(insights.updated).toUpperCase()) : 'ГОТУЄ CLAUDE') + `<div class="ctabs" role="tablist">${tabs}</div>${body}`;
+  $('#secStrategy').innerHTML = head(['learn', 'basics'].includes(stab) ? 'Навчання' : 'Стратегія', insights && insights.updated ? 'ОНОВЛЕНО ' + esc(when(insights.updated).toUpperCase()) : 'ГОТУЄ CLAUDE') + `<div class="ctabs" role="tablist">${tabs}</div>${body}`;
   const ac = $('#academy'); if (ac && window.StackupAcademy) window.StackupAcademy.mount(ac, { toast: C.toast, saveTask });
 }
 
@@ -838,8 +947,9 @@ document.addEventListener('click', e => {
   if ($('#app').hidden) return;
   const t = e.target;
   if (t.closest('#detail')) { detailClick(t); return; }
-  const s = t.closest('button[data-sec], a[data-sec]'); if (s) { e.preventDefault(); if (s.dataset.sec === 'content' && s.dataset.ctab) month = null; if (s.dataset.stab) { stab = s.dataset.stab; store.set('stackup-hub-stab', stab); } setSec(s.dataset.sec, s.dataset.ctab); return; }
+  const s = t.closest('button[data-sec], a[data-sec]'); if (s) { e.preventDefault(); if (s.dataset.sec === 'content' && s.dataset.ctab) month = null; if (s.dataset.stab) { stab = s.dataset.stab; store.set('stackup-hub-stab', stab); } else if (s.dataset.sec === 'strategy' && ['learn', 'basics'].includes(stab)) { stab = 'trends'; store.set('stackup-hub-stab', stab); } setSec(s.dataset.sec, s.dataset.ctab); return; }
   if (t.closest('.side-nav [data-view], .side-nav [data-quick], .kpis:not(.hub-kpis) [data-quick], #newBadge')) { if (sec !== 'leads') { sec = 'leads'; store.set('stackup-hub-sec', sec); applySec(); } return; }
+  if (t.closest('#seenAll')) { markSeen(freshItems().map(x => x.id)); renderAll(); return; }
   const ct = t.closest('[data-ctab-only]'); if (ct) { ctab = ct.dataset.ctabOnly; store.set('stackup-hub-ctab', ctab); renderAll(); return; }
   const it = t.closest('[data-item]'); if (it && !t.closest('#viewer')) { openItem(it.dataset.item); return; }
   const ld = t.closest('[data-lead]'); if (ld) { C.open(ld.dataset.lead); return; }
@@ -856,6 +966,11 @@ document.addEventListener('click', e => {
   if (t.closest('#tCancel')) { tedit = null; renderTasks(); return; }
   const sb = t.closest('[data-stab]'); if (sb) { stab = sb.dataset.stab; store.set('stackup-hub-stab', stab); renderStrategy(); renderSubnav(); return; }
   const lr = t.closest('[data-learn]'); if (lr) { const d = learnDone(); if (d[lr.dataset.learn]) delete d[lr.dataset.learn]; else d[lr.dataset.learn] = new Date().toISOString(); store.set('stackup-learn-done', d); renderStrategy(); return; }
+  const gm = t.closest('[data-gmkt]'); if (gm) { gMkt = gm.dataset.gmkt; store.set('stackup-growth-mkt', gMkt); gRerender(); return; }
+  const gj = t.closest('[data-gjump]'); if (gj) { const p = document.getElementById('g-' + gj.dataset.gjump); if (p) { p.open = true; p.scrollIntoView({ behavior: 'smooth', block: 'start' }); p.classList.remove('sn-flash'); void p.offsetWidth; p.classList.add('sn-flash'); } return; }
+  const gd = t.closest('[data-gdone]'); if (gd) { const d = gDone(); if (d[gd.dataset.gdone]) delete d[gd.dataset.gdone]; else d[gd.dataset.gdone] = new Date().toISOString(); store.set('stackup-growth-done', d); gRerender(); return; }
+  const gs = t.closest('[data-gscript]'); if (gs) { const x = ((growth && growth.ideas) || []).find(k => k.id === gs.dataset.gscript); if (x && navigator.clipboard) navigator.clipboard.writeText(x.script.replace(/\*\*/g, '')).then(() => C.toast('<span class="mono">СКОПІЙОВАНО</span> <b>Підстав імʼя і деталі перед відправкою.</b>')); return; }
+  const gt = t.closest('[data-gtask]'); if (gt) { const x = ((growth && growth.ideas) || []).find(k => k.id === gt.dataset.gtask); if (x) saveTask({ title: x.title.slice(0, 200), priority: x.impact === 3 && x.effort === 1 ? 'high' : 'normal', status: 'open', due: localInput(new Date(Date.now() + (x.effort || 1) * 2 * DAY).toISOString()).slice(0, 10), lead: '', note: 'Маркетинг 0 $ · ' + (x.time || '') + '\n' + (x.steps || []).map((s, k) => (k + 1) + '. ' + s.replace(/\*\*/g, '')).join('\n') + (x.metric ? '\nМета: ' + x.metric : '') }).then(r => r && C.toast('<span class="mono">ЗАДАЧІ</span> <b>Додано з кроками.</b>')); return; }
   const tt = t.closest('[data-trtask]'); if (tt) { const [dt, k, j] = tt.dataset.trtask.split(':'); const d = ((insights && insights.trends) || []).find(x => x.date === dt); const a = d && trAction(d, +k, +j); if (a) saveTask({ title: a.replace(/\*\*/g, '').slice(0, 200), priority: 'normal', status: 'open', due: localInput(new Date(Date.now() + 2 * DAY).toISOString()).slice(0, 10), lead: '', note: 'Тренд дня: ' + ((d.items[+k] || {}).title || ''), area: areaOf({ title: a, note: (d.items[+k] || {}).tag || '' }) }).then(x => x && C.toast('<span class="mono">ЗАДАЧІ</span> <b>Додано.</b>')); return; }
   const cs = t.closest('[data-clscript]'); if (cs) { const x = ((insights && insights.clients && insights.clients.scripts) || [])[+cs.dataset.clscript]; if (x && navigator.clipboard) navigator.clipboard.writeText(x.text.replace(/\*\*/g, '')).then(() => C.toast('<span class="mono">СКОПІЙОВАНО</span> <b>Підстав імʼя і деталі перед відправкою.</b>')); return; }
   const lt = t.closest('[data-learntask]'); if (lt) { const l = ((insights && insights.lessons) || []).find(x => x.id === lt.dataset.learntask); if (l) saveTask({ title: l.task.replace(/\*\*/g, '').slice(0, 200), priority: 'normal', status: 'open', due: localInput(new Date(Date.now() + 3 * DAY).toISOString()).slice(0, 10), lead: '', note: 'Урок: ' + l.title }).then(x => x && C.toast('<span class="mono">ЗАДАЧІ</span> <b>Додано.</b>')); return; }
@@ -867,6 +982,7 @@ document.addEventListener('click', e => {
   const lj = t.closest('[data-libjump]'); if (lj) { e.preventDefault(); const target = document.getElementById('lib-' + lj.dataset.libjump); if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   const cl = t.closest('[data-copylink]'); if (cl) { e.preventDefault(); const u = location.origin + cl.dataset.copylink; navigator.clipboard && navigator.clipboard.writeText(u).then(() => C.toast('<span class="mono">СКОПІЙОВАНО</span> <b>' + esc(u) + '</b>')); return; }
   const px = t.closest('[data-proxy]'); if (px) { const b = document.getElementById(px.dataset.proxy); if (b) b.click(); return; }
+  const bzt = t.closest('[data-bztext]'); if (bzt) { $('#bkZoom').hidden = true; openRq(['bank-' + bzt.dataset.bztext], TEXT_RQ); return; }
   if (t.closest('#bkZoom')) { const p = t.closest('[data-bpick]'); if (p) { const id = p.dataset.bpick; bankSel = bankSel.includes(id) ? bankSel.filter(x => x !== id) : bankSel.concat(id); renderContent(); } $('#bkZoom').hidden = true; return; }
   if (t.closest('#rqBox')) {
     if (t.closest('[data-rqclose]') || t.id === 'rqBox') { closeRq(); return; }
@@ -882,14 +998,20 @@ document.addEventListener('click', e => {
   if (t.closest('[data-bclear]')) { bankSel = []; renderContent(); return; }
   if (t.closest('[data-badopt]')) { adoptBank(); return; }
   if (t.closest('[data-brq]')) { openRq(bankSel.map(b => 'bank-' + b)); return; }
+  if (t.closest('[data-brqtext]')) { openRq(bankSel.map(b => 'bank-' + b), TEXT_RQ); return; }
   const rc = t.closest('[data-rqcopy]'); if (rc) { const r = requests.find(x => x.id === rc.dataset.rqcopy); if (r && navigator.clipboard) navigator.clipboard.writeText(rqText(r)).then(() => C.toast('<span class="mono">СКОПІЙОВАНО</span> <b>Встав це в чат зі мною.</b>')); return; }
   if (t.closest('#viewer')) {
     const ro = t.closest('[data-rqopen]'); if (ro) { openRq([ro.dataset.rqopen]); return; }
-    const va = t.closest('[data-variant]'); if (va) { const x = items().find(i => i.id === open); if (x && (x.variant || '') !== va.dataset.variant) { slide = 0; ed = null; act(x.id, 'edit', { variant: va.dataset.variant }).then(() => { ed = null; if (open) renderViewer(); }); } return; }
+    const va = t.closest('[data-variant]'); if (va) { const x = items().find(i => i.id === open); if (x) { if (!ed || ed.id !== x.id) startEdit(x); ed.pv = va.dataset.variant; slide = 0; renderViewer(); const f = $('#viewer .v-frame'); if (f && window.innerWidth < 900) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
+    const vp = t.closest('[data-vpick]'); if (vp) { const x = items().find(i => i.id === open); if (!x || !ed) return; const v = ed.pv, k = vp.dataset.vpick;
+      if (k === 'cancel' || v == null) { ed.pv = null; slide = 0; renderViewer(); return; }
+      const p = viewerAct(k, v); if (p && p.then) p.then(() => { ed = null; slide = 0; if (open) renderViewer(); }); return; }
+    const rw = t.closest('[data-rw]'); if (rw) { rewriteCaption(rw.dataset.rw); return; }
+    if (t.closest('[data-rwundo]')) { const x = items().find(i => i.id === open); if (rwUndo && x && rwUndo.id === x.id) { $('#vCaption').value = rwUndo.text; rwUndo = null; renderViewer(); } return; }
     if (t.closest('#vClose') || t === $('#viewer') || t.classList.contains('v-in')) { closeItem(); return; }
     const sl = t.closest('[data-slide]'); if (sl) { slide += +sl.dataset.slide; renderViewer(); return; }
     const go = t.closest('[data-goto]'); if (go) { slide = +go.dataset.goto; renderViewer(); return; }
-    const st = t.closest('[data-step]'); if (st) { const all = items(), i = all.findIndex(a => a.id === open) + +st.dataset.step; if (all[i]) { open = all[i].id; slide = 0; ed = null; renderViewer(); } return; }
+    const st = t.closest('[data-step]'); if (st) { const all = items(), i = all.findIndex(a => a.id === open) + +st.dataset.step; if (all[i]) { markSeen([all[i].id]); open = all[i].id; slide = 0; ed = null; renderViewer(); } return; }
     const mv = t.closest('[data-move]'); if (mv && ed) { const k = +mv.dataset.move, j = k + +mv.dataset.dir; if (j >= 0 && j < ed.order.length) { [ed.order[k], ed.order[j]] = [ed.order[j], ed.order[k]]; slide = j; renderViewer(); } return; }
     const hd = t.closest('[data-hide]'); if (hd && ed) { const i = ed.order[+hd.dataset.hide]; if (ed.off[i]) delete ed.off[i]; else ed.off[i] = 1; slide = +hd.dataset.hide; renderViewer(); return; }
     const op = t.closest('[data-op]'); if (op) { viewerAct(op.dataset.op); return; }

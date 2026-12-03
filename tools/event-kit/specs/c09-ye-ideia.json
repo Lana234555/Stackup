@@ -1,0 +1,115 @@
+{
+ "id": "c09-ye-ideia",
+ "dir": "09-ye-ideia",
+ "format": "post",
+ "title": "Є ідея?",
+ "footLeft": "stackup.studio",
+ "frames": [
+  {
+   "photo": {
+    "src": "content/bank/photos/sunset.jpg",
+    "pos": "center",
+    "dim": 0.45,
+    "shade": "bottom"
+   },
+   "place": "bottom",
+   "h1": "Є ідея?",
+   "upper": true,
+   "size": 150,
+   "h2": "Перетворимо її на сайт.",
+   "hl": "peach"
+  },
+  {
+   "photo": {
+    "src": "content/bank/photos/gallery.jpg",
+    "pos": "center 35%",
+    "dim": 0.65,
+    "shade": "all"
+   },
+   "eyebrow": "Що можемо зробити",
+   "h1": "Від ідеї",
+   "upper": true,
+   "size": 110,
+   "h2": "до готового сайту.",
+   "h2Color": "peach",
+   "card": {
+    "title": "Формат підберемо разом",
+    "check": true,
+    "items": [
+     [
+      "Лендинг",
+      ""
+     ],
+     [
+      "Корпоративний сайт",
+      ""
+     ],
+     [
+      "Онлайн-магазин",
+      ""
+     ],
+     [
+      "Редизайн",
+      ""
+     ],
+     [
+      "Дизайн у Figma",
+      ""
+     ]
+    ],
+    "width": 640,
+    "rot": 2
+   },
+   "x": 0
+  },
+  {
+   "photo": {
+    "src": "content/bank/photos/black-notebook.jpg",
+    "pos": "center",
+    "dim": 0.55,
+    "shade": "all"
+   },
+   "eyebrow": "Як почати",
+   "h1": "Три",
+   "upper": true,
+   "size": 130,
+   "h2": "простих кроки.",
+   "hl": "lav",
+   "card": {
+    "items": [
+     [
+      "Надішліть «+»",
+      "у коментарях або в директ"
+     ],
+     [
+      "Ми напишемо вам",
+      "і поставимо кілька питань"
+     ],
+     [
+      "Обговоримо ідею",
+      "план і наступні кроки"
+     ]
+    ],
+    "width": 860,
+    "rot": -2
+   }
+  },
+  {
+   "photo": {
+    "src": "content/bank/photos/palace-coat.jpg",
+    "pos": "center 30%",
+    "dim": 0.6,
+    "shade": "bottom"
+   },
+   "place": "bottom",
+   "eyebrow": "Ваш наступний крок",
+   "h1": "Перетворимо",
+   "upper": true,
+   "size": 110,
+   "h2": "вашу ідею на сайт.",
+   "hl": "peach",
+   "button": "Надішліть «+»",
+   "note": "Один «+», і ми на звʼязку."
+  }
+ ]
+}
