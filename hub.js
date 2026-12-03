@@ -130,8 +130,41 @@ const newTag = x => isFresh(x) ? '<em class="new-tag">НОВЕ</em>' : '';
 const feed = x => x.kind !== 'stories';
 
 /* ---------- розділи ---------- */
+// історія переходів для жесту з краю екрана (телефон): зліва — назад, справа — вперед
+const navBack = [], navFwd = []; let navSkip = false;
+const navState = () => ({ s: sec, c: ctab, t: stab });
+function navGo(dir) {
+  if (dir < 0) {
+    // спершу закриваємо те, що відкрито поверх сторінки
+    const v = $('#viewer'); if (v && !v.hidden) { const x = $('#vClose'); if (x) { x.click(); return true; } }
+    const d = $('#drawer'); if (d && !d.hidden) { const x = $('#closeDrawer'); if (x) { x.click(); return true; } }
+  }
+  const from = dir < 0 ? navBack : navFwd, to = dir < 0 ? navFwd : navBack, st = from.pop(); if (!st) return false;
+  to.push(navState()); stab = st.t; store.set('stackup-hub-stab', stab);
+  navSkip = true; try { setSec(st.s, st.c); } finally { navSkip = false; }
+  return true;
+}
+(function edgeSwipe() {
+  const mq = window.matchMedia('(max-width: 860px)'), EDGE = 28, NEED = 70;
+  let g = null; const hint = document.createElement('div'); hint.className = 'swipe-hint'; hint.setAttribute('aria-hidden', 'true'); document.body.appendChild(hint);
+  const reset = () => { hint.classList.remove('on', 'ready'); hint.style.transform = ''; g = null; };
+  document.addEventListener('touchstart', e => {
+    if (!mq.matches || e.touches.length !== 1) return;
+    const t = e.touches[0], W = window.innerWidth, edge = t.clientX < EDGE ? -1 : t.clientX > W - EDGE ? 1 : 0; if (!edge) return;
+    g = { edge, x: t.clientX, y: t.clientY, dx: 0 }; hint.textContent = edge < 0 ? '‹' : '›'; hint.dataset.side = edge < 0 ? 'l' : 'r'; hint.style.top = Math.min(Math.max(t.clientY - 22, 80), window.innerHeight - 120) + 'px';
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!g) return; const t = e.touches[0], dx = t.clientX - g.x, dy = t.clientY - g.y;
+    if (Math.abs(dy) > 40 && Math.abs(dy) > Math.abs(dx)) return reset();
+    g.dx = dx; const p = Math.max(0, Math.min(1, (g.edge < 0 ? dx : -dx) / NEED));
+    hint.classList.add('on'); hint.classList.toggle('ready', p >= 1); hint.style.transform = `translateX(${(g.edge < 0 ? 1 : -1) * p * 56}px)`;
+  }, { passive: true });
+  const end = () => { if (!g) return; const ok = g.edge < 0 ? g.dx >= NEED : -g.dx >= NEED, dir = g.edge; reset(); if (ok) navGo(dir); };
+  document.addEventListener('touchend', end, { passive: true }); document.addEventListener('touchcancel', reset, { passive: true });
+})();
 function setSec(s, tab) {
   if (!SECS.includes(s)) s = 'home';
+  if (!navSkip && (s !== sec || (tab && tab !== ctab))) { navBack.push(navState()); if (navBack.length > 40) navBack.shift(); navFwd.length = 0; }
   sec = s; store.set('stackup-hub-sec', s);
   if (tab) { ctab = tab; store.set('stackup-hub-ctab', tab); }
   const q = new URLSearchParams(location.search); if (q.has('s')) { q.delete('s'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); }
