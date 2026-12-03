@@ -793,3 +793,12 @@ code{font:500 12px 'IBM Plex Mono',monospace;background:var(--card2);padding:2px
 .cw-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .cw-word{font:700 18px/1.2 inherit;letter-spacing:.04em;background:var(--card2);border:1px solid var(--edge);border-radius:8px;padding:8px 12px;color:var(--acid);width:min(260px,100%);text-transform:uppercase}
 .cw-item textarea{width:100%;background:var(--card2);border:1px solid var(--edge);border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.5;color:var(--ink);resize:vertical}
+/* жест з краю екрана: стрілка «назад / вперед» (лише телефон) */
+.swipe-hint{display:none}
+@media(max-width:860px){
+  .swipe-hint{display:grid;place-items:center;position:fixed;z-index:200;width:44px;height:44px;border-radius:50%;background:#262722;border:1px solid var(--edge2);color:var(--ink);font-size:24px;line-height:1;opacity:0;pointer-events:none;transition:opacity .15s,background .15s,color .15s}
+  .swipe-hint[data-side=l]{left:-44px}
+  .swipe-hint[data-side=r]{right:-44px}
+  .swipe-hint.on{opacity:1}
+  .swipe-hint.ready{background:var(--acid);color:var(--dark);border-color:var(--acid)}
+}

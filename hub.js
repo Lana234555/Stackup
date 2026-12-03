@@ -133,8 +133,41 @@ const newTag = x => isFresh(x) ? '<em class="new-tag">НОВЕ</em>' : '';
 const feed = x => x.kind !== 'stories';
 
 /* ---------- розділи ---------- */
+// історія переходів для жесту з краю екрана (телефон): зліва — назад, справа — вперед
+const navBack = [], navFwd = []; let navSkip = false;
+const navState = () => ({ s: sec, c: ctab, t: stab });
+function navGo(dir) {
+  if (dir < 0) {
+    // спершу закриваємо те, що відкрито поверх сторінки
+    const v = $('#viewer'); if (v && !v.hidden) { const x = $('#vClose'); if (x) { x.click(); return true; } }
+    const d = $('#drawer'); if (d && !d.hidden) { const x = $('#closeDrawer'); if (x) { x.click(); return true; } }
+  }
+  const from = dir < 0 ? navBack : navFwd, to = dir < 0 ? navFwd : navBack, st = from.pop(); if (!st) return false;
+  to.push(navState()); stab = st.t; store.set('stackup-hub-stab', stab);
+  navSkip = true; try { setSec(st.s, st.c); } finally { navSkip = false; }
+  return true;
+}
+(function edgeSwipe() {
+  const mq = window.matchMedia('(max-width: 860px)'), EDGE = 28, NEED = 70;
+  let g = null; const hint = document.createElement('div'); hint.className = 'swipe-hint'; hint.setAttribute('aria-hidden', 'true'); document.body.appendChild(hint);
+  const reset = () => { hint.classList.remove('on', 'ready'); hint.style.transform = ''; g = null; };
+  document.addEventListener('touchstart', e => {
+    if (!mq.matches || e.touches.length !== 1) return;
+    const t = e.touches[0], W = window.innerWidth, edge = t.clientX < EDGE ? -1 : t.clientX > W - EDGE ? 1 : 0; if (!edge) return;
+    g = { edge, x: t.clientX, y: t.clientY, dx: 0 }; hint.textContent = edge < 0 ? '‹' : '›'; hint.dataset.side = edge < 0 ? 'l' : 'r'; hint.style.top = Math.min(Math.max(t.clientY - 22, 80), window.innerHeight - 120) + 'px';
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!g) return; const t = e.touches[0], dx = t.clientX - g.x, dy = t.clientY - g.y;
+    if (Math.abs(dy) > 40 && Math.abs(dy) > Math.abs(dx)) return reset();
+    g.dx = dx; const p = Math.max(0, Math.min(1, (g.edge < 0 ? dx : -dx) / NEED));
+    hint.classList.add('on'); hint.classList.toggle('ready', p >= 1); hint.style.transform = `translateX(${(g.edge < 0 ? 1 : -1) * p * 56}px)`;
+  }, { passive: true });
+  const end = () => { if (!g) return; const ok = g.edge < 0 ? g.dx >= NEED : -g.dx >= NEED, dir = g.edge; reset(); if (ok) navGo(dir); };
+  document.addEventListener('touchend', end, { passive: true }); document.addEventListener('touchcancel', reset, { passive: true });
+})();
 function setSec(s, tab) {
   if (!SECS.includes(s)) s = 'home';
+  if (!navSkip && (s !== sec || (tab && tab !== ctab))) { navBack.push(navState()); if (navBack.length > 40) navBack.shift(); navFwd.length = 0; }
   sec = s; store.set('stackup-hub-sec', s);
   if (tab) { ctab = tab; store.set('stackup-hub-ctab', tab); }
   const q = new URLSearchParams(location.search); if (q.has('s')) { q.delete('s'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); }
@@ -744,6 +777,23 @@ async function cwSave(next) {
     renderSettings(); C.toast('<span class="mono">ЗБЕРЕЖЕНО</span> <b>' + (cw.on ? 'Бот відповідає на кодові слова.' : 'Тексти збережено. Бот поки вимкнений.') + '</b>');
   } catch (e) { C.toast('<b>Не вдалося зберегти. Спробуй ще раз.</b>'); }
 }
+// версія коду на сервері: видно, чи Apps Script отримав нову версію (масові дії тощо)
+let srv = null, srvLoading = false;
+function srvCheck() {
+  const ep = (window.STACKUP || {}).endpoint || ''; if (!ep || srvLoading) return; srvLoading = true;
+  fetch(ep + '?action=ping', { cache: 'no-store' }).then(r => r.json()).then(r => { srv = r || {}; }).catch(() => { srv = { fail: true }; })
+    .finally(() => { srvLoading = false; if (sec === 'settings') renderSettings(); });
+}
+function srvPanel() {
+  const ep = (window.STACKUP || {}).endpoint || '', id = (ep.match(/\/s\/([^/]+)\/exec/) || [])[1] || '';
+  const short = id ? id.slice(0, 12) + '…' + id.slice(-6) : '—';
+  if (!srv && !C.demo) srvCheck();
+  const ok = srv && srv.bulk, pill = C.demo ? '<span class="pill line">ДЕМО</span>' : !srv ? '<span class="pill line">ПЕРЕВІРЯЮ</span>' : ok ? '<span class="pill mint">НОВИЙ КОД</span>' : '<span class="pill peach">СТАРИЙ КОД</span>';
+  return `<section class="panel"><div class="panel-h"><h2>Сервер</h2>${pill}</div>
+    <dl class="kv"><dt>Код від</dt><dd>${srv && srv.build ? esc(srv.build) : srv && !srv.fail ? 'старіший за 2026-12-03' : srv && srv.fail ? 'немає відповіді' : '…'}</dd><dt>Масові дії</dt><dd>${ok ? 'працюють ✓' : srv ? 'недоступні' : '…'}</dd><dt>Розгортання</dt><dd class="mono">${esc(short)}</dd></dl>
+    ${srv && !ok ? `<ol class="steps"><li>Apps Script: проєкт, де в Script properties є <code>TG_TOKEN</code>. Встав новий Code.gs і натисни 💾 Зберегти.</li><li>Розгорнути → Керувати розгортаннями → олівець біля розгортання, що закінчується на <code>${esc(id.slice(-6))}</code>.</li><li>Версія: <b>Нова версія</b> → Розгорнути. Не «Нове розгортання»: воно дає іншу адресу.</li><li>Онови цю сторінку: тут має стати «НОВИЙ КОД».</li></ol>` : ''}
+    ${C.demo ? '' : '<button type="button" class="button ghost" data-srvcheck><b>Перевірити ще раз</b><span>↻</span></button>'}</section>`;
+}
 function renderSettings() {
   if (cw && document.querySelector('.cw-item')) { const on = cw.on; cw = cwRead(); cw.on = on; } // не губити набране при автооновленні
   const exp = ig.tokenExp ? new Date(ig.tokenExp) : null;
@@ -770,6 +820,7 @@ function renderSettings() {
       <button type="button" class="lib-link" data-copylink="/brief.html?mode=none"><b>Створити ТЗ з нами</b><span class="mono">КОПІЮВАТИ ПОСИЛАННЯ</span></button></section>
     <section class="panel"><div class="panel-h"><h2>Як працює контент</h2></div>
       <ol class="steps"><li>Я готую пости, каруселі, сторіс і рілс та пропоную дату.</li><li>Вони з’являються в «На затвердженні», а в Telegram приходить сповіщення.</li><li>Ти затверджуєш (можна змінити підпис і час) або повертаєш на правки з коментарем.</li><li>Затверджене публікується саме. Правки копіюєш кнопкою і надсилаєш мені в чат.</li></ol></section>
+    ${srvPanel()}
     <section class="panel"><div class="panel-h"><h2>Акаунт</h2></div>
       <div class="set-acts"><button type="button" class="button ghost" data-proxy="bellBtn"><b>Сповіщення на цьому пристрої</b><span>🔔</span></button>
       <button type="button" class="button ghost" data-proxy="logoutBtn"><b>Вийти</b><span>→</span></button>
@@ -1124,6 +1175,7 @@ document.addEventListener('click', e => {
   if (t.closest('#bkZoom')) { const p = t.closest('[data-bpick]'); if (p) { const id = p.dataset.bpick; bankSel = bankSel.includes(id) ? bankSel.filter(x => x !== id) : bankSel.concat(id); renderContent(); } $('#bkZoom').hidden = true; return; }
   if (t.closest('[data-cwon]') && cw) { const c = cwRead(); c.on = !cw.on; cwSave(c); return; }
   if (t.closest('[data-cwsave]') && cw) { cwSave(); return; }
+  if (t.closest('[data-srvcheck]')) { srv = null; srvCheck(); renderSettings(); return; }
   if (t.closest('[data-cwadd]') && cw) { cw = cwRead(); cw.words.push({ word: '', gives: '', reply: '', next: '' }); renderSettings(); return; }
   const cwd = t.closest('[data-cwdel]'); if (cwd && cw) { cw = cwRead(); cw.words.splice(+cwd.dataset.cwdel, 1); renderSettings(); return; }
   if (t.closest('#phEd')) {

@@ -401,3 +401,11 @@ details.ml-log summary::-webkit-details-marker{display:none}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+/* швидкі посилання для клієнта над кнопками відповіді */
+.ch-links{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin:8px 0 10px}
+.ch-links>.mono{font-size:9px;letter-spacing:.14em;color:#6d7066}
+.ch-lg{display:inline-flex;align-items:center;border:1px solid var(--edge);border-radius:30px;overflow:hidden;background:var(--card)}
+.ch-lg b{font-size:12px;font-weight:500;padding:5px 8px 5px 11px;color:var(--ink)}
+.ch-lg button{font-size:12px;padding:5px 9px;border-left:1px solid var(--edge);color:#a9ac9f;transition:background .2s,color .2s}
+.ch-lg button:hover:not(:disabled){background:#fdaa7e1f;color:var(--acid)}
+.ch-lg button:disabled{opacity:.4}

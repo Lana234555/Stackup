@@ -178,7 +178,8 @@ function doPost(e) {
 
 function doGet(e) {
   const q = e && e.parameter || {};
-  if (q.action === 'ping') return out({ ok: true, app: 'stackup-briefs' });
+  // build і bulk: адмінка перевіряє, що розгортання оновлене (масові дії є лише в новому коді)
+  if (q.action === 'ping') return out({ ok: true, app: 'stackup-briefs', build: '2026-12-03', bulk: true });
   // дані кабінету через GET більше не віддаються: токени не мають потрапляти в адресу
   return out({ ok: false, error: 'unauthorized' });
 }
