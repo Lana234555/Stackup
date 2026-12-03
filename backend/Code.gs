@@ -2368,6 +2368,7 @@ function notifLog(msg, kind) {
   if (extra > 50) sh.deleteRows(2, extra);
 }
 function notifsList() {
+  try { notifBackfill(); } catch (e) { /* не критично */ }
   let rows = []; try { rows = tableRows(NOTIF_SHEET, NCOLS); } catch (e) { rows = []; }
   const items = rows.map(r => ({ id: String(r.obj.id), at: String(r.obj.at), kind: String(r.obj.kind), title: String(uncell(r.obj.title) || ''), body: String(uncell(r.obj.body) || '').replace(/ ¶ /g, '\n'),
     url: String(r.obj.url || ''), read: !!r.obj.read })).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 150);
@@ -2382,4 +2383,39 @@ function notifsRead(d) {
     rows.forEach(r => { if (!r.obj.read && (all || ids.indexOf(String(r.obj.id)) >= 0)) sh.getRange(r.row, col).setValue(stamp); });
   });
   return notifsList();
+}
+
+/** Один раз підтягнути в «Сповіщення» те, що вже є: перевірені домашки, нові заявки, контент на затвердження, недавні публікації. Без push. */
+function notifBackfill() {
+  const p = props();
+  if (p.getProperty('NOTIF_BACKFILL2')) return;
+  p.setProperty('NOTIF_BACKFILL2', '1');
+  const log = (m, k) => { try { notifLog(m, k); } catch (e) {} };
+  const weekAgo = Date.now() - 14 * 864e5;
+  // Академія: перевірені домашки
+  if (!p.getProperty('NOTIF_BACKFILL')) {
+    try {
+      const base = contentBase() + 'academy/', t = '?t=' + Date.now();
+      const idx = JSON.parse(UrlFetchApp.fetch(base + 'index.json' + t, { muteHttpExceptions: true }).getContentText());
+      const fb = JSON.parse(UrlFetchApp.fetch(base + 'feedback/index.json' + t, { muteHttpExceptions: true }).getContentText());
+      const titles = {}; (idx.lessons || []).forEach(l => { titles[l.id] = l.title; });
+      (fb.items || []).filter(x => x && x.lesson).forEach(x => log({ title: '✅ Домашку перевірено' + (x.grade ? ' · ' + String(x.grade).slice(0, 20) : ''), body: String(titles[x.lesson] || x.lesson),
+        url: '/admin.html?s=strategy&lesson=' + encodeURIComponent(x.lesson) + '&step=hw', at: x.date ? new Date(x.date + 'T12:00:00Z').toISOString() : '' }, 'academy'));
+      p.setProperty('NOTIF_BACKFILL', '1');
+    } catch (e) { /* Академія недоступна */ }
+  }
+  // нові заявки (ще без відповіді)
+  try {
+    list().filter(x => x.status === 'new' && new Date(x.created).getTime() > weekAgo).slice(0, 10).forEach(x => log({
+      title: (x.mode === 'lead' ? '🔥 Нова заявка з сайту' : x.mode === 'chat' ? '💬 Нова розмова' : '🟢 Нова заявка'), body: [x.company || x.name, x.type].filter(Boolean).join(' · '),
+      url: '/admin.html#' + x.id, at: String(x.created) }, x.mode === 'chat' ? 'chat' : 'leads'));
+  } catch (e) { /* таблиця недоступна */ }
+  // контент: що чекає затвердження і що вийшло
+  try {
+    const m = manifest(false), rows = contentRows();
+    const waiting = m.items.filter(x => !rows[x.id] || String(rows[x.id].obj.status) === 'review');
+    if (waiting.length) log({ title: '🆕 Нове на затвердження: ' + waiting.length, body: waiting.slice(0, 5).map(x => '• ' + String(x.title || x.id).slice(0, 70)).join('\n'), url: '/admin.html?s=content' }, 'content');
+    Object.keys(rows).map(k => rows[k].obj).filter(o => o.status === 'published' && o.publishedAt && new Date(o.publishedAt).getTime() > weekAgo)
+      .forEach(o => log({ title: '📣 Опубліковано в Instagram', body: String(o.title || o.id), url: '/admin.html?s=content', at: String(o.publishedAt) }, 'published'));
+  } catch (e) { /* контент недоступний */ }
 }
