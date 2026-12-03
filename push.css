@@ -1,0 +1,10 @@
+/* Налаштування → Сповіщення (push.js). Решта стилів — зі sounds.css (.snd-row, .snd-sw, .snd-try). */
+.push-act{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
+.push-main{font:inherit;font-size:15px;font-weight:600;color:#0f100e;background:var(--acid);border:0;border-radius:99px;padding:12px 20px;cursor:pointer;transition:transform .1s,opacity .2s}
+.push-main:active{transform:scale(.97)}
+.push-main:disabled,.snd-try:disabled{opacity:.5;cursor:default}
+.push-msg{font-size:13px;line-height:1.5;color:var(--ink);background:var(--card2);border:1px solid var(--edge);border-radius:12px;padding:10px 12px;margin:0 0 10px}
+.push-dev{font-size:10px;color:var(--muted);margin:16px 0 6px}
+.push-devs{list-style:none;margin:0;padding:0}
+.push-devs li{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:6px 0;border-top:1px solid var(--line)}
+.push-devs small{color:var(--muted)}
