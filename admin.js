@@ -182,7 +182,6 @@ async function enter() {
 /* ---------- версія сервера ----------
    Якщо розгортання Apps Script працює на старому коді, нові кнопки відповідають «unknown action».
    Тут це видно одразу, з кроками, а не лише після помилки. */
-const SERVER_MIN = '2026-12-03';
 const SERVER_STEPS = 'Сервер (Google Apps Script) працює на старому коді, тому видалення, сповіщення й інші нові функції не працюють.\n\n' +
   '1. Відкрий script.google.com → проєкт, де в Script properties є TG_TOKEN.\n' +
   '2. Код: вистав увесь новий Code.gs → Зберегти (дискета).\n' +
@@ -194,13 +193,14 @@ const SERVER_STEPS = 'Сервер (Google Apps Script) працює на ста
 let serverChecked = false;
 async function checkServer() {
   if (DEMO || serverChecked || !EP) return; serverChecked = true;
-  let v = '';
-  try { const j = await (await fetch(EP + '?action=ping', { cache: 'no-store', credentials: 'omit' })).json(); v = String(j.v || ''); } catch (e) { return; }
-  if (v >= SERVER_MIN) return;
+  // без токена: новий сервер відповість «unauthorized», старий — «unknown action»
+  let err = '';
+  try { const j = await (await fetch(EP, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushState' }), credentials: 'omit', cache: 'no-store' })).json(); err = String(j.error || ''); } catch (e) { return; }
+  if (err !== 'unknown action') return;
   if (document.getElementById('serverOld')) return;
   const b = document.createElement('div'); b.id = 'serverOld'; b.setAttribute('role', 'alert');
   b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;max-width:min(560px,calc(100% - 32px));background:#2a1a12;color:#fff;border:1px solid #FDAA7E;border-radius:14px;padding:14px 16px;font:14px/1.45 inherit;box-shadow:0 10px 30px rgba(0,0,0,.4)';
-  b.innerHTML = '<b style="color:#FDAA7E">Сервер на старому коді' + (v ? ' (' + esc(v) + ')' : '') + '</b><br>Видалення, сповіщення й інші нові кнопки не запрацюють, доки не оновиш розгортання. ' +
+  b.innerHTML = '<b style="color:#FDAA7E">Сервер на старому коді</b><br>Видалення, сповіщення й інші нові кнопки не запрацюють, доки не оновиш розгортання. ' +
     '<button type="button" data-k="how" style="margin-top:8px;background:#FDAA7E;color:#111;border:0;border-radius:999px;padding:6px 14px;cursor:pointer">Як виправити</button> ' +
     '<button type="button" data-k="x" style="margin-top:8px;background:none;color:#fff;border:1px solid #555;border-radius:999px;padding:6px 14px;cursor:pointer">Сховати</button>';
   b.addEventListener('click', e => { const k = e.target.dataset && e.target.dataset.k; if (k === 'how') alert(SERVER_STEPS); if (k === 'x') b.remove(); });
