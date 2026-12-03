@@ -64,7 +64,7 @@ async function enable() {
   } catch (e) {
     msg = e.message === 'denied' ? (ios ? 'Сповіщення заборонені. iPhone: Параметри → Сповіщення → Stackup → Дозволити.' : 'Сповіщення заборонені в браузері. Натисни на замок біля адреси → Сповіщення → Дозволити.')
       : e.message === 'dismissed' ? 'Дозвіл не надано. Натисни «Увімкнути» ще раз і обери «Дозволити».'
-      : e.message === 'unknown action' ? 'Спершу встав новий Code.gs і опублікуй нову версію скрипта.'
+      : e.message === 'unknown action' ? 'Сервер працює на старому коді: онови ІСНУЮЧЕ розгортання (Deploy → Manage deployments → олівець → New version), не «New deployment».'
       : 'Не вдалося ввімкнути: ' + e.message;
   }
   busy = false; redraw(); bell();

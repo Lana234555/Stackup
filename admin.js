@@ -172,12 +172,41 @@ async function enter() {
     document.onvisibilitychange = () => { if (!document.hidden) poll(); };
     render();
     document.dispatchEvent(new CustomEvent('stackup:enter'));
+    checkServer();
     const id = location.hash.slice(1); if (id && items.some(x => x.id === id)) openDrawer(id);
   } catch (e) {
     if (e.message === 'unauthorized') return expire();
     showLogin('Не вдалося завантажити заявки. Спробуйте ще раз.');
   }
 }
+/* ---------- версія сервера ----------
+   Якщо розгортання Apps Script працює на старому коді, нові кнопки відповідають «unknown action».
+   Тут це видно одразу, з кроками, а не лише після помилки. */
+const SERVER_STEPS = 'Сервер (Google Apps Script) працює на старому коді, тому видалення, сповіщення й інші нові функції не працюють.\n\n' +
+  '1. Відкрий script.google.com → проєкт, де в Script properties є TG_TOKEN.\n' +
+  '2. Код: вистав увесь новий Code.gs → Зберегти (дискета).\n' +
+  '3. Deploy → Manage deployments (Керувати розгортаннями).\n' +
+  '4. Вибери ІСНУЮЧЕ розгортання (Web app) → олівець «Редагувати».\n' +
+  '5. Version (Версія) → «New version» → Deploy.\n\n' +
+  'Не натискай «New deployment»: воно створює нову адресу, а кабінет ходить на стару.\n' +
+  'Перевірка: оновити кабінет. Якщо банер зник — усе підключено.';
+let serverChecked = false;
+async function checkServer() {
+  if (DEMO || serverChecked || !EP) return; serverChecked = true;
+  // без токена: новий сервер відповість «unauthorized», старий — «unknown action»
+  let err = '';
+  try { const j = await (await fetch(EP, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushState' }), credentials: 'omit', cache: 'no-store' })).json(); err = String(j.error || ''); } catch (e) { return; }
+  if (err !== 'unknown action') return;
+  if (document.getElementById('serverOld')) return;
+  const b = document.createElement('div'); b.id = 'serverOld'; b.setAttribute('role', 'alert');
+  b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9999;max-width:min(560px,calc(100% - 32px));background:#2a1a12;color:#fff;border:1px solid #FDAA7E;border-radius:14px;padding:14px 16px;font:14px/1.45 inherit;box-shadow:0 10px 30px rgba(0,0,0,.4)';
+  b.innerHTML = '<b style="color:#FDAA7E">Сервер на старому коді</b><br>Видалення, сповіщення й інші нові кнопки не запрацюють, доки не оновиш розгортання. ' +
+    '<button type="button" data-k="how" style="margin-top:8px;background:#FDAA7E;color:#111;border:0;border-radius:999px;padding:6px 14px;cursor:pointer">Як виправити</button> ' +
+    '<button type="button" data-k="x" style="margin-top:8px;background:none;color:#fff;border:1px solid #555;border-radius:999px;padding:6px 14px;cursor:pointer">Сховати</button>';
+  b.addEventListener('click', e => { const k = e.target.dataset && e.target.dataset.k; if (k === 'how') alert(SERVER_STEPS); if (k === 'x') b.remove(); });
+  document.body.appendChild(b);
+}
+
 async function load(background) {
   const j = await apiGet({ action: 'list', background: !!background });
   const before = new Set(items.map(x => x.id));
@@ -437,7 +466,7 @@ async function runBulk(op, value) {
   if (op === 'delete') { items = items.filter(x => !sel.has(x.id)); ids.forEach(id => { delete profiles[id]; delete cache[id]; }); if (sel.has(current)) closeDrawer(); }
   sel.clear(); render();
   try { await apiPost({ action: 'bulk', op, ids, value, confirm: op === 'delete' }); document.dispatchEvent(new CustomEvent('stackup:leads')); }
-  catch (e) { items = backup.items; profiles = backup.profiles; ids.forEach(id => sel.add(id)); render(); alert(/unknown action/i.test(e.message) ? 'Масові дії ще не підключені на сервері.\n\nВстав новий Code.gs у Google Apps Script і створи нову версію розгортання (Deploy → Manage deployments → New version). Після цього видалення запрацює.' : 'Не вдалося виконати дію: ' + e.message); }
+  catch (e) { items = backup.items; profiles = backup.profiles; ids.forEach(id => sel.add(id)); render(); alert(/unknown action/i.test(e.message) ? SERVER_STEPS : 'Не вдалося виконати дію: ' + e.message); }
 }
 
 /* ---------- drawer ---------- */
