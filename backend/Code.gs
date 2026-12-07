@@ -21,7 +21,7 @@
  */
 
 // Версія коду сервера. Кабінет перевіряє її через ?action=ping і показує банер, якщо розгортання працює на старому коді.
-const BACKEND_VERSION = '2026-12-03';
+const BACKEND_VERSION = '2026-12-07';
 const ROOT_NAME = 'Stackup — Брифи';
 const SHEET_NAME = 'Заявки';
 const LOG_SHEET = 'Журнал';
@@ -129,7 +129,8 @@ function doPost(e) {
       case 'session': requireSession(d); return out({ ok: true });
       case 'logout': return out(logout(d));
       case 'logoutAll': requireSession(d); revokeEverything(); audit('logout-all', ua(d)); return out({ ok: true });
-      case 'list': requireSession(d); return out({ ok: true, items: list(), stages: getStages(), profiles: profilesAll(), schema: getSchema() });
+      case 'list': requireSession(d); { const items = list(); return out({ ok: true, items, stages: getStages(), profiles: profilesAll(), schema: getSchema(), seen: seenGet(items) }); }
+      case 'seen': requireSession(d); return out(seenMark(d));
       case 'profile': requireSession(d); return out(saveProfile(d));
       case 'bulk': requireSession(d); return out(bulk(d));
       case 'schema': requireSession(d); return out(saveSchema(d));
@@ -529,6 +530,29 @@ function list() {
   const sh = sheet(), vals = sh.getDataRange().getValues();
   const head = vals.shift();
   return vals.filter(r => r[0]).map(r => { const o = {}; head.forEach((k, i) => { if (k !== 'token' && k !== 'folderId') o[k] = r[i] instanceof Date ? r[i].toISOString() : uncell(r[i]); }); return o; }).reverse();
+}
+
+/* ---------- переглянуті заявки: спільно для телефона й комп’ютера ----------
+   Script property LEAD_SEEN = JSON-масив id заявок, які Лана вже відкривала.
+   Зберігаємо лише id наявних заявок (лімит властивості ~9 КБ ≈ 550 id). */
+const SEEN_MAX = 550;
+function seenRead() { try { const a = JSON.parse(props().getProperty('LEAD_SEEN') || '[]'); return Array.isArray(a) ? a.map(String) : []; } catch (e) { return []; } }
+function seenWrite(a) { props().setProperty('LEAD_SEEN', JSON.stringify(a.slice(-SEEN_MAX))); }
+function seenGet(items) {
+  const have = new Set(items.map(x => String(x.id))), a = seenRead(), kept = a.filter(id => have.has(id));
+  if (kept.length !== a.length) seenWrite(kept); // видалені заявки прибираємо
+  return kept;
+}
+function seenMark(d) {
+  const ids = (Array.isArray(d.ids) ? d.ids : [d.id]).map(x => str(x, 40)).filter(Boolean).slice(0, 600);
+  if (!ids.length) return { ok: true, seen: seenRead() };
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const a = seenRead(), set = new Set(a);
+    ids.forEach(id => { if (!set.has(id)) { set.add(id); a.push(id); } });
+    seenWrite(a);
+    return { ok: true, seen: a.slice(-SEEN_MAX) };
+  } finally { lock.releaseLock(); }
 }
 
 function get(id) {

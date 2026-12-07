@@ -248,6 +248,19 @@
 .ac-mic.rec i{background:#fff;animation:acPulse 1s ease-in-out infinite}
 .ac-mic.rec i::after{border-color:#ffffff88;animation:acRing 1.2s ease-out infinite}
 @keyframes acRing{from{transform:scale(.6);opacity:1}to{transform:scale(1.8);opacity:0}}
+/* панель запису: таймер, жива лінія голосу, слова наживо */
+.ac-field.rec textarea{border-color:#ff8a7a;box-shadow:0 0 0 3px #ff8a7a22}
+.ac-live{margin-top:8px;border-radius:12px;padding:10px 14px 12px;background:color-mix(in srgb,#ff8a7a 10%,var(--card2,#21221f));border:1px solid #ff8a7a66;animation:acLiveIn .25s ease-out}
+@keyframes acLiveIn{from{opacity:0;transform:translateY(-4px)}}
+.ac-live-top{display:flex;align-items:center;gap:10px}
+.ac-dot{width:10px;height:10px;border-radius:50%;background:#ff8a7a;flex:none;box-shadow:0 0 0 calc(var(--lvl,0) * 8px) #ff8a7a33;animation:acBlink 1.2s ease-in-out infinite}
+@keyframes acBlink{50%{opacity:.45}}
+.ac-live-st{font-size:10px;letter-spacing:.1em;color:#ff9d90;flex:none}
+.ac-wave{flex:1;min-width:0;height:34px;color:#ff8a7a;display:block}
+.ac-time{font-size:11px;color:var(--soft);flex:none;font-variant-numeric:tabular-nums}
+.ac-live-t{margin:8px 0 0;font-size:15px;line-height:1.5;color:var(--ink);max-height:7.5em;overflow:hidden}
+.ac-live-t i{color:var(--muted);font-style:normal}
+.ac-live-t em{color:var(--muted);font-style:normal;font-size:14px}
 
 /* відгук викладача */
 .ac-fb{margin-top:16px;border:1px solid var(--tc);border-radius:12px;padding:16px 18px;background:color-mix(in srgb,var(--tc) 8%,transparent);display:grid;gap:12px}
