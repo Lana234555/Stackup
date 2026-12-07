@@ -1,0 +1,27 @@
+{
+ "w": 1080,
+ "h": 1920,
+ "frames": {
+  "ig/blackout-2026-stories/01.jpg": {
+   "photo": "bank/stock/candle-table.jpg",
+   "overlay": "ig/blackout-2026-stories/o01.png",
+   "fit": false,
+   "pos": "40% center",
+   "bw": false
+  },
+  "ig/blackout-2026-stories/02.jpg": {
+   "photo": "bank/stock/candle-dark.jpg",
+   "overlay": "ig/blackout-2026-stories/o02.png",
+   "fit": false,
+   "pos": "30% center",
+   "bw": false
+  },
+  "ig/blackout-2026-stories/03.jpg": {
+   "photo": "bank/photos/desk.jpg",
+   "overlay": "ig/blackout-2026-stories/o03.png",
+   "fit": false,
+   "pos": "center",
+   "bw": false
+  }
+ }
+}
