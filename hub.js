@@ -26,10 +26,10 @@ const STATUS = {
   publishing: ['Публікується', 'lav'], published: ['Опубліковано', 'mint'], failed: ['Помилка', 'err'], skipped: ['Пропущено', 'line']
 };
 const SECS = ['home', 'chats', 'leads', 'content', 'tasks', 'mail', 'strategy', 'library', 'settings'];
-const TITLES = { home: 'Огляд', chats: 'Чати', leads: 'Заявки', content: 'Контент', tasks: 'Задачі', mail: 'Розсилки', strategy: 'Стратегія', library: 'Матеріали', settings: 'Налаштування' };
+const TITLES = { home: 'Головна', chats: 'Чати', leads: 'Заявки', content: 'Контент', tasks: 'Задачі', mail: 'Розсилки', strategy: 'Стратегія', library: 'Матеріали', settings: 'Налаштування' };
 const CTABS = [['fresh', '✱ Нове'], ['review', 'На затвердженні'], ['changes', 'Правки'], ['scheduled', 'Заплановано'], ['published', 'Опубліковано'], ['all', 'Усе'], ['bank', '✱ Банк постів'], ['plan', 'Календар'], ['grid', 'Сітка профілю']];
 
-// після входу завжди Огляд (Лана, 2026-12-03); інший розділ лише за посиланням ?s=…
+// після входу завжди Головна сторінка (Лана, 2026-12-03); інший розділ лише за посиланням ?s=…
 let sec = SECS.includes(new URLSearchParams(location.search).get('s')) ? new URLSearchParams(location.search).get('s') : 'home';
 let ctab = store.get('stackup-hub-ctab', 'review');
 let libOnly = store.get('stackup-hub-lib', 'all');
@@ -58,8 +58,9 @@ async function loadTasks() {
   try { tasks = (await C.call({ action: 'tasks' })).items || []; tasksLoaded = true; } catch (e) { if (e.message === 'unauthorized') throw e; }
 }
 async function loadStatic() {
-  const [a, b, g] = await Promise.all([fetchJson(BASE + 'insights.json').catch(() => null), fetchJson(BASE + 'calendar.json').catch(() => null), fetchJson(BASE + 'growth.json').catch(() => null)]);
-  if (a) insights = a; if (b) cal = b; if (g) growth = g;
+  const [a, b, g, ai2, fb, lib] = await Promise.all([fetchJson(BASE + 'insights.json').catch(() => null), fetchJson(BASE + 'calendar.json').catch(() => null), fetchJson(BASE + 'growth.json').catch(() => null),
+    fetchJson(BASE + 'academy/index.json').catch(() => null), fetchJson(BASE + 'academy/feedback/index.json').catch(() => null), library ? Promise.resolve(null) : fetchJson(BASE + 'library.json').catch(() => null)]);
+  if (a) insights = a; if (b) cal = b; if (g) growth = g; if (ai2) acIdx = ai2; if (fb) acFb = fb; if (lib && !library) library = lib;
 }
 async function act(id, op, extra) {
   if (busy) return; busy = true;
@@ -189,7 +190,7 @@ function renderSubnav() {
   if (sec === 'mail' && window.StackupMail && window.StackupMail.subnav) html = window.StackupMail.subnav();
   if (sec === 'tasks') html = taskSubnav();
   if (sec === 'strategy') html = stratSubnav();
-  if (sec === 'home' || sec === 'settings') html = jumpSubnav(sec === 'home' ? 'Огляд' : 'Налаштування', sec === 'home' ? '#secHome' : '#secSettings');
+  if (sec === 'home' || sec === 'settings') html = jumpSubnav(sec === 'home' ? 'Головна сторінка' : 'Налаштування', sec === 'home' ? '#secHome' : '#secSettings');
   el.innerHTML = html; el.hidden = !html; $('#app').classList.toggle('has-sub', !!html);
 }
 // Задачі: фільтри + пріоритети, кнопка нової задачі
@@ -214,7 +215,7 @@ function jumpSubnav(title, root) {
   const hs = $$(root + ' .panel-h h2'); if (!hs.length) return '';
   return `<div class="sn-h">${title}</div><div class="sn-g mono">НА СТОРІНЦІ</div>` + hs.map((h, k) => { const p = h.closest('.panel') || h.closest('section'); if (p && !p.id) p.id = 'snj-' + k; return `<button type="button" data-snjump="${p ? p.id : ''}"><span class="ico">${JUMP_ICO[h.textContent.trim()] || '›'}</span>${esc(h.textContent.trim())}</button>`; }).join('');
 }
-const JUMP_ICO = { 'Чекає на тебе': '◉', 'Найближчі публікації': '◷', 'Останні заявки': '▦', 'Задачі': '☐', 'Свята і можливості': '▤', 'Тренд дня': '✺', 'Claude в адмінці': '✦', 'Claude малює варіанти постів': '✎', 'Пошта і нагадування': '✉', 'Instagram': '◎', 'Посилання для клієнтів': '⧉', 'Як працює контент': '?', 'Акаунт': '⚙' };
+const JUMP_ICO = { 'Сьогодні': '◉', 'Розділи': '❏', 'Аналітика': '◔', 'Календар подій': '▤', 'Сповіщення': '🔔', 'Чекає на тебе': '◉', 'Найближчі публікації': '◷', 'Останні заявки': '▦', 'Задачі': '☐', 'Свята і можливості': '▤', 'Тренд дня': '✺', 'Claude в адмінці': '✦', 'Claude малює варіанти постів': '✎', 'Пошта і нагадування': '✉', 'Instagram': '◎', 'Посилання для клієнтів': '⧉', 'Як працює контент': '?', 'Акаунт': '⚙' };
 // Матеріали: бриф, ціни й портфоліо нагорі й виділені, решта — за групами
 const LIB_NAV = [['ДЛЯ КЛІЄНТІВ', null], ['БРЕНД', ['brandbook', 'logos']], ['INSTAGRAM', ['highlights', 'stories-light', 'post-variants', 'stickers']], ['ФОТО', ['photos']]];
 const LIB_ICO = { brief: '✎', prices: '$', portfolio: '◫', brandbook: '◈', logos: 'S', highlights: '⊙', 'stories-light': '▣', 'post-variants': '✦', stickers: '✿', photos: '▨' };
@@ -251,28 +252,184 @@ function igBanner() {
   if (ig.connected) return '';
   return `<button type="button" class="banner" data-sec="settings"><span class="mono">INSTAGRAM</span><b>${C.demo ? 'Демо-режим: дані не зберігаються на сервері.' : 'Instagram ще не підключено. Затверджене стане в план, а публікуватись почне після підключення.'}</b><span>Налаштування ↗</span></button>`;
 }
+/* ---------- головна сторінка: сьогодні → розділи → аналітика → календар → деталі ---------- */
+const plural = (n, f) => { const a = Math.abs(n) % 100, b = a % 10; return f[a > 10 && a < 20 ? 2 : b === 1 ? 0 : b > 1 && b < 5 ? 1 : 2]; };
+const dkey = v => { if (!v) return ''; if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v; const d = v instanceof Date ? v : new Date(v); return isNaN(d) ? '' : localInput(d.toISOString()).slice(0, 10); };
+const addDays = (k, n) => { const d = new Date(k + 'T12:00:00'); d.setDate(d.getDate() + n); return dkey(d); };
+let hmPeriod = [7, 30, 90].includes(store.get('stackup-hm-period', 30)) ? store.get('stackup-hm-period', 30) : 30;
+let hmMonth = null, hmDay = null;
+let hmTypes = Object.assign({ ev: true, post: true, task: true, lead: true }, store.get('stackup-hm-types', {}));
+let hmMapOpen = store.get('stackup-hm-map', true) !== false;
+let acIdx = null, acFb = null;
+const HM_TYPES = { ev: ['Свята і можливості', 'peach'], post: ['Публікації', 'lav'], task: ['Задачі', 'blue'], lead: ['Заявки', 'mint'] };
+const SRC = { lead: ['Сайт', 'peach'], none: ['Бриф', 'lav'], has: ['Готове ТЗ', 'blue'], chat: ['Telegram / Instagram', 'mint'] };
+const inRange = (k, from, to) => k && k >= from && k <= to;
+
+function hmLearnData() {
+  const L = (acIdx && acIdx.lessons) || [], prog = store.get('stackup-ac-progress', {});
+  const done = L.filter(l => (prog[l.id] || {}).done).length, next = L.find(l => !(prog[l.id] || {}).done);
+  const fb = ((acFb && acFb.items) || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  return { L, done, next, fb, title: id => { const l = L.find(x => x.id === id); return l ? l.title : id; } };
+}
+function ring(pct, tone, label) {
+  const r = 34, c = 2 * Math.PI * r, p = Math.max(0, Math.min(100, pct));
+  return `<svg class="hm-ring r-${tone}" viewBox="0 0 80 80" role="img" aria-label="${esc(label)}: ${Math.round(p)}%"><circle cx="40" cy="40" r="${r}" class="bg"/>${p > 0 ? `<circle cx="40" cy="40" r="${r}" class="fg" stroke-dasharray="${(c * p / 100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 40 40)"/>` : ''}<text x="40" y="46" text-anchor="middle">${Math.round(p)}%</text></svg>`;
+}
+function splitBar(parts) {
+  const total = parts.reduce((s, p) => s + p.n, 0);
+  if (!total) return '<div class="hm-split empty"><span></span></div>';
+  return `<div class="hm-split">${parts.filter(p => p.n).map(p => `<span class="${p.tone}" style="flex:${p.n}" title="${esc(p.l)}: ${p.n}"></span>`).join('')}</div><ul class="hm-legend mono">${parts.map(p => `<li><i class="${p.tone}"></i>${esc(p.l.toUpperCase())} <b>${p.n}</b></li>`).join('')}</ul>`;
+}
+// стовпчики заявок: 7 і 30 днів — по днях, 90 днів — по тижнях
+function leadBars(L, to) {
+  const weekly = hmPeriod === 90, n = weekly ? 13 : hmPeriod, step = weekly ? 7 : 1, cols = [];
+  for (let i = n - 1; i >= 0; i--) { const end = addDays(to, -i * step), start = addDays(end, -(step - 1)); cols.push({ start, end, n: L.filter(x => inRange(dkey(x.created), start, end)).length }); }
+  const max = Math.max(1, ...cols.map(c => c.n)), W = 100 / cols.length;
+  const lab = c => fmt(c.end + 'T12:00:00', { day: 'numeric', month: 'short' });
+  return `<div class="hm-bars"><svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true">${cols.map((c, i) => `<rect x="${(i * W + W * .14).toFixed(2)}" y="${(40 - Math.max(c.n ? 3 : 1, c.n / max * 38)).toFixed(2)}" width="${(W * .72).toFixed(2)}" height="${Math.max(c.n ? 3 : 1, c.n / max * 38).toFixed(2)}" rx=".6" class="${c.n ? 'on' : ''}${c.end === today() ? ' now' : ''}"><title>${esc((weekly ? 'Тиждень до ' : '') + lab(c))}: ${c.n}</title></rect>`).join('')}</svg>
+    <div class="hm-axis mono"><span>${esc(lab(cols[0]).toUpperCase())}</span><span>МАКС ${max} ${weekly ? 'ЗА ТИЖДЕНЬ' : 'ЗА ДЕНЬ'}</span><span>${esc(lab(cols[cols.length - 1]).toUpperCase())}</span></div></div>`;
+}
+function hmToday(L, it) {
+  const nNew = L.filter(C.isUnread).length, nChat = window.StackupChat ? window.StackupChat.unread() : 0;
+  const review = it.filter(x => x.status === 'review').length, changes = it.filter(x => x.status === 'changes').length;
+  const late = openTasks().filter(t => t.due && t.due < today()).length, todayT = openTasks().filter(t => t.due === today() || (t.priority === 'urgent' && !(t.due && t.due < today()))).length;
+  const evs = ((cal && cal.events) || []).filter(e => e.date === today());
+  const pubs = it.filter(x => ['scheduled', 'publishing'].includes(x.status) && dkey(x.at) === today());
+  const { next } = hmLearnData();
+  const a = (attrs, ico, n, l, tone) => `<button type="button" class="hm-act ${tone || ''}" ${attrs}><span class="hm-act-i">${ico}</span><b>${n}</b><span>${esc(l)}</span><i>→</i></button>`;
+  const acts = [
+    nNew && a('data-sec="leads"', '▦', nNew, plural(nNew, ['нова заявка', 'нові заявки', 'нових заявок']), 'hot'),
+    nChat && a('data-sec="chats"', '✺', nChat, plural(nChat, ['непрочитаний чат', 'непрочитані чати', 'непрочитаних чатів']), 'hot'),
+    review && a('data-sec="content" data-ctab="review"', '✦', review, plural(review, ['пост чекає', 'пости чекають', 'постів чекають']) + ' на затвердження'),
+    changes && a('data-sec="content" data-ctab="changes"', '✎', changes, 'на правках у Claude'),
+    late && a('data-sec="tasks"', '!', late, plural(late, ['задача прострочена', 'задачі прострочені', 'задач прострочено']), 'hot'),
+    todayT && a('data-sec="tasks"', '☐', todayT, plural(todayT, ['задача на сьогодні', 'задачі на сьогодні', 'задач на сьогодні'])),
+    pubs.length && a('data-sec="content" data-ctab="plan"', '◷', pubs.length, plural(pubs.length, ['публікація сьогодні', 'публікації сьогодні', 'публікацій сьогодні'])),
+    evs.length && a('data-sec="strategy" data-stab="dates"', '▤', evs.length, evs.map(e => e.title).join(', ').slice(0, 60)),
+    next && a(`data-golesson="${esc(next.id)}"`, '✎', String(next.minutes || 20) + ' хв', 'урок: ' + next.title, 'mint')
+  ].filter(Boolean);
+  return `<section class="panel hm-today"><div class="panel-h"><h2>Сьогодні</h2><span class="mono">ЩО ПОТРЕБУЄ ТЕБЕ ЗАРАЗ</span></div>
+    ${acts.length ? `<div class="hm-acts">${acts.join('')}</div>` : '<p class="empty">Усе під контролем ✓ Нових заявок, постів і термінових задач немає.</p>'}</section>`;
+}
+function hmMap(L, it) {
+  const { L: les, done } = hmLearnData();
+  const nNew = L.filter(C.isUnread).length, nChat = window.StackupChat ? window.StackupChat.unread() : 0;
+  const sched = it.filter(x => ['scheduled', 'publishing'].includes(x.status)).length, review = it.filter(x => x.status === 'review').length;
+  const libN = library ? (library.groups || []).reduce((s, g) => s + g.items.length, 0) : 0;
+  const tr = insights && (insights.trends || [])[0];
+  const M = [
+    ['data-sec="leads"', '▦', 'Заявки', 'Воронка клієнтів: заявки з сайту й брифи, етапи, нотатки, архів.', nNew ? `${nNew} ${plural(nNew, ['нова', 'нові', 'нових'])}` : `${L.filter(x => x.status !== 'archive').length} активних`, nNew],
+    ['data-sec="chats"', '✺', 'Чати', 'Telegram-бот, Instagram Direct і пошта в одній стрічці.', nChat ? `${nChat} непрочитаних` : 'усе прочитано', nChat],
+    ['data-sec="mail"', '✉', 'Розсилки', 'Листи групам клієнтів: привітання, новини, пропозиції.', 'кампанії', 0],
+    ['data-sec="content" data-ctab="review"', '✦', 'Контент', 'Пости й сторіс від Claude: затвердити, правки, банк постів.', review ? `${review} на затвердженні` : 'усе затверджено', review],
+    ['data-sec="content" data-ctab="plan"', '▤', 'Календар постів', 'Коли що виходить в Instagram і сітка профілю.', `${sched} у плані`, 0],
+    ['data-sec="tasks"', '☐', 'Задачі', 'Твої справи за напрямами, пріоритетами й термінами.', `${openTasks().length} відкритих`, hotTasks().length],
+    ['data-sec="strategy" data-stab="trends"', '◎', 'Стратегія', 'Тренд дня, свята, ідеї росту, маркетинг за 0 $.', tr ? 'тренд ' + fmt(tr.date + 'T12:00:00', { day: 'numeric', month: 'short' }) : 'щодня', 0],
+    ['data-sec="strategy" data-stab="learn"', '✎', 'Навчання', 'Академія: уроки, домашки з відгуком, іспити.', les.length ? `${done} з ${les.length} уроків` : 'уроки', 0],
+    ['data-sec="library"', '❒', 'Матеріали', 'Бриф, ціни, портфоліо, брендбук, логотипи, фото.', libN ? `${libN} файлів` : 'файли', 0],
+    ['data-sec="settings"', '⚙', 'Налаштування', 'Instagram, сповіщення, звуки, кодові слова, акаунт.', ig.connected ? 'Instagram підключено' : 'Instagram не підключено', 0]
+  ];
+  return `<section class="panel hm-map${hmMapOpen ? '' : ' shut'}"><div class="panel-h"><h2>Розділи</h2><button type="button" class="link mono" data-hmmap aria-expanded="${hmMapOpen}">${hmMapOpen ? 'ЗГОРНУТИ ⌃' : 'ЩО ДЕ ЛЕЖИТЬ ⌄'}</button></div>
+    ${hmMapOpen ? `<div class="hm-cards">${M.map(([at, i, t, d, s, hot]) => `<button type="button" class="hm-card" ${at}><span class="hm-card-h"><span class="hm-card-i">${i}</span><b>${esc(t)}</b></span><span class="hm-card-d">${esc(d)}</span><span class="hm-card-s mono${hot ? ' hot' : ''}">${esc(String(s).toUpperCase())}</span></button>`).join('')}</div>` : ''}</section>`;
+}
+function hmAnalytics(L, it) {
+  const to = today(), from = addDays(to, -(hmPeriod - 1)), pTo = addDays(from, -1), pFrom = addDays(pTo, -(hmPeriod - 1));
+  const per = L.filter(x => inRange(dkey(x.created), from, to)), prev = L.filter(x => inRange(dkey(x.created), pFrom, pTo)).length, diff = per.length - prev;
+  const won = per.filter(x => ['work', 'done'].includes(x.status)).length;
+  const stages = (C.stages ? C.stages() : []).filter(s => s.id !== 'archive');
+  const act = L.filter(x => x.status !== 'archive'), smax = Math.max(1, ...stages.map(s => act.filter(x => x.status === s.id).length));
+  const doneP = tasks.filter(t => t.status === 'done' && inRange(dkey(t.doneAt || t.updated), from, to)).length, op = openTasks().length;
+  const late = openTasks().filter(t => t.due && t.due < to).length;
+  const pubP = it.filter(x => x.status === 'published' && inRange(dkey(x.at), from, to)).length;
+  const next7 = it.filter(x => ['scheduled', 'publishing'].includes(x.status) && inRange(dkey(x.at), to, addDays(to, 6))).length;
+  const st = k => it.filter(x => x.status === k).length;
+  const { L: les, done, next, fb, title } = hmLearnData();
+  const seg = `<div class="seg mono hm-period" role="group" aria-label="Період">${[7, 30, 90].map(n => `<button type="button" data-hmperiod="${n}" aria-pressed="${hmPeriod === n}">${n} ДН</button>`).join('')}</div>`;
+  const num = (n, l, tone) => `<div class="hm-num ${tone || ''}"><b>${n}</b><span class="mono">${esc(l)}</span></div>`;
+  return `<section class="panel hm-an"><div class="panel-h"><h2>Аналітика</h2>${seg}</div>
+    <div class="hm-an-grid">
+      <article class="hm-box hm-leads"><div class="hm-box-h"><span class="mono">ЗАЯВКИ ЗА ${hmPeriod} ДНІВ</span><button type="button" class="link mono" data-sec="leads">ВОРОНКА →</button></div>
+        <div class="hm-big"><b>${per.length}</b><span class="hm-delta ${diff > 0 ? 'up' : diff < 0 ? 'down' : ''}">${diff > 0 ? '▲ +' + diff : diff < 0 ? '▼ ' + diff : '= 0'} <em>до попередніх ${hmPeriod} дн</em></span></div>
+        ${leadBars(L, to)}
+        <p class="hm-sub mono">ЗВІДКИ</p>${splitBar(Object.entries(SRC).map(([k, [l, tone]]) => ({ l, tone, n: per.filter(x => (x.mode || 'lead') === k).length })))}
+        <p class="hm-foot">У роботу чи завершено: <b>${won}</b> з ${per.length}${per.length ? ` · конверсія <b>${Math.round(won / per.length * 100)}%</b>` : ''}</p>
+      </article>
+      <article class="hm-box hm-funnel"><div class="hm-box-h"><span class="mono">ВОРОНКА ЗАРАЗ</span><span class="mono">${act.length} АКТИВНИХ</span></div>
+        <ul class="hm-stages">${stages.map(s => { const n = act.filter(x => x.status === s.id).length; return `<li><button type="button" data-sec="leads"><span>${esc(s.name)}</span><span class="hm-sbar"><i class="${esc(s.tone || 'line')}" style="width:${n ? Math.max(6, n / smax * 100) : 0}%"></i></span><b>${n}</b></button></li>`; }).join('') || '<li class="empty">Етапів ще немає.</li>'}</ul>
+      </article>
+      <article class="hm-box"><div class="hm-box-h"><span class="mono">ЗАДАЧІ · ПРОГРЕС</span><button type="button" class="link mono" data-sec="tasks">УСІ →</button></div>
+        <div class="hm-ringrow">${ring(doneP + op ? doneP / (doneP + op) * 100 : 0, 'blue', 'Виконано задач')}<div>${num(doneP, 'ВИКОНАНО ЗА ' + hmPeriod + ' ДН')}${num(op, 'ВІДКРИТО')}${num(late, 'ПРОСТРОЧЕНО', late ? 'bad' : '')}</div></div>
+        <p class="hm-sub mono">ВІДКРИТІ ЗА НАПРЯМАМИ</p>${splitBar(Object.entries(AREA).map(([k, [l, , tone]]) => ({ l, tone, n: openTasks().filter(t => areaOf(t) === k).length })))}
+      </article>
+      <article class="hm-box"><div class="hm-box-h"><span class="mono">INSTAGRAM · КОНТЕНТ</span><button type="button" class="link mono" data-sec="content" data-ctab="review">ВІДКРИТИ →</button></div>
+        <div class="hm-nums">${num(pubP, 'ОПУБЛІКОВАНО ЗА ' + hmPeriod + ' ДН')}${num(next7, 'ВИЙДЕ ЗА 7 ДН')}</div>
+        <p class="hm-sub mono">УСІ ПОСТИ ЗА СТАТУСОМ</p>${splitBar([['review', 'На затвердженні', 'peach'], ['changes', 'Правки', 'rose'], ['scheduled', 'Заплановано', 'blue'], ['published', 'Опубліковано', 'mint']].map(([k, l, tone]) => ({ l, tone, n: st(k) })))}
+        ${ig.connected ? '' : '<p class="hm-foot">Instagram ще не підключено, тому публікації поки рахуються лише в плані.</p>'}
+      </article>
+      <article class="hm-box hm-learn"><div class="hm-box-h"><span class="mono">НАВЧАННЯ · АКАДЕМІЯ</span><button type="button" class="link mono" data-golearn>УСІ УРОКИ →</button></div>
+        ${!acIdx ? '<p class="empty">Завантажую…</p>' : `<div class="hm-ringrow">${ring(les.length ? done / les.length * 100 : 0, 'mint', 'Пройдено уроків')}<div>${num(done + ' / ' + les.length, 'УРОКІВ ПРОЙДЕНО')}${num(fb.length, 'ДОМАШОК ПЕРЕВІРЕНО')}</div></div>
+        ${next ? `<button type="button" class="hm-next" data-golesson="${esc(next.id)}"><span class="mono">НАСТУПНИЙ УРОК · ${esc(String(next.minutes || 20))} ХВ</span><b>${esc(next.title)}</b></button>` : '<p class="empty">Усі доступні уроки пройдено ✓</p>'}
+        ${fb.length ? `<p class="hm-sub mono">ПЕРЕВІРЕНІ ДОМАШКИ</p><ul class="hm-fb">${fb.slice(0, 2).map(x => `<li><button type="button" data-golesson="${esc(x.lesson)}" data-gostep="hw"><b>${esc(title(x.lesson))}</b><span class="mono">${x.grade ? esc(String(x.grade).toUpperCase()) + ' · ' : ''}ВІДГУК →</span></button></li>`).join('')}</ul>` : ''}`}
+      </article>
+    </div></section>`;
+}
+// усі події календаря: свята/можливості, публікації, терміни задач, нові заявки
+function hmEvents(L, it) {
+  const out = {}, add = (k, e) => { if (!k || !hmTypes[e.type]) return; (out[k] = out[k] || []).push(e); };
+  ((cal && cal.events) || []).forEach(e => add(e.date, { type: 'ev', title: e.title, tone: (EVKIND[e.kind] || EVKIND.holiday)[1], tag: (EVKIND[e.kind] || EVKIND.holiday)[0], attrs: 'data-sec="strategy" data-stab="dates"' }));
+  it.filter(x => ['scheduled', 'publishing', 'published', 'failed'].includes(x.status) && x.at).forEach(x => add(dkey(x.at), { type: 'post', title: x.title, tag: (STATUS[x.status] || STATUS.review)[0], time: fmt(x.at, { hour: '2-digit', minute: '2-digit' }), attrs: `data-item="${esc(x.id)}"` }));
+  tasks.filter(t => t.due).forEach(t => add(t.due, { type: 'task', title: t.title, tag: t.status === 'done' ? 'Виконано' : t.due < today() ? 'Прострочено' : (PRIO[t.priority] || PRIO.normal)[0], done: t.status === 'done', attrs: 'data-sec="tasks"' }));
+  L.forEach(x => add(dkey(x.created), { type: 'lead', title: x.company || x.name || 'Заявка', tag: 'Нова заявка' + (x.type ? ' · ' + x.type : ''), time: fmt(x.created, { hour: '2-digit', minute: '2-digit' }), attrs: `data-lead="${esc(x.id)}"` }));
+  return out;
+}
+function hmCalendar(L, it) {
+  const t0 = today(); hmDay = hmDay || t0; hmMonth = hmMonth || hmDay.slice(0, 7);
+  const E = hmEvents(L, it), [y, m] = hmMonth.split('-').map(Number), first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate(), lead = (first.getDay() + 6) % 7;
+  let cells = '';
+  for (let i = 0; i < lead; i++) cells += '<span class="hm-cell pad"></span>';
+  for (let d = 1; d <= days; d++) {
+    const k = `${hmMonth}-${String(d).padStart(2, '0')}`, l = E[k] || [];
+    const cls = ['hm-cell', k === t0 ? 'now' : '', k === hmDay ? 'sel' : '', k < t0 ? 'past' : ''].filter(Boolean).join(' ');
+    cells += `<button type="button" class="${cls}" data-hmday="${k}" aria-pressed="${k === hmDay}" aria-label="${esc(dayName(k + 'T12:00:00'))}: ${l.length} ${plural(l.length, ['подія', 'події', 'подій'])}"><span class="hm-dn">${d}</span>
+      <span class="hm-labels">${l.slice(0, 2).map(e => `<span class="hm-lb t-${e.type}">${esc(e.title)}</span>`).join('')}${l.length > 2 ? `<span class="hm-more mono">+${l.length - 2}</span>` : ''}</span>
+      <span class="hm-dots">${Object.keys(HM_TYPES).filter(t => l.some(e => e.type === t)).map(t => `<i class="t-${t}"></i>`).join('')}</span></button>`;
+  }
+  const row = (e, k) => `<li><button type="button" class="hm-ev t-${e.type}${e.done ? ' done' : ''}" ${e.attrs}><i></i><span><span class="mono">${esc(HM_TYPES[e.type][0].toUpperCase())}${e.time ? ' · ' + esc(e.time) : ''}${k ? ' · ' + esc(fmt(k + 'T12:00:00', { day: 'numeric', month: 'short' }).toUpperCase()) : ''}</span><b>${esc(e.title)}</b><small>${esc(e.tag || '')}</small></span></button></li>`;
+  const sel = E[hmDay] || [];
+  const ahead = []; for (let i = 1; i <= 30 && ahead.length < 5; i++) { const k = addDays(hmDay, i); (E[k] || []).forEach(e => { if (ahead.length < 5) ahead.push([e, k]); }); }
+  const mName = fmt(hmMonth + '-15T12:00:00', { month: 'long', year: 'numeric' });
+  return `<section class="panel hm-cal"><div class="panel-h"><h2>Календар подій</h2><div class="hm-cal-nav"><button type="button" class="tr-arr" data-hmmonth="-1" aria-label="Попередній місяць">‹</button><b>${esc(mName.charAt(0).toUpperCase() + mName.slice(1))}</b><button type="button" class="tr-arr" data-hmmonth="1" aria-label="Наступний місяць">›</button>${hmMonth !== t0.slice(0, 7) || hmDay !== t0 ? '<button type="button" class="link mono" data-hmmonth="0">СЬОГОДНІ</button>' : ''}</div></div>
+    <div class="hm-types">${Object.entries(HM_TYPES).map(([k, [l]]) => `<button type="button" class="hm-type t-${k}" data-hmtype="${k}" aria-pressed="${!!hmTypes[k]}"><i></i>${esc(l)}</button>`).join('')}</div>
+    <div class="hm-cal-body"><div class="hm-month"><div class="hm-wd mono">${['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'НД'].map(w => `<span>${w}</span>`).join('')}</div><div class="hm-grid">${cells}</div></div>
+      <aside class="hm-agenda"><p class="mono hm-ag-h">${esc(dayName(hmDay + 'T12:00:00').toUpperCase())}${hmDay === t0 ? ' · СЬОГОДНІ' : ''}</p>
+        ${sel.length ? `<ul class="hm-evs">${sel.map(e => row(e)).join('')}</ul>` : '<p class="empty">Цього дня подій немає.</p>'}
+        ${ahead.length ? `<p class="mono hm-ag-h next">ДАЛІ</p><ul class="hm-evs">${ahead.map(([e, k]) => row(e, k)).join('')}</ul>` : ''}</aside></div></section>`;
+}
+function homeClick(t) {
+  const p = t.closest('[data-hmperiod]'); if (p) { hmPeriod = +p.dataset.hmperiod; store.set('stackup-hm-period', hmPeriod); renderHome(); return true; }
+  const d = t.closest('[data-hmday]'); if (d) { hmDay = d.dataset.hmday; renderHome(); if (matchMedia('(max-width:860px)').matches) { const a = $('.hm-agenda'); if (a) a.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } return true; }
+  const m = t.closest('[data-hmmonth]'); if (m) { const v = +m.dataset.hmmonth; if (!v) { hmDay = today(); hmMonth = hmDay.slice(0, 7); } else { const [y, mo] = hmMonth.split('-').map(Number), x = new Date(y, mo - 1 + v, 1); hmMonth = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}`; hmDay = hmMonth === today().slice(0, 7) ? today() : hmMonth + '-01'; } renderHome(); return true; }
+  const ty = t.closest('[data-hmtype]'); if (ty) { const k = ty.dataset.hmtype; hmTypes[k] = !hmTypes[k]; if (!Object.values(hmTypes).some(Boolean)) hmTypes[k] = true; store.set('stackup-hm-types', hmTypes); renderHome(); return true; }
+  if (t.closest('[data-hmmap]')) { hmMapOpen = !hmMapOpen; store.set('stackup-hm-map', hmMapOpen); renderHome(); renderSubnav(); return true; }
+  return false;
+}
 function renderHome() {
-  const L = C.leads(), it = items(), now = Date.now();
-  const unread = L.filter(C.isUnread), work = L.filter(x => !['new', 'done', 'archive'].includes(x.status));
+  const L = C.leads(), it = items();
   const review = it.filter(x => x.status === 'review'), changes = it.filter(x => x.status === 'changes');
-  const next = it.filter(x => ['scheduled', 'publishing'].includes(x.status)).sort((a, b) => new Date(a.at) - new Date(b.at));
-  const week = next.filter(x => new Date(x.at) - now < 7 * DAY).length;
-  const pub = it.filter(x => x.status === 'published').length;
   const h = new Date().getHours(), hello = h < 5 ? 'Доброї ночі' : h < 12 ? 'Доброго ранку' : h < 18 ? 'Доброго дня' : 'Доброго вечора';
-  const kp = (l, n, t, sec2, tab) => `<button type="button" class="kpi ${t}" data-sec="${sec2}"${tab ? ` data-ctab="${tab}"` : ''}><span class="mono">${l}</span><b>${n}</b></button>`;
-  $('#secHome').innerHTML = head(esc(hello) + '<span class="serif">, Лано.</span>', esc(fmt(new Date(), { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase())) +
-    igBanner() +
-    `<div class="kpis hub-kpis">${kp('НОВІ ЗАЯВКИ', unread.length, unread.length ? 'acid' : '', 'leads')}${kp('ЗАЯВКИ В РОБОТІ', work.length, '', 'leads')}${kp('НОВЕ ВІД CLAUDE', it.filter(isFresh).length, it.filter(isFresh).length ? 'acid' : '', 'content', 'fresh')}${kp('НА ЗАТВЕРДЖЕННІ', review.length, review.length ? 'acid' : '', 'content', 'review')}${kp('ПУБЛІКАЦІЙ ЗА 7 ДНІВ', week, '', 'content', 'plan')}${kp('ТЕРМІНОВІ ЗАДАЧІ', hotTasks().length, hotTasks().length ? 'acid' : '', 'tasks')}</div>
-    <div class="home-grid">
+  const y = window.scrollY;
+  $('#secHome').innerHTML = `<header class="hub-top hm-top"><div class="top-title"><span class="mono hm-eyebrow">ГОЛОВНА СТОРІНКА · ${esc(fmt(new Date(), { weekday: 'long', day: 'numeric', month: 'long' }).toUpperCase())}</span><h1>${esc(hello)}<span class="serif">, Лано.</span></h1></div></header>` +
+    igBanner() + hmToday(L, it) + hmMap(L, it) + hmAnalytics(L, it) + hmCalendar(L, it) +
+    `<div class="home-grid hm-details">
       <section class="panel wide"><div class="panel-h"><h2>Чекає на тебе</h2><button type="button" class="link mono" data-sec="content" data-ctab="review">УСІ ${review.length} →</button></div>
         ${review.length ? `<div class="strip-row">${review.slice(0, 8).map(x => tile(x)).join('')}</div>` : '<p class="empty">Усе затверджено. Нові пости з’являться тут, щойно я їх підготую.</p>'}
         ${changes.length ? `<p class="mono note-line">НА ПРАВКАХ У МЕНЕ: ${changes.length} · <button type="button" class="link mono" data-sec="content" data-ctab="changes">ПЕРЕГЛЯНУТИ</button></p>` : ''}</section>
-      <section class="panel"><div class="panel-h"><h2>Найближчі публікації</h2><button type="button" class="link mono" data-sec="content" data-ctab="plan">КАЛЕНДАР →</button></div>
-        ${next.length ? `<ul class="agenda">${next.slice(0, 6).map(x => `<li><button type="button" data-item="${esc(x.id)}"><img src="${esc(thumbOf(x))}" alt="" loading="lazy"><span><span class="mono">${esc(dayName(x.at).toUpperCase())} · ${esc(fmt(x.at, { hour: '2-digit', minute: '2-digit' }))}</span><b>${esc(x.title)}</b></span>${chip(x.status)}</button></li>`).join('')}</ul>` : '<p class="empty">Нічого не заплановано. Затвердь пост, і він з’явиться тут.</p>'}</section>
       <section class="panel"><div class="panel-h"><h2>Останні заявки</h2><button type="button" class="link mono" data-sec="leads">ВОРОНКА →</button></div>
-        ${L.length ? `<ul class="agenda leads">${L.filter(x => x.status !== 'archive').slice(0, 6).map(x => `<li><button type="button" data-lead="${esc(x.id)}"><span class="ava ${C.isUnread(x) ? 'acid' : 'line'}">${esc(String(x.company || x.name || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase())}</span><span><span class="mono">${esc(when(x.created).toUpperCase())}${C.isUnread(x) ? ' · <em class="new-tag">НОВА</em>' : ''}</span><b>${esc(x.company || x.name)}</b><small>${esc(x.type || '')}</small></span></button></li>`).join('')}</ul>` : '<p class="empty">Заявок поки немає.</p>'}</section>
-      <div class="home-three">${homeTasks()}${homeDates()}${homeTrend()}</div>
+        ${L.length ? `<ul class="agenda leads">${L.filter(x => x.status !== 'archive').slice(0, 5).map(x => `<li><button type="button" data-lead="${esc(x.id)}"><span class="ava ${C.isUnread(x) ? 'acid' : 'line'}">${esc(String(x.company || x.name || '?').split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase())}</span><span><span class="mono">${esc(when(x.created).toUpperCase())}${C.isUnread(x) ? ' · <em class="new-tag">НОВА</em>' : ''}</span><b>${esc(x.company || x.name)}</b><small>${esc(x.type || '')}</small></span></button></li>`).join('')}</ul>` : '<p class="empty">Заявок поки немає.</p>'}</section>
+      <div id="homeExtra" class="home-extra"></div>
+      ${homeTasks()}${homeTrend()}
     </div>`;
+  if (y && sec === 'home') window.scrollTo(0, y);
 }
 
 /* ---------- контент ---------- */
@@ -1086,6 +1243,7 @@ document.addEventListener('click', e => {
   if ($('#app').hidden) return;
   const t = e.target;
   if (t.closest('#detail')) { detailClick(t); return; }
+  if (t.closest('#secHome') && homeClick(t)) return;
   const s = t.closest('button[data-sec], a[data-sec]'); if (s) { e.preventDefault(); if (s.dataset.sec === 'content' && s.dataset.ctab) month = null; if (s.dataset.stab) { stab = s.dataset.stab; store.set('stackup-hub-stab', stab); } else if (s.dataset.sec === 'strategy' && ['learn', 'basics'].includes(stab)) { stab = 'trends'; store.set('stackup-hub-stab', stab); } setSec(s.dataset.sec, s.dataset.ctab); return; }
   if (t.closest('.side-nav [data-view], .side-nav [data-quick], .kpis:not(.hub-kpis) [data-quick], #newBadge')) { if (sec !== 'leads') { sec = 'leads'; store.set('stackup-hub-sec', sec); applySec(); } return; }
   if (t.closest('#seenAll')) { markSeen(freshItems().map(x => x.id)); renderAll(); return; }
