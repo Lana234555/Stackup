@@ -35,3 +35,21 @@
 .hm-act-i.svg-ico{width:34px;height:34px}
 .hm-card-i.svg-ico svg,.hm-act-i.svg-ico svg{width:17px;height:17px}
 @media(max-width:860px){.hm-act-i.svg-ico{width:28px;height:28px}}
+
+/* тема: кнопка в меню і панель у Налаштуваннях (theme.js) */
+html.theme-fade .adm,html.theme-fade .adm *{transition:background-color .4s,color .4s,border-color .4s,fill .4s!important}
+.theme-btn{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--edge);background:transparent;color:var(--ink);cursor:pointer;transition:border-color .2s}
+.theme-btn:hover{border-color:var(--acid)}
+.theme-btn svg{width:18px;height:18px}
+.th-modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.th-modes button{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;background:var(--card2);border:1px solid var(--edge);border-radius:12px;padding:12px;color:var(--ink)}
+.th-modes button[aria-checked=true]{border-color:var(--acid);box-shadow:0 0 0 1px var(--acid) inset}
+.th-modes b{font-size:14px;font-weight:600}
+.th-modes small{font-size:12px;color:var(--muted);line-height:1.35}
+.th-sw{display:flex;width:44px;height:28px;border-radius:7px;overflow:hidden;border:1px solid var(--edge2);margin-bottom:6px}
+.th-sw i{flex:1}
+.th-auto .th-sw i:first-child,.th-light .th-sw i{background:#f4f3ec}
+.th-auto .th-sw i:last-child,.th-dark .th-sw i{background:#151612}
+.th-hours{display:flex;gap:12px;margin-top:12px;flex-wrap:wrap}
+.th-hours select{display:block;margin-top:6px}
+@media(max-width:860px){.th-modes{grid-template-columns:1fr}.side-top .theme-btn{margin-left:8px}}

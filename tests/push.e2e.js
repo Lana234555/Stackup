@@ -102,6 +102,18 @@ const ok = (c, m) => { if (!c) throw new Error(m || 'assertion failed'); };
     await page.click('.hm-learn [data-gostep="hw"]');
     await page.waitForFunction(() => { const s = document.querySelector('#acBox [data-acstep="hw"]'); return s && s.getAttribute('aria-selected') === 'true'; }, null, { timeout: 10000 });
   });
+  await t('тема: кнопка в меню перемикає Авто → Світла → Темна, вибір зберігається', async () => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.evaluate(() => localStorage.setItem('stackup-theme', JSON.stringify({ mode: 'auto', from: 7, to: 19 })));
+    await page.reload(); await page.waitForSelector('#themeBtn');
+    await page.click('#themeBtn'); ok(await page.evaluate(() => document.documentElement.classList.contains('light')), 'світла');
+    ok(await page.evaluate(() => getComputedStyle(document.body).backgroundColor) !== 'rgb(15, 16, 14)', 'фон світлий');
+    await page.click('#themeBtn'); ok(!(await page.evaluate(() => document.documentElement.classList.contains('light'))), 'темна');
+    await page.reload(); await page.waitForSelector('#themeBtn'); ok(!(await page.evaluate(() => document.documentElement.classList.contains('light'))), 'темна після перезавантаження');
+    const auto = await page.evaluate(() => { window.StackupTheme.set({ mode: 'auto', from: 0, to: 24 }); return document.documentElement.classList.contains('light'); });
+    ok(auto, 'авто вдень = світла');
+    await page.evaluate(() => window.StackupTheme.set({ mode: 'auto', from: 7, to: 19 }));
+  });
   await t('без помилок JS', async () => ok(!errors.length, errors.join('; ')));
   await browser.close();
   console.log(results.join('\n')); console.log(fails ? `\n${fails} з помилками` : '\nУсе пройдено');

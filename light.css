@@ -1,0 +1,267 @@
+/* STACKUP — світла тема адмінки. ЗГЕНЕРОВАНО tools/theme/make-light.py з темних стилів; ручні правки — tools/theme/light-extra.css */
+/* admin.css */
+html.light .side-tag{color:#cf6a33}
+html.light .side-nav button:hover{background:#1717140e}
+html.light .side-nav button[aria-pressed=true]{background:#17171412}
+html.light .side-nav .ico{color:#616359}
+html.light .side-nav em{color:#616359}
+html.light .side-links{border-top:1px solid #17171413}
+html.light .side-links p{color:#616359}
+html.light .copy{border:1px solid #1717141c}
+html.light .copy span{color:#cf6a33}
+html.light .side-foot .link{border-color:#1717142b}
+html.light .col.over{background:#efefee}
+html.light .card{box-shadow:0 1px 0 #332e2405}
+html.light .card:hover{box-shadow:0 10px 20px #332e2406}
+html.light .card.unread{box-shadow:inset 3px 0 0 var(--olive),0 1px 0 #332e2405}
+html.light .scrim{background:#f5f5f555}
+html.light .drawer{box-shadow:-30px 0 60px #332e240b}
+html.light .stage button.passed{background:#efefee!important}
+html.light .spec-box a{border-top:1px solid #f5f5f526}
+html.light .spec-box a .mono{color:#cf6a33}
+html.light .notes-bar{color:#cf6a33}
+html.light .toast{box-shadow:0 20px 45px #332e240f}
+html.light .toast .mono{color:#cf6a33}
+html.light .toast .x{color:#6e7066}
+html.light .tones i{border:1px solid #332e240c}
+html.light .col-edit-bar .del{color:#643927}
+html.light .nt{box-shadow:0 1px 0 #332e2406}
+html.light .nt-empty{color:#cf6a33}
+html.light .nt-send{background:#f5f5f5;color:#141414}
+html.light .nt-send:hover{background:#ffffff}
+html.light .adm .login .serif{color:#cf6a33}
+html.light .side{background:#fbfbfb!important;border-right:1px solid #1717140c}
+html.light .side-tag{color:#cf6a33}
+html.light .side-nav button{color:#6b6c66}
+html.light .side-group{color:#4b4c48}
+html.light .app:not([data-sec=leads]) .side-nav [data-view][aria-pressed=true],html.light .app:not([data-sec=leads]) .side-nav [data-quick][aria-pressed=true]{color:#6b6c66}
+html.light .kpi.acid span{color:#cf6a33}
+html.light .stage button[aria-pressed=true].line{color:#f7f6f1}
+html.light .spec-box a{border-top-color:#f7f7f726}
+html.light .d-head h1 .serif{color:#cf6a33}
+html.light .card{box-shadow:0 1px 0 #332e2416}
+html.light .card:hover{box-shadow:0 12px 24px #332e241e}
+html.light .toast{background:#f0f0ef}
+html.light .toast .mono{color:#cf6a33}
+html.light .scrim{background:#332e2448}
+html.light .drawer{background:#f7f8f7;box-shadow:-30px 0 60px #332e2424}
+html.light .top{background:#f9f9f8e6}
+html.light .sel-btn[aria-pressed=true]{color:#cf6a33}
+html.light .bulkbar{box-shadow:0 18px 50px #332e2424}
+html.light .bulkbar .bk-count{color:#cf6a33}
+html.light .bulkbar .bk-del{color:#b22b1a}
+html.light .top-tools .sel-btn{color:#cf6a33}
+/* hub.css */
+html.light .hub-top h1 .serif{color:#cf6a33}
+html.light .banner .mono{color:#cf6a33}
+html.light .ctile-img i{background:#332e2448;color:#141414}
+html.light .agenda button:hover b{color:#cf6a33}
+html.light .ctabs button[aria-selected=true]{color:#f7f6f1}
+html.light .ccard:hover{box-shadow:0 18px 40px #332e2424}
+html.light .ccard-media{background:#ffffff}
+html.light .ccard-media .play{background:#332e2448;color:#141414}
+html.light .ccard-when{color:#cf6a33}
+html.light .ccard-comment{color:#ad1f3a}
+html.light .ccard-comment.err{color:#c2200a}
+html.light .cal-d.today .cal-n{color:#cf6a33}
+html.light .ig-cell i,html.light .ig-cell s{color:#141414;text-shadow:0 1px 3px #332e2424}
+html.light .viewer{background:#fcfcfcf2}
+html.light .v-frame img,html.light .v-frame video{box-shadow:0 30px 80px #332e2424}
+html.light .v-frame.check img{background:repeating-conic-gradient(#eeeeed 0 25%,#f3f3f3 0 50%) 0 0/20px 20px}
+html.light .v-arrow{background:#1717141c;color:#141414}
+html.light .v-arrow:hover{background:#1717142e}
+html.light .v-dots button{background:#1717143a}
+html.light .v-side{background:#f7f8f7}
+html.light .v-note .mono{color:#cf6a33}
+html.light .v-note.rose .mono{color:#ad1f3a}
+html.light .v-note.err .mono{color:#c2200a}
+html.light .v-note.mint .mono{color:#2a8a52}
+html.light .v-label em{color:#cf6a33}
+html.light .v-changes summary{color:#ad1f3a}
+html.light .lib-nav{background:#f9f9f8e6}
+html.light .lib-item .mono{color:#cf6a33}
+html.light .lib-img.check{background:repeating-conic-gradient(#f1f1f0 0 25%,#f4f5f4 0 50%) 0 0/18px 18px}
+html.light code{color:#cf6a33}
+@media(max-width:860px){html.light .tabbar{background:#fbfbfbf2;border-top:1px solid #17171410}html.light .tabbar button{color:#70716c}html.light .tabbar button[aria-pressed=true] span{color:#cf6a33}html.light .v-nav{background:#fcfcfce6}}
+html.light .v-off{background:#332e245c;color:#141414}
+html.light .v-th em{background:#332e244c;color:#141414}
+html.light .due.now{color:#cf6a33}
+html.light .due.late{color:#c2200a}
+html.light .ml-preview small{color:#575753}
+html.light .chips button[aria-pressed=true]{color:#f7f6f1}
+html.light .tr>.mono{color:#cf6a33}
+html.light .tr-use .mono{color:#2a8a52}
+html.light .wk>.mono{color:#cf6a33}
+html.light .wk-plan .mono{color:#cf6a33}
+html.light .mk-facts b{color:#cf6a33}
+html.light .panel.plus h2{color:#2a8a52}
+html.light .panel.minus h2{color:#c2200a}
+html.light .mk .mk-price{color:#cf6a33}
+@media(max-width:860px){html.light .more-nav span{color:#cf6a33}}
+@media(min-width:861px){html.light .side{scrollbar-color:#17171417 transparent}html.light .side-nav .side-group{color:#4b4c48}html.light .side-nav .copy-nav{color:#4b4c48}html.light .side-foot{border-top:1px solid #17171410}}
+html.light .tr-focus>.mono,html.light .tr-idea>.mono,html.light .tr-plus .mono{color:#bf4b0d}
+html.light .tr-acts li::before{color:#339955}
+html.light .tr-acts .link{color:#339955}
+html.light .tr-idea>.mono{color:#523696}
+html.light .ev-ex>.mono{color:#bf4b0d}
+html.light .bk-pick{background:#ffffff}
+html.light .bk-n{background:#332e2448;color:#141414}
+html.light .bk-ok{background:#332e243a;border:1.5px solid #1717149e}
+html.light .bk-zoom{background:#332e2448;color:#141414}
+html.light .bk-bar{background:#f3f3f2f0;box-shadow:0 20px 50px #332e2424}
+html.light .bk-bar>span b{color:#cf6a33}
+html.light .bk-reqs summary .mono{color:#cf6a33}
+html.light .bk-zoomer{background:#fcfcfcf0}
+html.light .rq-wrap{background:#fcfcfce6}
+html.light .rq{box-shadow:0 30px 80px #332e2424}
+html.light .lib-nav a.pin{color:#cf6a33}
+html.light .lib-pin{color:#cf6a33}
+@media(min-width:861px){html.light .rail-btn{color:#6b6c66}html.light .rail-btn:hover{background:#17171410}html.light .app.rail .side-sec{border-top:1px solid #1717140c}html.light .subnav{background:#fafaf9;border-right:1px solid #1717140c}html.light .sn-g{color:#4b4c48}html.light .subnav button{color:#6b6c66}html.light .subnav button:hover{background:#1717140c}html.light .subnav button[aria-pressed=true]{background:#17171412}html.light .subnav em{color:#4b4c48}}
+@media(min-width:861px){html.light .subnav .ico{color:#4b4c48}html.light .subnav button:hover .ico,html.light .subnav button[aria-pressed=true] .ico{color:#cf6a33}html.light .subnav button.sn-pin .ico{color:#cf6a33}}
+html.light .tk-ah>.mono b{color:#cf6a33}
+html.light .tk-ah .link:hover{color:#cf6a33}
+html.light .tk-achips i{color:#cf6a33}
+html.light .tk-meta .tk-src{color:#cf6a33}
+html.light .tk-areas i{color:#cf6a33}
+html.light .tr-dh .mono{color:#cf6a33}
+html.light .tr-tasks .link{color:#cf6a33}
+html.light .tr-tasks li.done .link{color:#2a8a52}
+html.light .tr-hometk{color:#cf6a33}
+html.light .tr-cal-h button:hover:not([disabled]){background:#17171410}
+html.light .tr-cal-g em{color:#4b4c48}
+html.light .tr-cal-g span,html.light .tr-cal-g button{color:#333431}
+html.light .tr-cal-g button{background:#1717140e}
+html.light .tr-list button{color:#6b6c66}
+html.light .tr-list button:hover{background:#1717140c}
+html.light .tr-list button[aria-pressed=true]{background:#17171412}
+html.light .tr-list .mono{color:#4b4c48}
+html.light .tr-list .mono b{color:#cf6a33}
+html.light .tr-mnav summary i{color:#cf6a33}
+@media(min-width:861px){html.light .sn-tr{border:1px solid #1717140c;background:#17171404}html.light .subnav .sn-tr .tr-list button{color:#6b6c66}}
+html.light .tr-lm{color:#4b4c48}
+html.light .g-dots b{background:var(--card2,#edeeed)}
+html.light .g-fl{text-decoration-color:#bf4b0d88}
+html.light .v-pv p .mono{color:#cf6a33}
+html.light .v-rw>.mono{color:#cf6a33}
+html.light .v-phed>.mono{color:#2a8a52}
+html.light .phed-wrap{background:#fcfcfcf0}
+html.light .phed{box-shadow:0 30px 80px #332e2424}
+html.light #phCv{background:#f7f7f7}
+html.light .cw-word{color:#cf6a33}
+/* chat.css */
+html.light .d-id b{color:#cf6a33}
+html.light .d-tabs{background:#f7f8f7}
+html.light .d-empty .button span.mono{color:#cf6a33}
+html.light .ch-chan small.err{color:#c2200a}
+html.light .ch-chan .link{color:#cf6a33}
+html.light .ch-f.on{color:#f7f6f1}
+html.light .cv:hover{background:#17171407}
+html.light .cv.un .cv-top time{color:#cf6a33}
+html.light .ch-none-i{color:#cf6a33}
+html.light .sk-l{background:linear-gradient(90deg,#1717140c 0%,#1717141c 40%,#1717140c 80%)}
+html.light .sk-b{background:linear-gradient(90deg,#1717140c 0%,#1717141c 40%,#1717140c 80%)!important}
+html.light .ch-pill.add{color:#cf6a33}
+html.light .ch-warn{color:#c0602c}
+html.light .ch-day span{background:#f7f8f7}
+html.light .msg-more{color:#cf6a33}
+html.light .msg-st{color:#2a8a52}
+html.light .msg-st.sending{color:#cf6a33}
+html.light .msg-err{color:#c2200a}
+html.light .ch-writing{background:linear-gradient(120deg,#f3f4f3,#f2f1f1 40%,#f3f4f3)}
+html.light .ch-writing b{color:#cf6a33}
+html.light .ai-spark{color:#cf6a33}
+html.light .confirming .ch-hint{color:#2a8a52}
+html.light .ai-think::after{background:linear-gradient(100deg,transparent 30%,#1717140c 50%,transparent 70%)}
+html.light .ai-orb b{color:#cf6a33}
+html.light .chd-head:hover{background:#17171407}
+html.light .chd-i{color:#cf6a33}
+html.light .chd-meta b{color:#cf6a33}
+html.light .chd-del:hover{color:#c2200a}
+html.light .ch-keep span{color:#cf6a33}
+html.light .cv-dr{color:#c2200a}
+html.light .ch-drafts .chd-del:hover{background:#332e2409}
+html.light .cv-dr{color:#cf6a33}
+html.light .cv-d{color:#cf6a33}
+html.light .pf-state.ok{color:#2a8a52}
+html.light .pf-state.err{color:#c2200a}
+html.light .pf-state.busy{color:#cf6a33}
+html.light .pf-g{background:#17171404}
+html.light .pf-row input::placeholder,html.light .pf-row textarea::placeholder{color:#4a4b47}
+html.light .pf-row input:hover,html.light .pf-row select:hover,html.light .pf-row textarea:hover{background:#17171407}
+html.light .pf-go{color:#cf6a33}
+html.light .pf-x:hover{color:#c2200a}
+html.light .pf-hint b{color:#cf6a33}
+html.light .cp:hover{box-shadow:0 10px 26px #332e2424}
+html.light .cp-st.draft{color:#cf6a33}
+html.light .cp-st.sent{color:#2a8a52}
+html.light .cp-new{color:#cf6a33}
+html.light .cp-back:hover{color:#cf6a33}
+html.light .cp-sum span{background:#17171407}
+html.light .cp-sum .go b{color:#cf6a33}
+html.light .cp-sum .got b{color:#2a8a52}
+html.light .cp-got{color:#2a8a52}
+html.light .cp-acts .del{color:#c2200a}
+/* academy.css */
+html.light .ac-tabs button[aria-pressed=true]{color:#f7f6f1}
+html.light .ac-hero{background:radial-gradient(120% 140% at 100% 0%,color-mix(in srgb,var(--tc) 38%,transparent),transparent 60%),linear-gradient(135deg,#f3f3f2,#f6f6f6)}
+html.light .ac-box{background:#fafbfaee}
+html.light .ac-stage{background:linear-gradient(150deg,#f3f4f3,#f8f8f7)}
+html.light .ac-fs{background:#332e242e}
+html.light .sc-cmp>div{background:#17171407}
+html.light .sc-cells div{background:#17171407}
+html.light .sc-dlg .bad{text-decoration-color:#c2200a88}
+html.light .sc-dlg .bad .mono{color:#c2200a}
+html.light .sc-dlg .good .mono{color:#2a8a52}
+html.light .ac-mic.rec i::after{border-color:#1717147a}
+html.light .ac-live{background:color-mix(in srgb,#ff8a7a 10%,var(--card2,#f1f2f1))}
+html.light .ac-live-st{color:#c2200a}
+html.light .ac-wave{color:#c2200a}
+/* push.css */
+html.light .nc-bell:hover{background:#17171407}
+html.light .nc-bell em{color:#141414}
+html.light .nc-back{background:#332e2445}
+html.light .nc-link:hover:not(:disabled){color:#cf6a33}
+html.light .nc-f .mono{color:#2a8a52}
+html.light .nc-count{color:#141414}
+html.light .nc-mini button:hover b{color:#cf6a33}
+html.light .ac-home-next .mono{color:#2a8a52}
+/* home.css */
+html.light .hm-act.hot .hm-act-i{color:#cf6a33}
+html.light .hm-act.mint .hm-act-i{color:#2a8a52}
+html.light .hm-card-i{color:#cf6a33}
+html.light .hm-card-s.hot{color:#cf6a33}
+html.light .hm-delta.up{color:#2a8a52}
+html.light .hm-delta.down{color:#c2200a}
+html.light .hm-bars rect.on{fill:#cf6a33}
+html.light .hm-bars rect.now{fill:#c0602c}
+html.light .hm-ring .fg{stroke:#cf6a33}
+html.light .hm-ring.r-blue .fg{stroke:#2f6c96}
+html.light .hm-ring.r-mint .fg{stroke:#2a8a52}
+html.light .hm-num.bad b{color:#c2200a}
+html.light .hm-next .mono{color:#2a8a52}
+html.light .hm-fb .mono{color:#2a8a52}
+html.light .hm-ag-h{color:#cf6a33}
+/* nav.css */
+html.light .side-nav button[aria-pressed=true] .ico.svg-ico{color:#cf6a33}
+@media(min-width:861px){html.light .subnav button[aria-pressed=true] .ico.svg-ico{color:#cf6a33}html.light .app.rail .side-sec::before{color:#3d3e3b}html.light .app.rail .side-nav button{color:#6b6c66}html.light .app.rail .side-nav button:hover{background:#1717140c}html.light .app.rail .side-nav button[aria-pressed=true]{color:#cf6a33}html.light .app.rail .side-nav em.hot:not(:empty){box-shadow:0 0 0 2px #332e2424}html.light .app.rail .side-nav button::after{background:#f1f1f0;box-shadow:0 8px 20px #332e2424}}
+html.light .th-auto .th-sw i:last-child,html.light .th-dark .th-sw i{background:#f7f7f6}
+/* ручні правки */
+html.light{color-scheme:light}
+html.light .adm{color-scheme:light;--paper:#f4f3ec;--ink:#1b1c18;--line:#e2e1d7;--muted:#6c6e63;--soft:#4f5148;--card:#ffffff;--card2:#f7f6f1;--col:#efeee6;--edge:#e3e2d8;--edge2:#cfcec3;--hair:#ebeae2;--dark:#151612;--stone:#e2e1d6}
+html.light .adm{background:var(--paper) radial-gradient(1200px 520px at 85% -10%,#fdaa7e2e,transparent 60%) no-repeat,radial-gradient(900px 520px at 20% -20%,#d0c6e840,transparent 60%) no-repeat;background-color:var(--paper)}
+html.light .side{background:#fbfaf6!important;border-right:1px solid #1b1c1812}
+html.light .subnav{background:#f7f6f0;border-right-color:#1b1c1810}
+html.light .tabbar{background:#fbfaf6f2;border-top-color:#1b1c1814}
+html.light .side .brand,html.light .side-nav button:hover,html.light .side-nav button[aria-pressed=true]{color:var(--ink)}
+html.light .app.rail .side-nav button[aria-pressed=true]{background:#fdaa7e2b;box-shadow:inset 0 0 0 1px #f08a5466;color:#c4612c}
+html.light .side-nav button[aria-pressed=true] .ico.svg-ico,html.light .subnav button[aria-pressed=true] .ico.svg-ico{color:#c4612c}
+html.light .app.rail .side-nav em.hot:not(:empty){box-shadow:0 0 0 2px #fbfaf6}
+html.light .app.rail .side-nav button::after{background:#1b1c18;color:#f4f3ec;border-color:#1b1c18}
+/* кнопки і бейджі з акцентом лишаються персиковими з темним текстом */
+html.light .adm .primary,html.light .side-nav em.hot:not(:empty),html.light .tabbar em.hot:not(:empty),html.light .subnav em.hot:not(:empty){color:#151612}
+html.light .hm-cell.now .hm-dn{color:#151612}
+html.light .hm-lb{color:#151612}
+html.light ::selection{background:#fdaa7e66}
+html.light .scrim{background:#1b1c1855}
+html.light .th-auto .th-sw i:first-child,html.light .th-light .th-sw i{background:#f4f3ec}
+html.light .th-auto .th-sw i:last-child,html.light .th-dark .th-sw i{background:#151612}
