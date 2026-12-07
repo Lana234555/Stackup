@@ -24,7 +24,8 @@
 <link rel="stylesheet" href="academy.css?v=2">
 <link rel="stylesheet" href="sounds.css?v=1">
 <link rel="stylesheet" href="push.css?v=3">
-<link rel="stylesheet" href="home.css?v=1">
+<link rel="stylesheet" href="home.css?v=2">
+<link rel="stylesheet" href="nav.css?v=2">
 </head>
 <body class="adm">
 
@@ -56,7 +57,7 @@
     <span class="side-tag mono">СИСТЕМА КЕРУВАННЯ</span>
     <nav class="side-nav" id="sideNav">
       <button type="button" data-sec="home"><span class="ico">◇</span>Головна сторінка</button>
-      <div class="side-sec" data-group="leads">
+      <div class="side-sec" data-group="leads" data-short="ЗАЯВКИ">
         <button type="button" class="side-group mono" aria-expanded="true">ЗАЯВКИ <em class="hot" id="grpLeads"></em><i aria-hidden="true">⌄</i></button>
         <div class="side-items">
           <button type="button" data-sec="leads"><span class="ico">▦</span>Заявки <em class="hot" id="cntNew"></em><em id="cntAll"></em></button>
@@ -64,7 +65,7 @@
           <button type="button" data-sec="mail"><span class="ico">✉</span>Розсилки</button>
         </div>
       </div>
-      <div class="side-sec" data-group="content">
+      <div class="side-sec" data-group="content" data-short="INSTA">
         <button type="button" class="side-group mono" aria-expanded="true">INSTAGRAM <em class="hot" id="grpContent"></em><i aria-hidden="true">⌄</i></button>
         <div class="side-items">
           <button type="button" data-sec="content" data-ctab="review"><span class="ico">✦</span>Контент <em class="hot" id="cntReview"></em></button>
@@ -72,15 +73,15 @@
           <button type="button" data-sec="content" data-ctab="grid"><span class="ico">⊞</span>Сітка профілю</button>
         </div>
       </div>
-      <div class="side-sec" data-group="work">
+      <div class="side-sec" data-group="work" data-short="РОБОТА">
         <button type="button" class="side-group mono" aria-expanded="true">РОБОТА І РОЗВИТОК <em class="hot" id="grpWork"></em><i aria-hidden="true">⌄</i></button>
         <div class="side-items">
           <button type="button" data-sec="tasks"><span class="ico">☐</span>Задачі <em class="hot" id="cntTasks"></em></button>
           <button type="button" data-sec="strategy"><span class="ico">◎</span>Стратегія</button>
-          <button type="button" data-sec="strategy" data-stab="learn"><span class="ico">✎</span>Навчання</button>
+          <button type="button" data-sec="strategy" data-stab="learn"><span class="ico">🎓</span>Навчання</button>
         </div>
       </div>
-      <div class="side-sec" data-group="company">
+      <div class="side-sec" data-group="company" data-short="СТУДІЯ">
         <button type="button" class="side-group mono" aria-expanded="true">КОМПАНІЯ<i aria-hidden="true">⌄</i></button>
         <div class="side-items">
           <button type="button" data-sec="library"><span class="ico">❒</span>Матеріали</button>
@@ -158,7 +159,7 @@
   <button type="button" data-sec="chats"><span>✺</span>Чати<em class="hot" id="tabChats"></em></button>
   <button type="button" data-sec="leads"><span>▦</span>Заявки<em class="hot" id="tabNew"></em></button>
   <button type="button" data-sec="content"><span>✦</span>Контент<em class="hot" id="tabReview"></em></button>
-  <button type="button" data-sec="settings"><span>⚙</span>Ще</button>
+  <button type="button" data-sec="settings"><span>⋯</span>Ще</button>
 </nav>
 </div>
 
@@ -174,13 +175,14 @@
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="config.js?v=4"></script>
+<script src="icons.js?v=1" defer></script>
 <script src="sounds.js?v=1" defer></script>
 <script src="admin.js?v=24" defer></script>
-<script src="hub.js?v=17" defer></script>
+<script src="hub.js?v=18" defer></script>
 <script src="chat.js?v=2" defer></script>
 <script src="profile.js?v=1" defer></script>
 <script src="mail.js?v=2" defer></script>
 <script src="academy.js?v=3" defer></script>
-<script src="push.js?v=4" defer></script>
+<script src="push.js?v=5" defer></script>
 </body>
 </html>

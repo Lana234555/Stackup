@@ -1,8 +1,8 @@
 // Stackup CRM as an installable app. Keeps the CRM's own files so it opens fast and
 // shows the login screen even with a weak connection. Never touches the Apps Script
 // backend: applications, tokens and files always go straight to the network.
-const CACHE = 'stackup-crm-v16';
-const SHELL = ['/admin.html', '/admin.css', '/brief.css', '/admin.js', '/hub.css', '/hub.js', '/chat.css', '/chat.js', '/profile.js', '/mail.js', '/academy.js', '/academy.css', '/sounds.js', '/sounds.css', '/config.js', '/assets/icons/crm-192.png?v=2'];
+const CACHE = 'stackup-crm-v18';
+const SHELL = ['/admin.html', '/admin.css', '/brief.css', '/admin.js', '/hub.css', '/hub.js', '/chat.css', '/chat.js', '/profile.js', '/mail.js', '/academy.js', '/academy.css', '/sounds.js', '/sounds.css', '/push.js', '/push.css', '/home.css', '/nav.css', '/icons.js', '/config.js', '/assets/icons/crm-192.png?v=2'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {}));
@@ -17,7 +17,8 @@ self.addEventListener('fetch', e => {
   // великі файли (відео, PDF) не кешуємо: телефону вистачить місця на головне
   if (/\.(mp4|mov|pdf)$/i.test(u.pathname) || r.headers.has('range')) return;
   // network first (always the latest version), cache only as a fallback when offline
-  e.respondWith(fetch(r).then(res => {
+  // cache: 'no-cache' — питаємо GitHub Pages про свіжу версію навіть коли браузер тримає файл 10 хв (після деплою нове видно одразу)
+  e.respondWith(fetch(r, { cache: 'no-cache' }).then(res => {
     if (res.ok && res.type === 'basic') { const copy = res.clone(); caches.open(CACHE).then(c => c.put(r, copy)); }
     return res;
   }).catch(() => caches.match(r, { ignoreSearch: true }).then(m => m || caches.match('/admin.html'))));

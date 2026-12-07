@@ -1,0 +1,36 @@
+/* STACKUP — порядок у меню адмінки: одна лінія іконок (icons.js), рівні кнопки, підписи груп у рейці, підказки */
+.ico.svg-ico{display:grid;place-items:center;flex:none;width:20px;height:20px;font-size:0}
+.ico.svg-ico svg{width:18px;height:18px;display:block}
+.side-nav .ico.svg-ico{color:inherit;opacity:.75}
+.side-nav button[aria-pressed=true] .ico.svg-ico,.side-nav button:hover .ico.svg-ico{opacity:1}
+.side-nav button[aria-pressed=true] .ico.svg-ico{color:var(--acid)}
+.tabbar button span.svg-ico{width:24px;height:24px}
+.tabbar button span.svg-ico svg{width:22px;height:22px}
+
+@media(min-width:861px){
+  .subnav .ico.svg-ico{color:inherit;opacity:.7}
+  .subnav button:hover .ico.svg-ico,.subnav button[aria-pressed=true] .ico.svg-ico{opacity:1}
+  .subnav button[aria-pressed=true] .ico.svg-ico{color:var(--acid)}
+
+  /* рейка: однакові квадрати, іконка точно по центру */
+  .app.rail .side{z-index:70}
+  .app.rail .side-nav{width:100%}
+  .app.rail .side-sec{width:100%;display:flex;flex-direction:column;align-items:center;margin-top:10px;padding-top:10px}
+  .app.rail .side-sec::before{content:attr(data-short);display:block;font:500 8px/1 'IBM Plex Mono',monospace;letter-spacing:.14em;color:#5f625a;margin:0 0 6px;text-align:center}
+  .app.rail .side-nav button{width:44px;height:42px;border-radius:10px;color:#8d9085}
+  .app.rail .side-nav .ico.svg-ico{width:20px;height:20px}
+  .app.rail .side-nav .ico.svg-ico svg{width:20px;height:20px}
+  .app.rail .side-nav button:hover{background:#ffffff0d;color:var(--ink)}
+  .app.rail .side-nav button[aria-pressed=true]{background:#fdaa7e1c;box-shadow:inset 0 0 0 1px #fdaa7e40;color:var(--acid)}
+  .app.rail .side-nav em.hot:not(:empty){top:1px;right:-3px;min-width:17px;height:17px;padding:0 5px;font-size:9px;line-height:17px;text-align:center;border-radius:9px;box-shadow:0 0 0 2px #0b0c0a}
+
+  /* підказка з назвою розділу при наведенні */
+  .app.rail .side-nav button::after{content:attr(aria-label);position:absolute;left:calc(100% + 12px);top:50%;transform:translate(-4px,-50%);opacity:0;pointer-events:none;background:#232420;border:1px solid var(--edge2);color:var(--ink);font:500 13px/1.2 'DM Sans',Arial,sans-serif;letter-spacing:0;padding:7px 10px;border-radius:7px;white-space:nowrap;transition:opacity .15s,transform .15s;z-index:90;box-shadow:0 8px 20px #0007}
+  .app.rail .side-nav button:hover::after,.app.rail .side-nav button:focus-visible::after{opacity:1;transform:translate(0,-50%)}
+}
+
+/* іконки на головній: та сама лінія */
+.hm-card-i.svg-ico,.hm-act-i.svg-ico{width:28px;height:28px}
+.hm-act-i.svg-ico{width:34px;height:34px}
+.hm-card-i.svg-ico svg,.hm-act-i.svg-ico svg{width:17px;height:17px}
+@media(max-width:860px){.hm-act-i.svg-ico{width:28px;height:28px}}
