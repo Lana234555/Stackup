@@ -282,7 +282,7 @@ function renderCompose() {
   if (!avail.length) { box.innerHTML = t.invite ? `<div class="ch-noch"><p>Щоб листуватися тут, запроси клієнта в Telegram: скопіюй посилання і надішли йому будь-яким способом.</p><button type="button" class="button primary sm" data-ccopy="${esc(t.invite)}"><b>Скопіювати посилання</b><span>⧉</span></button></div>` : ''; return; }
   const writing = a.busy === 'reply' || a.busy === 'followup';
   const conf = confirmFor === id;
-  box.className = 'ch-compose' + (writing ? ' writing' : '') + (conf ? ' confirming' : '');
+  box.className = 'ch-compose' + (writing ? ' writing' : '') + (conf ? ' confirming' : '') + (d.did ? ' drafting' : '');
   box.innerHTML = `${avail.length > 1 ? `<div class="ch-via" role="radiogroup" aria-label="Канал відповіді"><span class="mono">ВІДПОВІСТИ ЧЕРЕЗ</span>${avail.map(k => `<button type="button" role="radio" aria-checked="${k === ch}" data-cvia="${k}" class="${k}"><i>${CH[k].i}</i>${CH[k].l}</button>`).join('')}</div>` : `<div class="ch-via one"><span class="mono">ВІДПОВІДЬ ЧЕРЕЗ ${esc(CH[ch].l.toUpperCase())}</span></div>`}
     ${ch === 'email' ? `<input type="text" id="chSubject" maxlength="200" placeholder="Тема листа" value="${esc(d.subject || defaultSubject(id))}" aria-label="Тема листа"${writing ? ' disabled' : ''}>` : ''}
     <div class="ch-box"><textarea id="chText" rows="2" maxlength="${ch === 'email' ? 20000 : 4000}" placeholder="${ch === 'email' ? 'Текст листа…' : 'Повідомлення…'}" aria-label="Текст повідомлення"${writing ? ' disabled' : ''}>${esc(d.text || '')}</textarea>

@@ -195,7 +195,7 @@ async function checkServer() {
   if (DEMO || serverChecked || !EP) return; serverChecked = true;
   // без токена: новий сервер відповість «unauthorized», старий — «unknown action»
   let err = '';
-  try { const j = await (await fetch(EP, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushState' }), credentials: 'omit', cache: 'no-store' })).json(); err = String(j.error || ''); } catch (e) { return; }
+  try { const j = await (await fetch(EP, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'seen' }), credentials: 'omit', cache: 'no-store' })).json(); err = String(j.error || ''); } catch (e) { return; }
   if (err !== 'unknown action') return;
   if (document.getElementById('serverOld')) return;
   const b = document.createElement('div'); b.id = 'serverOld'; b.setAttribute('role', 'alert');
@@ -215,7 +215,8 @@ async function load(background) {
   if (j.profiles) profiles = j.profiles;
   if (j.schema && Array.isArray(j.schema.groups)) schema = { groups: j.schema.groups, tags: j.schema.tags || [] };
   items.forEach(x => { if (x.status !== 'archive' && !PIPE.includes(x.status)) x.status = 'new'; });
-  if (!seenInit) { items.filter(x => x.status !== 'new').forEach(x => seen.add(x.id)); seenInit = true; saveSeen(); }
+  if (Array.isArray(j.seen)) syncSeen(j.seen);
+  else { items.filter(x => x.status !== 'new').forEach(x => seen.add(x.id)); seenInit = true; saveSeen(); }
   const fresh = firstLoad ? [] : items.filter(x => !before.has(x.id));
   firstLoad = false;
   $('#updated').textContent = 'ОНОВЛЕНО ' + fmtTime(new Date().toISOString());
@@ -234,7 +235,20 @@ async function poll() {
 /* ---------- new-brief signals ---------- */
 const isUnread = x => !seen.has(x.id);
 function saveSeen() { store.set(SEEN_STORE, [...seen].slice(-2000)); }
-function markSeen(id) { if (!seen.has(id)) { seen.add(id); saveSeen(); render(); } }
+// «переглянуто» зберігається і на сервері, тож телефон і комп’ютер бачать те саме
+let seenServer = false;
+function pushSeen(ids) { if (!ids.length || DEMO || !seenServer) return; apiPost({ action: 'seen', ids }).catch(() => {}); }
+function syncSeen(server) {
+  seenServer = true;
+  const srv = new Set(server.map(String));
+  // переміщена з «Нових» у будь-який етап = вже переглянута
+  items.forEach(x => { if (x.status !== 'new') seen.add(x.id); });
+  const mine = items.filter(x => seen.has(x.id) && !srv.has(x.id)).map(x => x.id);
+  srv.forEach(id => seen.add(id));
+  seenInit = true; saveSeen();
+  pushSeen(mine);
+}
+function markSeen(id) { if (!seen.has(id)) { seen.add(id); saveSeen(); pushSeen([id]); render(); } }
 function updateBadge() {
   const n = items.filter(isUnread).length;
   document.title = (n ? `(${n}) ` : '') + 'Заявки — STACKUP.';
@@ -774,6 +788,7 @@ function demoPost(b) {
     b.ids.forEach(id => { const x = demo.find(d => d.id === id); if (b.op === 'status' && x) x.status = b.value; if (b.op === 'tagAdd' || b.op === 'tagRemove') { const p = all[id] = all[id] || {}; p.tags = (p.tags || []).filter(t => t !== b.value); if (b.op === 'tagAdd') p.tags.push(b.value); } if (b.op === 'delete') { demo = demo.filter(d => d.id !== id); delete all[id]; } });
     store.set('stackup-demo-profiles', all); return Promise.resolve({ ok: true, n: b.ids.length }); }
   if (b.action === 'schema') { const sc = { groups: b.groups || [], tags: b.tags || [] }; store.set('stackup-demo-schema', sc); return Promise.resolve({ ok: true, schema: sc }); }
+  if (b.action === 'seen') return Promise.resolve({ ok: true });
   if (b.action === 'stages') { store.set('stackup-demo-stages', b.stages); return Promise.resolve({ ok: true }); } const x = demo.find(d => d.id === b.id); if (b.status) x.status = b.status; if (b.notes != null) x.notes = b.notes; return Promise.resolve({ ok: true }); }
 
 // demo: a fresh brief "arrives" 20 s after opening, to show how new ones look

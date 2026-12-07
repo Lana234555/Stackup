@@ -254,6 +254,27 @@
 .ch-compose textarea.pulled{animation:pulled .45s cubic-bezier(.2,.8,.2,1)}
 @keyframes pulled{0%{box-shadow:0 0 0 0 #fdaa7e88;transform:translateY(-6px)}100%{box-shadow:0 0 0 8px #fdaa7e00;transform:none}}
 .cv-dr{font-style:normal;color:#ff9d90}
+/* чернетки виділені цілком (Лана, 2026-12-07): весь блок і кожна чернетка — помаранчеві, не лише значок */
+.ch-drafts{--dr:#fdaa7e;border-top:0;margin-top:6px;padding:6px 8px 4px;border-radius:14px;background:color-mix(in srgb,var(--dr) 14%,transparent);border:1px solid color-mix(in srgb,var(--dr) 45%,transparent)}
+.ch-drafts .chd-head{color:var(--dr)}
+.ch-drafts .chd-head:hover{background:color-mix(in srgb,var(--dr) 12%,transparent)}
+.ch-drafts .chd-head b{color:var(--dr)}
+.ch-drafts .chd-i{background:var(--dr);color:var(--dark)}
+.ch-drafts .chd-peek{color:color-mix(in srgb,var(--dr) 70%,var(--ink))}
+.ch-drafts .chd-arr{color:var(--dr)}
+.ch-drafts .chd{border:0;background:var(--dr);color:var(--dark)}
+.ch-drafts .chd:hover{background:color-mix(in srgb,var(--dr) 88%,#fff)}
+.ch-drafts .chd.on{background:var(--dr);box-shadow:0 0 0 2px var(--dark),0 0 0 4px var(--dr)}
+.ch-drafts .chd.telegram,.ch-drafts .chd.instagram{box-shadow:none}
+.ch-drafts .chd.on.telegram,.ch-drafts .chd.on.instagram{box-shadow:0 0 0 2px var(--dark),0 0 0 4px var(--dr)}
+.ch-drafts .chd-use,.ch-drafts .chd-s,.ch-drafts .chd-t{color:var(--dark)}
+.ch-drafts .chd-meta,.ch-drafts .chd-meta i,.ch-drafts .chd-meta b{color:color-mix(in srgb,var(--dark) 72%,var(--dr))!important}
+.ch-drafts .chd-meta b{font-weight:700}
+.ch-drafts .chd-del{color:color-mix(in srgb,var(--dark) 65%,var(--dr))}
+.ch-drafts .chd-del:hover{color:var(--dark);background:#00000014}
+.ch-drafts.many .chd-list{-webkit-mask:none;mask:none;padding-bottom:2px}
+.cv-dr{color:var(--acid)}
+.ch-compose.drafting textarea{background:color-mix(in srgb,#fdaa7e 13%,var(--card));border-color:#fdaa7e99}
 .cv-d{font-style:normal;font-size:11px;color:var(--acid);border:1px solid #fdaa7e55;border-radius:20px;padding:2px 8px;white-space:nowrap;align-self:center}
 
 /* ---------- теги (як у ManyChat) ---------- */

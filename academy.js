@@ -194,35 +194,162 @@ function homework(l, p) {
 }
 // поле відповіді: текст або голос (розпізнавання мовлення браузера, українська)
 function field(id, attr, val) {
-  return `<div class="ac-field"><textarea id="${id}" ${attr} rows="4" placeholder="Напиши або надиктуй відповідь (зберігається автоматично)">${esc(val || '')}</textarea><button type="button" class="ac-mic${rec && rec.target === id ? ' rec' : ''}" data-acmic="${id}" title="Відповісти голосом"><i></i><span>${rec && rec.target === id ? 'Зупинити' : 'Голосом'}</span></button></div>`;
+  return `<div class="ac-field${rec && rec.target === id ? ' rec' : ''}"><textarea id="${id}" ${attr} rows="4" placeholder="Напиши або надиктуй відповідь (зберігається автоматично)">${esc(val || '')}</textarea><button type="button" class="ac-mic${rec && rec.target === id ? ' rec' : ''}" data-acmic="${id}" title="Відповісти голосом"><i></i><span>${rec && rec.target === id ? 'Готово' : 'Голосом'}</span></button></div>`;
 }
 function fbBlock(f) {
   if (!f) return '';
   return `<div class="ac-fb"><span class="mono">ВІДГУК ВИКЛАДАЧА${f.grade ? ' · ' + esc(String(f.grade).toUpperCase()) : ''}${f.date ? ' · ' + esc(fmtDay(f.date).toUpperCase()) : ''}</span>${(f.items || []).map(x => `<div><b>${esc(x.title)}</b><p>${text(x.text)}</p></div>`).join('')}${f.next ? `<p class="tr-use"><span class="mono">НАСТУПНИЙ КРОК</span>${text(f.next)}</p>` : ''}</div>`;
 }
 
-/* ---------- голос ---------- */
+/* ---------- голос ----------
+   Розпізнавання мовлення браузера (українська). Поки говориш:
+   · під полем горить панель запису: таймер і жива лінія голосу;
+   · слова з’являються одразу (сірим — те, що ще уточнюється, звичайним — уже розпізнане);
+   · якщо браузер сам обірвав розпізнавання (пауза, хвилина тиші), запис тихо продовжується, доки не натиснеш «Готово».
+   Текст збирається з усіх результатів заново на кожну подію — так не губляться й не дублюються слова (Safari, Android). */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let rec = null;
-function micState() { document.querySelectorAll('[data-acmic]').forEach(b => { const on = rec && rec.target === b.dataset.acmic; b.classList.toggle('rec', !!on); b.querySelector('span').textContent = on ? 'Зупинити' : 'Голосом'; }); }
-function stopRec() { if (rec) { try { rec.r.stop(); } catch (e) {} } }
+function micState() {
+  document.querySelectorAll('[data-acmic]').forEach(b => { const on = rec && rec.target === b.dataset.acmic; b.classList.toggle('rec', !!on); b.querySelector('span').textContent = on ? 'Готово' : 'Голосом'; b.title = on ? 'Завершити запис' : 'Відповісти голосом'; });
+  document.querySelectorAll('.ac-field').forEach(f => { const ta = f.querySelector('textarea'); const on = !!(rec && ta && rec.target === ta.id); f.classList.toggle('rec', on); if (!on) { const p = f.nextElementSibling; if (p && p.classList.contains('ac-live')) p.remove(); } });
+  if (rec) livePanel();
+}
+function livePanel() {
+  const ta = document.getElementById(rec.target); if (!ta) return null;
+  const f = ta.closest('.ac-field'); let p = f.nextElementSibling; if (p && !p.classList.contains('ac-live')) p = null;
+  if (!p) {
+    p = document.createElement('div'); p.className = 'ac-live'; p.setAttribute('aria-live', 'polite');
+    p.innerHTML = '<div class="ac-live-top"><i class="ac-dot"></i><span class="mono ac-live-st">СЛУХАЮ</span><canvas class="ac-wave" aria-hidden="true"></canvas><span class="mono ac-time">0:00</span></div><p class="ac-live-t"><em>Говори — слова з’являться тут і в полі вище.</em></p>';
+    f.after(p);
+  }
+  return p;
+}
+function liveText(fin, interim) {
+  const p = rec && livePanel(); if (!p) return;
+  const tail = (fin + ' ' + interim).trim(), t = p.querySelector('.ac-live-t');
+  if (!tail) return;
+  // показуємо останні ~220 символів сказаного: тверде — звичайним, ще не остаточне — сірим
+  const cut = Math.max(0, fin.length - Math.max(0, 220 - interim.length));
+  t.innerHTML = (cut ? '…' : '') + esc(fin.slice(cut)) + (interim ? ' <i>' + esc(interim) + '</i>' : '');
+}
+function liveStatus(txt) { const p = rec && livePanel(); if (p) p.querySelector('.ac-live-st').textContent = txt; }
+
+// збирає текст із усіх результатів сесії; ловить дубль Android («привіт» → «привіт як справи» як окремий підсумок)
+function collect(results) {
+  const fins = []; let interim = '';
+  for (let i = 0; i < results.length; i++) {
+    const t = String(results[i][0].transcript || '').trim(); if (!t) continue;
+    if (results[i].isFinal) { const prev = fins[fins.length - 1]; if (prev && t.toLowerCase().startsWith(prev.toLowerCase())) fins[fins.length - 1] = t; else if (prev !== t) fins.push(t); }
+    else interim += (interim ? ' ' : '') + t;
+  }
+  return { fin: fins.join(' '), interim };
+}
+function writeField(id, text) {
+  const el = document.getElementById(id); if (!el) return;
+  el.value = text; el.dispatchEvent(new Event('input', { bubbles: true }));
+  el.style.height = ''; if (el.scrollHeight > el.clientHeight) el.style.height = Math.min(el.scrollHeight + 2, 460) + 'px';
+}
+
+/* жива лінія голосу: справжній рівень з мікрофона; на iPhone — від подій розпізнавання
+   (Safari не дає одночасно слухати мікрофон і розпізнавати, тож лінію не чіпаємо мікрофоном) */
+async function waveStart(s) {
+  s.level = 0; s.pulse = 0;
+  if (!IOS && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && (window.AudioContext || window.webkitAudioContext)) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      if (rec !== s) { stream.getTracks().forEach(t => t.stop()); return; }
+      const ac = new (window.AudioContext || window.webkitAudioContext)(), an = ac.createAnalyser();
+      an.fftSize = 1024; ac.createMediaStreamSource(stream).connect(an);
+      s.audio = { stream, ac, an, buf: new Uint8Array(an.fftSize) };
+    } catch (e) { /* без доступу — лінія від подій розпізнавання */ }
+  }
+  const t0 = Date.now();
+  const draw = () => {
+    if (rec !== s) return;
+    const p = livePanel(); const cv = p && p.querySelector('.ac-wave');
+    if (cv) {
+      const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+      if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+      const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+      let pts = [];
+      if (s.audio) {
+        s.audio.an.getByteTimeDomainData(s.audio.buf);
+        const b = s.audio.buf, step = b.length / 96; let peak = 0;
+        for (let i = 0; i < 96; i++) { const v = (b[Math.floor(i * step)] - 128) / 128; peak = Math.max(peak, Math.abs(v)); pts.push(v); }
+        s.level = s.level * .7 + Math.min(1, peak * 3) * .3;
+        pts = pts.map(v => v * 2.6);
+      } else {
+        s.pulse *= .93; s.level = s.level * .85 + s.pulse * .15;
+        const tt = Date.now() / 160, a = .08 + s.level * .9;
+        for (let i = 0; i < 96; i++) { const x = i / 95; pts.push(Math.sin(x * 14 + tt) * Math.sin(x * Math.PI) * a * (0.6 + 0.4 * Math.sin(x * 37 - tt * 1.7))); }
+      }
+      g.lineWidth = 2; g.lineJoin = g.lineCap = 'round';
+      g.strokeStyle = getComputedStyle(cv).color || '#ff8a7a';
+      g.beginPath(); pts.forEach((v, i) => { const x = i / (pts.length - 1) * w, y = h / 2 + Math.max(-1, Math.min(1, v)) * (h / 2 - 2); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
+      const tm = p.querySelector('.ac-time'), sec = Math.floor((Date.now() - t0) / 1000); tm.textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+      p.style.setProperty('--lvl', s.level.toFixed(2));
+    }
+    s.raf = requestAnimationFrame(draw);
+  };
+  s.raf = requestAnimationFrame(draw);
+}
+function waveStop(s) {
+  cancelAnimationFrame(s.raf);
+  if (s.audio) { try { s.audio.stream.getTracks().forEach(t => t.stop()); s.audio.ac.close(); } catch (e) {} s.audio = null; }
+}
+
+function stopRec() {
+  const s = rec; if (!s) return;
+  s.stopping = true; liveStatus('ЗБЕРІГАЮ…');
+  try { s.r.stop(); } catch (e) { finish(s); }
+  setTimeout(() => { if (rec === s) finish(s); }, 1500); // Safari інколи не надсилає onend
+}
+function finish(s, msg) {
+  if (rec !== s) return;
+  writeField(s.target, (s.base + ' ' + s.done + ' ' + s.cur).replace(/\s+/g, ' ').trim());
+  waveStop(s); rec = null; micState();
+  if (msg) ctx.toast && ctx.toast('<span class="mono">ГОЛОС</span> <b>' + msg + '</b>');
+}
+const VOICE_ERR = {
+  'not-allowed': 'Дозволь доступ до мікрофона для цього сайту в налаштуваннях браузера.',
+  'service-not-allowed': IOS ? 'Увімкни диктування: Параметри → Загальні → Клавіатура → «Увімкнути диктування», і дозволь мікрофон для Safari.' : 'Браузер заборонив розпізнавання мовлення. Відкрий кабінет у Chrome або Safari.',
+  'audio-capture': 'Не бачу мікрофона. Перевір, що він підключений і не зайнятий іншою програмою.',
+  'network': 'Розпізнаванню потрібен інтернет. Перевір зв’язок і спробуй ще раз.',
+  'language-not-supported': 'Цей браузер не розпізнає українську. Спробуй Chrome або Safari.'
+};
 function startRec(id) {
   const ta = document.getElementById(id); if (!ta) return;
   if (!SR) { ctx.toast && ctx.toast('<span class="mono">ГОЛОС</span> <b>Цей браузер не розпізнає мовлення. Натисни мікрофон на клавіатурі телефона або відкрий у Chrome чи Safari.</b>'); return; }
-  stopRec();
-  const r = new SR(); r.lang = 'uk-UA'; r.continuous = true; r.interimResults = true;
-  const base = ta.value.trim() ? ta.value.replace(/\s*$/, ' ') : '';
-  let fin = '';
-  rec = { r, target: id };
-  r.onresult = e => {
-    let interim = '';
-    for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) fin += t.trim() + ' '; else interim += t; }
-    const el = document.getElementById(id); if (!el) return;
-    el.value = base + fin + interim; el.dispatchEvent(new Event('input', { bubbles: true }));
+  if (rec) { const prev = rec; stopRec(); finish(prev); }
+  const s = { target: id, base: ta.value.trim(), done: '', cur: '', restarts: 0, stopping: false };
+  rec = s;
+  const session = () => {
+    const r = new SR(); r.lang = 'uk-UA'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
+    s.r = r;
+    r.onresult = e => {
+      if (rec !== s || s.r !== r) return;
+      const { fin, interim } = collect(e.results);
+      s.cur = (fin + ' ' + interim).trim(); s.pulse = 1; s.restarts = 0;
+      const said = (s.done + ' ' + fin).trim();
+      writeField(id, (s.base + ' ' + said + ' ' + interim).replace(/\s+/g, ' ').trim());
+      liveText(said, interim); liveStatus('СЛУХАЮ');
+    };
+    r.onspeechstart = () => { s.pulse = 1; };
+    r.onsoundstart = () => { s.pulse = Math.max(s.pulse, .5); };
+    r.onerror = e => { if (rec !== s) return; if (VOICE_ERR[e.error]) { s.fatal = VOICE_ERR[e.error]; } };
+    r.onend = () => {
+      if (rec !== s || s.r !== r) return;
+      s.done = (s.done + ' ' + s.cur).trim(); s.cur = ''; // усе сказане (і остаточне, і ще сіре) лишається в тексті
+      if (s.fatal) return finish(s, s.fatal);
+      if (s.stopping || ++s.restarts > 8) return finish(s);
+      liveStatus('СЛУХАЮ ДАЛІ');
+      setTimeout(() => { if (rec === s && !s.stopping) { try { session(); } catch (err) { finish(s); } } }, 120);
+    };
+    r.start();
   };
-  r.onerror = e => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') ctx.toast && ctx.toast('<span class="mono">ГОЛОС</span> <b>Дозволь доступ до мікрофона для цього сайту в налаштуваннях браузера.</b>'); };
-  r.onend = () => { if (rec && rec.r === r) rec = null; const el = document.getElementById(id); if (el) { el.value = (base + fin).trim(); el.dispatchEvent(new Event('input', { bubbles: true })); } micState(); };
-  try { r.start(); micState(); } catch (e) { rec = null; }
+  try { session(); } catch (e) { rec = null; ctx.toast && ctx.toast('<span class="mono">ГОЛОС</span> <b>Не вдалося увімкнути мікрофон. Спробуй ще раз.</b>'); return; }
+  micState(); waveStart(s);
 }
 
 /* ---------- міні-екзамени по напрямах ---------- */
