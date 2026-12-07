@@ -275,42 +275,22 @@ function ncStart() {
 const ncWait = setInterval(() => { if (loggedIn()) { clearInterval(ncWait); ncBell(); ncStart(); } }, 1000);
 
 
-/* ---------- Огляд: коротко про сповіщення і навчання ---------- */
-let acIdx = null, acFb = null, acLoading = false;
-const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
-async function acLoad() {
-  if (acLoading || acIdx) return; acLoading = true;
-  const j = u => fetch(u + '?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null);
-  [acIdx, acFb] = await Promise.all([j('/content/academy/index.json'), j('/content/academy/feedback/index.json')]);
-  acLoading = false; homePaint();
-}
+/* ---------- Головна сторінка: коротко про сповіщення (навчання — у hub.js, блок «Аналітика») ---------- */
 function homeNotifs() {
   const list = nc.items.slice(0, 4);
   return `<section class="panel nc-home"><div class="panel-h"><h2>Сповіщення${nc.unread ? ` <em class="nc-count">${nc.unread}</em>` : ''}</h2><button type="button" class="link mono" data-ncopenall>УСІ →</button></div>
     ${!nc.loaded ? '<p class="empty">Завантажую…</p>' : nc.err ? `<p class="empty">${esc(nc.err)}</p>` : list.length ? `<ul class="nc-mini">${list.map(x => `<li><button type="button" data-ncopen="${esc(x.id)}" class="${x.read ? '' : 'unread'}"><span class="nc-ic k-${esc(x.kind)}">${ICON[x.kind] || '•'}</span><span><b>${esc(String(x.title || '').replace(/^\p{Extended_Pictographic}️?\s*/u, ''))}</b><small class="mono">${esc(KIND_NAME[x.kind] || '')} · ${esc(ago(x.at))}</small></span></button></li>`).join('')}</ul>` : '<p class="empty">Поки тихо. Тут будуть нові заявки, перевірена домашка, публікації.</p>'}</section>`;
 }
-function homeLearn() {
-  const L = (acIdx && acIdx.lessons) || [], prog = lsGet('stackup-ac-progress', {});
-  const done = L.filter(l => (prog[l.id] || {}).done).length;
-  const next = L.find(l => !(prog[l.id] || {}).done);
-  const fb = ((acFb && acFb.items) || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  const title = id => { const l = L.find(x => x.id === id); return l ? l.title : id; };
-  const pct = L.length ? Math.round(done / L.length * 100) : 0;
-  return `<section class="panel ac-home"><div class="panel-h"><h2>Навчання</h2><button type="button" class="link mono" data-golearn>АКАДЕМІЯ →</button></div>
-    ${!acIdx ? '<p class="empty">Завантажую…</p>' : `<div class="ac-home-bar"><span style="width:${pct}%"></span></div><p class="mono ac-home-n">ПРОЙДЕНО ${done} З ${L.length}</p>
-    ${next ? `<button type="button" class="ac-home-next" data-golesson="${esc(next.id)}"><span class="mono">НАСТУПНИЙ УРОК · ${esc(String(next.minutes || 20))} ХВ</span><b>${esc(next.title)}</b><i>Почати →</i></button>` : '<p class="empty">Усі доступні уроки пройдено ✓</p>'}
-    ${fb.length ? `<p class="mono ac-home-sub">ПЕРЕВІРЕНІ ДОМАШКИ</p><ul class="nc-mini">${fb.slice(0, 3).map(x => `<li><button type="button" data-golesson="${esc(x.lesson)}" data-gostep="hw"><span class="nc-ic k-academy">🎓</span><span><b>${esc(title(x.lesson))}</b><small class="mono">${x.grade ? esc(String(x.grade).toUpperCase()) + ' · ' : ''}ВІДГУК ВИКЛАДАЧА →</small></span></button></li>`).join('')}</ul>` : ''}`}</section>`;
-}
 function homePaint() {
   const sec = document.getElementById('secHome'); if (!sec || !sec.innerHTML) return;
   let box = sec.querySelector('#homeExtra');
   if (!box) { const grid = sec.querySelector('.home-grid'); if (!grid) return; box = document.createElement('div'); box.id = 'homeExtra'; box.className = 'home-extra'; grid.parentNode.insertBefore(box, grid); }
-  box.innerHTML = homeNotifs() + homeLearn();
+  box.innerHTML = homeNotifs(); // навчання тепер у блоці «Аналітика» головної (hub.js)
 }
 function homeWatch() {
   const sec = document.getElementById('secHome'); if (!sec) return;
-  new MutationObserver(() => { if (!sec.querySelector('#homeExtra')) homePaint(); }).observe(sec, { childList: true });
-  acLoad(); homePaint();
+  new MutationObserver(() => { const b = sec.querySelector('#homeExtra'); if (!b || !b.innerHTML) homePaint(); }).observe(sec, { childList: true });
+  homePaint();
 }
 document.addEventListener('click', e => {
   if (e.target.closest('[data-ncopenall]')) { ncOpen(); return; }

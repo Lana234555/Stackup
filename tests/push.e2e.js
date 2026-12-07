@@ -86,16 +86,20 @@ const ok = (c, m) => { if (!c) throw new Error(m || 'assertion failed'); };
     await page.click('[data-ncall]');
     await page.waitForFunction(() => document.querySelector('#ncBell em').hidden);
   });
-  await t('після входу відкривається Огляд зі Сповіщеннями і Навчанням', async () => {
+  await t('після входу відкривається Головна сторінка: Сьогодні, Розділи, Аналітика з Навчанням, Календар, Сповіщення', async () => {
     await page.goto(`http://localhost:${WEB}/admin.html`);
-    await page.waitForSelector('#secHome:not([hidden]) #homeExtra .ac-home-next', { timeout: 15000 });
-    const txt = await page.textContent('#homeExtra');
-    ok(/Сповіщення/.test(txt) && /Навчання/.test(txt) && /ПЕРЕВІРЕНІ ДОМАШКИ/.test(txt), txt.slice(0, 200));
+    await page.waitForSelector('#secHome:not([hidden]) .hm-learn .hm-next', { timeout: 15000 });
+    await page.waitForSelector('#homeExtra .nc-home', { timeout: 15000 });
+    const txt = await page.textContent('#secHome');
+    ok(['Сьогодні', 'Розділи', 'Аналітика', 'Календар подій', 'Сповіщення', 'ПЕРЕВІРЕНІ ДОМАШКИ'].every(w => txt.includes(w)), txt.slice(0, 300));
+    ok((await page.textContent('.side-nav [data-sec="home"]')).includes('Головна сторінка'), 'пункт меню');
+    await page.click('[data-hmperiod="7"]'); ok(/ЗАЯВКИ ЗА 7 ДНІВ/.test(await page.textContent('.hm-leads')), 'перемикач періоду');
+    await page.click('[data-hmmonth="1"]'); await page.click('[data-hmmonth="0"]'); ok(await page.$('.hm-cell.now.sel'), 'календар: сьогодні');
     await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(SHOTS, 'home-desktop.png') });
     await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(SHOTS, 'home-mobile.png'), fullPage: false });
-    await page.click('#homeExtra [data-gostep="hw"]');
+    await page.click('.hm-learn [data-gostep="hw"]');
     await page.waitForFunction(() => { const s = document.querySelector('#acBox [data-acstep="hw"]'); return s && s.getAttribute('aria-selected') === 'true'; }, null, { timeout: 10000 });
   });
   await t('без помилок JS', async () => ok(!errors.length, errors.join('; ')));
