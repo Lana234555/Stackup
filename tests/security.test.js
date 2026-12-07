@@ -755,6 +755,28 @@ t('варіанти візуалу: вибір варіанту, публіку�
   calls.length = 0; g.ctx.publishDue();
   eq(calls.filter(c => c.body.is_carousel_item === 'true').map(c => c.body.image_url.split('/').pop()).join(), 'v1-01.jpg,v1-02.jpg');
 });
+t('Академія: прогрес і домашка спільні для пристроїв; пройдене не губиться; новіші відповіді перемагають', () => {
+  const g = fresh(); const s = signIn(g);
+  eq(g.post({ action: 'acGet' }).error, 'unauthorized');
+  let r = g.post({ action: 'acSave', token: s.token, items: [{ id: 'a001', p: { prep: true, slides: true, quiz: 4, sec: 600, done: '2026-12-03T10:00:00.000Z', evil: 1 }, hw: { 0: 'Відповідь 1', 1: 'Відповідь 2', x: 'нi' }, q: { 0: 2, 1: 1 }, t: 1000 }, { id: '../x', p: { done: true } }] });
+  ok(r.ok, JSON.stringify(r)); eq(Object.keys(r.saved).join(), 'a001');
+  // інший пристрій: старіша відповідь і без «done» — не перезаписує
+  g.post({ action: 'acSave', token: s.token, items: [{ id: 'a001', p: { prep: true, quiz: 2 }, hw: { 0: 'старе' }, q: {}, t: 500 }] });
+  r = g.post({ action: 'acGet', token: s.token });
+  const a = r.lessons.a001; eq(a.p.done, '2026-12-03T10:00:00.000Z'); eq(a.p.quiz, 4); eq(a.p.sec, 600); eq(a.p.evil, undefined); eq(a.hw['0'], 'Відповідь 1'); eq(a.hw.x, undefined); eq(a.t, 1000);
+  // новіша — перемагає
+  g.post({ action: 'acSave', token: s.token, items: [{ id: 'a001', p: {}, hw: { 0: 'нове' }, q: {}, t: 2000 }] });
+  eq(g.post({ action: 'acGet', token: s.token }).lessons.a001.hw['0'], 'нове');
+  // довга домашка вкладається в ліміт властивості
+  g.post({ action: 'acSave', token: s.token, items: [{ id: 'a002', p: { done: '2026-12-04T10:00:00.000Z' }, hw: { 0: 'я'.repeat(4000), 1: 'б'.repeat(4000), 2: 'в'.repeat(4000) }, t: 3000 }] });
+  ok(g.props.AC_a002.length <= 8800, 'розмір ' + g.props.AC_a002.length); eq(JSON.parse(g.props.AC_a002).p.done, '2026-12-04T10:00:00.000Z');
+  // meta: екзамени (кращий), дні (обʼєднання), позначки (новіші)
+  g.post({ action: 'acSave', token: s.token, items: [], meta: { exam: { str: { best: 90, last: 90, date: 'x' } }, days: ['2026-12-03', 'bad'], learn: { l1: '2026' }, mt: 10 } });
+  g.post({ action: 'acSave', token: s.token, items: [], meta: { exam: { str: { best: 60, last: 60 } }, days: ['2026-12-05'], learn: { l2: 'x' }, mt: 5 } });
+  const m = g.post({ action: 'acGet', token: s.token }).meta; eq(m.exam.str.best, 90); eq(m.days.join(), '2026-12-03,2026-12-05'); eq(Object.keys(m.learn).join(), 'l1');
+  ok(!('TG_TOKEN' in g.post({ action: 'acGet', token: s.token }).lessons), 'секрети не віддаються');
+});
+
 for (const [m, n] of results) console.log(m, n);
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -21,7 +21,7 @@
  */
 
 // Версія коду сервера. Кабінет перевіряє її через ?action=ping і показує банер, якщо розгортання працює на старому коді.
-const BACKEND_VERSION = '2026-12-07';
+const BACKEND_VERSION = '2026-12-08';
 const ROOT_NAME = 'Stackup — Брифи';
 const SHEET_NAME = 'Заявки';
 const LOG_SHEET = 'Журнал';
@@ -122,6 +122,9 @@ function doPost(e) {
       case 'finish': return out(finish(d));
       // публічне: коротка заявка з форми на головній (ім'я, email, телефон)
       case 'lead': return out(lead(d));
+      // публічне: голосові відповіді в брифі (запис → текст)
+      case 'voice': return out({ ok: true, server: !!props().getProperty('GEMINI_KEY') });
+      case 'transcribe': return out(transcribe(d));
       // вхід
       case 'login': return out(login(d));
       case 'verify': return out(verify(d));
@@ -131,6 +134,8 @@ function doPost(e) {
       case 'logoutAll': requireSession(d); revokeEverything(); audit('logout-all', ua(d)); return out({ ok: true });
       case 'list': requireSession(d); { const items = list(); return out({ ok: true, items, stages: getStages(), profiles: profilesAll(), schema: getSchema(), seen: seenGet(items) }); }
       case 'seen': requireSession(d); return out(seenMark(d));
+      case 'acGet': requireSession(d); return out(acGet());
+      case 'acSave': requireSession(d); return out(acSave(d));
       case 'profile': requireSession(d); return out(saveProfile(d));
       case 'bulk': requireSession(d); return out(bulk(d));
       case 'schema': requireSession(d); return out(saveSchema(d));
@@ -555,6 +560,62 @@ function seenMark(d) {
   } finally { lock.releaseLock(); }
 }
 
+/* ---------- Академія: прогрес, хвилини, дні, тести й домашка спільно для всіх пристроїв ----------
+   Script property AC_<урок> = JSON {p: прогрес, hw: відповіді домашки, q: відповіді тесту, t: час зміни відповідей};
+   AC_META = {exam: кращі результати екзаменів, days: дні навчання, learn/growth: позначки базових уроків та ідей, mt}.
+   Прогрес лише додається (пройдене не губиться), відповіді — перемагають новіші (t). Кожна властивість ≤ 9 КБ. */
+const AC = { MAX: 8800, KEYS: ['prep', 'slides', 'summary', 'words', 'hw', 'quiz', 'done', 'sec'] };
+function acParse(v, d) { try { const o = JSON.parse(v || ''); return o && typeof o === 'object' ? o : d; } catch (e) { return d; } }
+function acGet() {
+  const all = props().getProperties(), lessons = {};
+  Object.keys(all).forEach(k => { const m = /^AC_([a-z0-9-]{1,40})$/.exec(k); if (m) lessons[m[1]] = acParse(all[k], {}); });
+  return { ok: true, lessons, meta: acParse(all.AC_META, {}) };
+}
+function acProg(a, b) {
+  a = a || {}; b = b || {}; const o = {};
+  AC.KEYS.forEach(k => {
+    const x = a[k], y = b[k];
+    if (k === 'done') { const v = [x, y].filter(v => typeof v === 'string' && /^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(v)).sort()[0]; if (v) o.done = v; }
+    else if (k === 'quiz') { if (x != null || y != null) o.quiz = Math.min(99, Math.max(+x || 0, +y || 0)); }
+    else if (k === 'sec') { const v = Math.min(1e6, Math.max(+x || 0, +y || 0)); if (v) o.sec = Math.round(v); }
+    else if (x === true || y === true) o[k] = true;
+  });
+  return o;
+}
+function acAnswers(o, max) {
+  const r = {}; if (!o || typeof o !== 'object') return r;
+  Object.keys(o).slice(0, 30).forEach(k => { if (/^\d{1,2}$/.test(k)) r[k] = typeof o[k] === 'number' ? Math.max(0, Math.min(9, o[k] | 0)) : String(o[k] == null ? '' : o[k]).slice(0, max); });
+  return r;
+}
+function acFit(rec) { // не більше ~9 КБ на властивість: за потреби вкорочуємо найдовші відповіді
+  let js = JSON.stringify(rec), cap = 4000;
+  while (js.length > AC.MAX && cap > 200) { cap = Math.floor(cap * .7); Object.keys(rec.hw).forEach(k => { if (typeof rec.hw[k] === 'string') rec.hw[k] = rec.hw[k].slice(0, cap); }); js = JSON.stringify(rec); }
+  return js;
+}
+function acSave(d) {
+  const items = Array.isArray(d.items) ? d.items.slice(0, 40) : [];
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const P = props(), out = {};
+    items.forEach(x => {
+      const id = String(x && x.id || ''); if (!/^[a-z0-9-]{1,40}$/.test(id)) return;
+      const cur = acParse(P.getProperty('AC_' + id), {}), t = Math.max(0, +x.t || 0), newer = t >= (+cur.t || 0);
+      const rec = { p: acProg(cur.p, x.p), hw: newer ? acAnswers(x.hw, 4000) : (cur.hw || {}), q: newer ? acAnswers(x.q) : (cur.q || {}), t: newer ? t : (+cur.t || 0) };
+      P.setProperty('AC_' + id, acFit(rec)); out[id] = rec.p;
+    });
+    if (d.meta && typeof d.meta === 'object') {
+      const cur = acParse(P.getProperty('AC_META'), {}), m = d.meta, ex = Object.assign({}, cur.exam || {});
+      Object.keys(m.exam || {}).slice(0, 40).forEach(k => { const v = m.exam[k]; if (/^[a-z0-9-]{1,20}$/.test(k) && v && (!ex[k] || (+v.best || 0) > (+ex[k].best || 0))) ex[k] = { best: Math.min(100, +v.best || 0), last: Math.min(100, +v.last || 0), date: String(v.date || '').slice(0, 30) }; });
+      const days = Array.from(new Set((cur.days || []).concat(Array.isArray(m.days) ? m.days : []).filter(x => /^\d{4}-\d\d-\d\d$/.test(x)))).sort().slice(-300);
+      const marks = o => { const r = {}; Object.keys(o || {}).slice(0, 300).forEach(k => { if (/^[a-z0-9_-]{1,60}$/i.test(k)) r[k] = String(o[k]).slice(0, 30); }); return r; };
+      const newer = (+m.mt || 0) >= (+cur.mt || 0);
+      const meta = { exam: ex, days, learn: newer ? marks(m.learn) : (cur.learn || {}), growth: newer ? marks(m.growth) : (cur.growth || {}), mt: newer ? (+m.mt || 0) : (+cur.mt || 0) };
+      P.setProperty('AC_META', JSON.stringify(meta).slice(0, AC.MAX) === JSON.stringify(meta) ? JSON.stringify(meta) : JSON.stringify(Object.assign(meta, { days: days.slice(-120) })));
+    }
+    return { ok: true, saved: out };
+  } finally { lock.releaseLock(); }
+}
+
 function get(id) {
   const r = findRow(str(id, 40));
   if (!r) throw new Error('not found');
@@ -659,7 +720,8 @@ function publicError(err) {
     'too many requests', 'bad id or token', 'upload window closed', 'file too large', 'too many files', 'not found', 'bad status', 'bad stages', 'stage "new" is required', 'unknown action', 'mail failed',
     'bad item', 'bad op', 'bad date', 'locked item', 'instagram not connected',
     'confirm required', 'ai not configured', 'ai error', 'ai busy', 'mail quota', 'no recipients', 'gmail not allowed',
-    'bad channel', 'no channel', 'telegram not connected', 'too many drafts', 'already sent', 'github not connected', 'github error', 'no ids', 'bad tag'];
+    'bad channel', 'no channel', 'telegram not connected', 'too many drafts', 'already sent', 'github not connected', 'github error', 'no ids', 'bad tag',
+    'voice not configured', 'voice error', 'voice busy', 'audio too long'];
   if (/^locked:\d+$/.test(m)) return m;
   if (/^(IG|TG): /.test(m)) return m.slice(0, 220);
   return known.indexOf(m) >= 0 ? m : 'server error';
@@ -1575,6 +1637,42 @@ function bulk(d) {
     } else throw new Error('bad op');
     return { ok: true, n: hit.length };
   });
+}
+
+/* =====================================================================
+   ГОЛОС: розшифровка голосових відповідей у брифі (voice.js)
+   Ключ: властивість GEMINI_KEY (aistudio.google.com → Get API key, безкоштовно).
+   Модель можна змінити властивістю VOICE_MODEL. Аудіо ніде не зберігається:
+   лише розшифровується і одразу повертається текстом у поле брифу.
+   ===================================================================== */
+const VOICE = { MAX_B64: 6 * 1024 * 1024, PER_HOUR: 120,
+  TYPES: { 'audio/webm': 'audio/webm', 'audio/ogg': 'audio/ogg', 'audio/mp4': 'audio/m4a', 'audio/m4a': 'audio/m4a', 'audio/x-m4a': 'audio/m4a', 'audio/aac': 'audio/aac', 'audio/mpeg': 'audio/mpeg', 'audio/wav': 'audio/wav' } };
+function transcribe(d) {
+  const key = props().getProperty('GEMINI_KEY');
+  if (!key) throw new Error('voice not configured');
+  const audio = String(d.audio || '');
+  if (!audio || !/^[A-Za-z0-9+/=]+$/.test(audio.slice(0, 200))) throw new Error('bad request');
+  if (audio.length > VOICE.MAX_B64) throw new Error('audio too long');
+  const mime = VOICE.TYPES[String(d.mime || '').split(';')[0].trim().toLowerCase()];
+  if (!mime) throw new Error('bad request');
+  rateLimit('voice', VOICE.PER_HOUR);
+  const lang = d.lang === 'en' ? 'English' : 'Ukrainian';
+  const prompt = 'Transcribe this voice answer to a website brief question. Write exactly what the person says, in the language they speak (most likely ' + lang + '; keep Ukrainian, English, Russian or a mix as spoken, do not translate). ' +
+    'Add correct punctuation and capital letters, split into sentences. Remove only filler sounds (e.g. "е-е", "ммм", "uh", "um") and false starts. ' +
+    'Return only the transcribed text, no quotes, no comments. If there is no speech, return an empty string.' + (d.question ? ' The question was: "' + String(d.question).slice(0, 200) + '".' : '');
+  const model = props().getProperty('VOICE_MODEL') || 'gemini-3.5-flash';
+  const res = UrlFetchApp.fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+    method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { 'x-goog-api-key': key },
+    payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: mime, data: audio } }] }], generationConfig: { temperature: 0 } })
+  });
+  const code = res.getResponseCode();
+  if (code === 429 || code === 503) throw new Error('voice busy');
+  let j; try { j = JSON.parse(res.getContentText()); } catch (e) { throw new Error('voice error'); }
+  if (code >= 400) { audit('voice-error', code + ' ' + String(j.error && j.error.message || '').slice(0, 150)); throw new Error('voice error'); }
+  const parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
+  const text = parts.map(x => x.text || '').join('').replace(/^["«]|["»]$/g, '').trim();
+  return { ok: true, text: text.slice(0, 8000) };
 }
 
 /* =====================================================================

@@ -61,7 +61,7 @@ function create(codePath) {
     Date: class extends Date { constructor(...a) { if (a.length) super(...a); else super(now()); } static now() { return now(); } },
     Math, JSON, String, Number, Array, Object, Error, parseInt, RegExp, Buffer,
     PropertiesService: { getScriptProperties: () => ({
-      getProperty: k => (k in props ? props[k] : null), setProperty: (k, v) => { props[k] = String(v); }, setProperties: o => Object.keys(o).forEach(k => props[k] = String(o[k])), deleteProperty: k => { delete props[k]; } }) },
+      getProperty: k => (k in props ? props[k] : null), getProperties: () => ({ ...props }), setProperty: (k, v) => { props[k] = String(v); }, setProperties: o => Object.keys(o).forEach(k => props[k] = String(o[k])), deleteProperty: k => { delete props[k]; } }) },
     CacheService: { getScriptCache: () => ({
       get: k => { const e = cacheStore[k]; if (!e) return null; if (e.exp < now()) { delete cacheStore[k]; return null; } return e.v; },
       put: (k, v, ttl) => { cacheStore[k] = { v: String(v), exp: now() + Math.min(ttl || 600, 21600) * 1000 }; },
