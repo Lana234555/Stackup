@@ -204,7 +204,7 @@ function taskSubnav() {
 }
 // Стратегія: вкладки, згруповані за змістом
 function stratSubnav() {
-  const I = { trends: '✺', dates: '▤', free: '$', clients: '◎', week: '◷', market: '◈', learn: '✎', basics: '❏' }, L = Object.fromEntries(STABS);
+  const I = { trends: '✷', dates: '▤', free: '$', clients: '👥', week: '◷', market: '◈', learn: '🎓', basics: '📖' }, L = Object.fromEntries(STABS);
   const b = k => `<button type="button" data-stab="${k}" aria-pressed="${stab === k}"><span class="ico">${I[k]}</span>${esc(L[k])}</button>`;
   if (['learn', 'basics'].includes(stab)) return `<div class="sn-h">Навчання</div><div class="sn-g mono">УРОКИ</div>${b('learn')}${b('basics')}`;
   const nav = stab === 'trends' && trDays().length ? `<div class="sn-tr">${trCal()}</div>` : '';
@@ -213,9 +213,16 @@ function stratSubnav() {
 // Огляд і Налаштування: перехід до блоків сторінки
 function jumpSubnav(title, root) {
   const hs = $$(root + ' .panel-h h2'); if (!hs.length) return '';
-  return `<div class="sn-h">${title}</div><div class="sn-g mono">НА СТОРІНЦІ</div>` + hs.map((h, k) => { const p = h.closest('.panel') || h.closest('section'); if (p && !p.id) p.id = 'snj-' + k; return `<button type="button" data-snjump="${p ? p.id : ''}"><span class="ico">${JUMP_ICO[h.textContent.trim()] || '›'}</span>${esc(h.textContent.trim())}</button>`; }).join('');
+  const name = h => [...h.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim();
+  const btn = (h, k) => { const p = h.closest('.panel') || h.closest('section'); if (p && !p.id) p.id = 'snj-' + k; return `<button type="button" data-snjump="${p ? p.id : ''}"><span class="ico">${JUMP_ICO[name(h)] || '›'}</span>${esc(name(h))}</button>`; };
+  // Головна: спершу огляд (сьогодні, розділи, аналітика, календар), далі деталі
+  if (root === '#secHome') {
+    const top = hs.filter(h => !h.closest('.hm-details')), det = hs.filter(h => h.closest('.hm-details'));
+    return `<div class="sn-h">${title}</div><div class="sn-g mono">ОГЛЯД</div>${top.map(btn).join('')}${det.length ? `<div class="sn-g mono">ДЕТАЛІ</div>${det.map((h, k) => btn(h, top.length + k)).join('')}` : ''}`;
+  }
+  return `<div class="sn-h">${title}</div><div class="sn-g mono">НА СТОРІНЦІ</div>` + hs.map(btn).join('');
 }
-const JUMP_ICO = { 'Сьогодні': '◉', 'Розділи': '❏', 'Аналітика': '◔', 'Календар подій': '▤', 'Сповіщення': '🔔', 'Чекає на тебе': '◉', 'Найближчі публікації': '◷', 'Останні заявки': '▦', 'Задачі': '☐', 'Свята і можливості': '▤', 'Тренд дня': '✺', 'Claude в адмінці': '✦', 'Claude малює варіанти постів': '✎', 'Пошта і нагадування': '✉', 'Instagram': '◎', 'Посилання для клієнтів': '⧉', 'Як працює контент': '?', 'Акаунт': '⚙' };
+const JUMP_ICO = { 'Сьогодні': '☀', 'Розділи': '▧', 'Аналітика': '◔', 'Календар подій': '▤', 'Сповіщення': '🔔', 'Чекає на тебе': '◷', 'Найближчі публікації': '◷', 'Останні заявки': '▦', 'Задачі': '☐', 'Свята і можливості': '▤', 'Тренд дня': '✷', 'Claude в адмінці': '✦', 'Claude малює варіанти постів': '✎', 'Пошта і нагадування': '✉', 'Instagram': '◎', 'Посилання для клієнтів': '⧉', 'Як працює контент': '?', 'Акаунт': '⚙' };
 // Матеріали: бриф, ціни й портфоліо нагорі й виділені, решта — за групами
 const LIB_NAV = [['ДЛЯ КЛІЄНТІВ', null], ['БРЕНД', ['brandbook', 'logos']], ['INSTAGRAM', ['highlights', 'stories-light', 'post-variants', 'stickers']], ['ФОТО', ['photos']]];
 const LIB_ICO = { brief: '✎', prices: '$', portfolio: '◫', brandbook: '◈', logos: 'S', highlights: '⊙', 'stories-light': '▣', 'post-variants': '✦', stickers: '✿', photos: '▨' };
@@ -302,11 +309,11 @@ function hmToday(L, it) {
     nChat && a('data-sec="chats"', '✺', nChat, plural(nChat, ['непрочитаний чат', 'непрочитані чати', 'непрочитаних чатів']), 'hot'),
     review && a('data-sec="content" data-ctab="review"', '✦', review, plural(review, ['пост чекає', 'пости чекають', 'постів чекають']) + ' на затвердження'),
     changes && a('data-sec="content" data-ctab="changes"', '✎', changes, 'на правках у Claude'),
-    late && a('data-sec="tasks"', '!', late, plural(late, ['задача прострочена', 'задачі прострочені', 'задач прострочено']), 'hot'),
+    late && a('data-sec="tasks"', '⚠', late, plural(late, ['задача прострочена', 'задачі прострочені', 'задач прострочено']), 'hot'),
     todayT && a('data-sec="tasks"', '☐', todayT, plural(todayT, ['задача на сьогодні', 'задачі на сьогодні', 'задач на сьогодні'])),
     pubs.length && a('data-sec="content" data-ctab="plan"', '◷', pubs.length, plural(pubs.length, ['публікація сьогодні', 'публікації сьогодні', 'публікацій сьогодні'])),
     evs.length && a('data-sec="strategy" data-stab="dates"', '▤', evs.length, evs.map(e => e.title).join(', ').slice(0, 60)),
-    next && a(`data-golesson="${esc(next.id)}"`, '✎', String(next.minutes || 20) + ' хв', 'урок: ' + next.title, 'mint')
+    next && a(`data-golesson="${esc(next.id)}"`, '🎓', String(next.minutes || 20) + ' хв', 'урок: ' + next.title, 'mint')
   ].filter(Boolean);
   return `<section class="panel hm-today"><div class="panel-h"><h2>Сьогодні</h2><span class="mono">ЩО ПОТРЕБУЄ ТЕБЕ ЗАРАЗ</span></div>
     ${acts.length ? `<div class="hm-acts">${acts.join('')}</div>` : '<p class="empty">Усе під контролем ✓ Нових заявок, постів і термінових задач немає.</p>'}</section>`;
@@ -325,7 +332,7 @@ function hmMap(L, it) {
     ['data-sec="content" data-ctab="plan"', '▤', 'Календар постів', 'Коли що виходить в Instagram і сітка профілю.', `${sched} у плані`, 0],
     ['data-sec="tasks"', '☐', 'Задачі', 'Твої справи за напрямами, пріоритетами й термінами.', `${openTasks().length} відкритих`, hotTasks().length],
     ['data-sec="strategy" data-stab="trends"', '◎', 'Стратегія', 'Тренд дня, свята, ідеї росту, маркетинг за 0 $.', tr ? 'тренд ' + fmt(tr.date + 'T12:00:00', { day: 'numeric', month: 'short' }) : 'щодня', 0],
-    ['data-sec="strategy" data-stab="learn"', '✎', 'Навчання', 'Академія: уроки, домашки з відгуком, іспити.', les.length ? `${done} з ${les.length} уроків` : 'уроки', 0],
+    ['data-sec="strategy" data-stab="learn"', '🎓', 'Навчання', 'Академія: уроки, домашки з відгуком, іспити.', les.length ? `${done} з ${les.length} уроків` : 'уроки', 0],
     ['data-sec="library"', '❒', 'Матеріали', 'Бриф, ціни, портфоліо, брендбук, логотипи, фото.', libN ? `${libN} файлів` : 'файли', 0],
     ['data-sec="settings"', '⚙', 'Налаштування', 'Instagram, сповіщення, звуки, кодові слова, акаунт.', ig.connected ? 'Instagram підключено' : 'Instagram не підключено', 0]
   ];
@@ -429,6 +436,7 @@ function renderHome() {
       <div id="homeExtra" class="home-extra"></div>
       ${homeTasks()}${homeTrend()}
     </div>`;
+  if (window.StackupIcons) window.StackupIcons.apply($('#secHome'));
   if (y && sec === 'home') window.scrollTo(0, y);
 }
 

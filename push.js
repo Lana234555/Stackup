@@ -286,6 +286,7 @@ function homePaint() {
   let box = sec.querySelector('#homeExtra');
   if (!box) { const grid = sec.querySelector('.home-grid'); if (!grid) return; box = document.createElement('div'); box.id = 'homeExtra'; box.className = 'home-extra'; grid.parentNode.insertBefore(box, grid); }
   box.innerHTML = homeNotifs(); // навчання тепер у блоці «Аналітика» головної (hub.js)
+  if (window.StackupHub && window.StackupHub.subnav) window.StackupHub.subnav(); // «Сповіщення» з'являються в меню сторінки
 }
 function homeWatch() {
   const sec = document.getElementById('secHome'); if (!sec) return;
