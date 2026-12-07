@@ -793,3 +793,22 @@ code{font:500 12px 'IBM Plex Mono',monospace;background:var(--card2);padding:2px
 .cw-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .cw-word{font:700 18px/1.2 inherit;letter-spacing:.04em;background:var(--card2);border:1px solid var(--edge);border-radius:8px;padding:8px 12px;color:var(--acid);width:min(260px,100%);text-transform:uppercase}
 .cw-item textarea{width:100%;background:var(--card2);border:1px solid var(--edge);border-radius:8px;padding:10px 12px;font-size:14px;line-height:1.5;color:var(--ink);resize:vertical}
+
+/* вибір місяця і року в календарях */
+.mp{position:relative;display:inline-flex}
+.mp-btn{display:inline-flex;align-items:center;gap:8px;font:inherit;font-weight:inherit;letter-spacing:inherit;color:var(--ink);background:none;padding:4px 10px;border-radius:8px;border:1px solid transparent;transition:border-color .2s,background .2s}
+.mp-btn:hover,.mp-btn[aria-expanded="true"]{border-color:var(--edge);background:var(--card2)}
+.mp-btn i{font-style:normal;font-size:.6em;color:var(--acid);transition:transform .2s}
+.mp-btn[aria-expanded="true"] i{transform:rotate(180deg)}
+.mp-pop{position:absolute;z-index:90;top:calc(100% + 8px);left:50%;transform:translateX(-50%);width:272px;padding:14px;background:var(--card);border:1px solid var(--edge2);border-radius:14px;box-shadow:0 18px 40px #0000004d;font-size:14px;letter-spacing:0;text-align:left}
+.mp-y{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.mp-y b{font-size:18px;font-weight:650}
+.mp-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.mp-m{position:relative;padding:11px 0;border-radius:9px;border:1px solid var(--edge);background:var(--col);color:var(--soft);font-size:13px;font-weight:550;transition:border-color .2s,color .2s,background .2s}
+.mp-m:hover{border-color:var(--acid);color:var(--ink)}
+.mp-m.now{color:var(--ink);border-color:var(--edge2)}
+.mp-m.on{background:var(--acid);border-color:var(--acid);color:#151613}
+.mp-m i{position:absolute;top:3px;right:5px;font-style:normal;font-size:9px;color:var(--acid)}
+.mp-m.on i{color:#151613}
+.mp-today{display:block;margin:12px auto 0}
+@media (max-width:560px){.mp-pop{left:0;transform:none;width:min(272px,86vw)}}

@@ -47,11 +47,31 @@ async function loadContent() {
     C.demo ? Promise.resolve({ ok: true, state: demoState(), ig: { connected: false, demo: true } }) : C.call({ action: 'content' }).catch(e => { if (e.message === 'unauthorized') throw e; return null; }),
     fetchJson(BASE + 'bank.json').catch(() => null)
   ]);
-  manifest = { items: (m.items || []).filter(x => x && /^[a-z0-9-]{1,80}$/.test(x.id)), requests: m.requests && typeof m.requests === 'object' ? m.requests : {} };
+  manifest = { items: (m.items || []).filter(x => x && /^[a-z0-9-]{1,80}$/.test(x.id)), requests: m.requests && typeof m.requests === 'object' ? m.requests : {}, hold: m.hold && /^\d{4}-\d{2}-\d{2}$/.test(m.hold.until || '') ? m.hold : null };
   if (b && Array.isArray(b.sets)) bankData = b;
   if (s) { state = s.state || {}; ig = s.ig || { connected: false }; ai = s.ai || { connected: false }; requests = C.demo ? store.get('stackup-demo-requests', []) : s.requests || []; github = s.github || { connected: false }; loaded = true; }
   else loaded = loaded || false;
   await Promise.all([loadTasks(), loadStatic()]);
+  if (s) applyHold();
+}
+/* пауза публікацій (manifest.hold.until): затверджене раніше цієї дати переїжджає на нову дату з маніфесту, без дати — назад на затвердження */
+const holdMs = () => manifest.hold ? new Date(manifest.hold.until + 'T00:00:00').getTime() : 0;
+const beforeHold = v => { const h = holdMs(), t = Date.parse(v || ''); return !!h && !isNaN(t) && t < h; };
+let holdDone = false;
+async function applyHold() {
+  if (holdDone || !holdMs()) return; holdDone = true;
+  const todo = manifest.items.filter(x => { const s = state[x.id]; return s && s.status === 'scheduled' && beforeHold(s.at); });
+  if (!todo.length) return;
+  let moved = 0;
+  for (const x of todo) {
+    const at = x.proposedAt && !beforeHold(x.proposedAt) ? new Date(x.proposedAt).toISOString() : '';
+    try {
+      if (C.demo) { const all = demoState(); all[x.id] = { ...all[x.id], status: at ? 'scheduled' : 'review', at, updated: new Date().toISOString() }; store.set('stackup-demo-content', all); state[x.id] = all[x.id]; }
+      else state[x.id] = (await C.call(at ? { action: 'contentUpdate', id: x.id, op: 'approve', at } : { action: 'contentUpdate', id: x.id, op: 'review' })).state;
+      moved++;
+    } catch (e) { /* спробуємо наступного разу */ holdDone = false; }
+  }
+  if (moved) { C.toast('<span class="mono">ПЛАН</span> <b>' + moved + ' ' + plural(moved, ['публікацію', 'публікації', 'публікацій']) + ' перенесено з грудня на січень.</b>', 6000); renderAll(); }
 }
 async function loadTasks() {
   if (C.demo) { tasks = store.get('stackup-demo-tasks', null) || demoTasks(); tasksLoaded = true; return; }
@@ -112,7 +132,7 @@ function items() {
   return allRaw().map(x => {
     const s = state[x.id] || {};
     const status = s.status || 'review';
-    const at = s.at || '';
+    const at = s.at && !(status !== 'scheduled' && !['publishing', 'published', 'failed'].includes(status) && beforeHold(s.at)) ? s.at : '';
     const vars = (x.variants || []).filter(v => v && /^[a-z0-9-]{1,40}$/.test(v.id) && (v.media || []).length);
     const vr = s.variant && vars.find(v => v.id === s.variant);
     const fr = framesOf(s), om = vr ? vr.media : x.media || [], ot = vr ? (vr.thumbs && vr.thumbs.length ? vr.thumbs : vr.media) : x.thumbs || om;
@@ -389,6 +409,7 @@ function hmEvents(L, it) {
   L.forEach(x => add(dkey(x.created), { type: 'lead', title: x.company || x.name || 'Заявка', tag: 'Нова заявка' + (x.type ? ' · ' + x.type : ''), time: fmt(x.created, { hour: '2-digit', minute: '2-digit' }), attrs: `data-lead="${esc(x.id)}"` }));
   return out;
 }
+function hmHas(E) { const o = {}; Object.keys(E).forEach(k => { const m = k.slice(0, 7); o[m] = (o[m] || 0) + E[k].length; }); return o; }
 function hmCalendar(L, it) {
   const t0 = today(); hmDay = hmDay || t0; hmMonth = hmMonth || hmDay.slice(0, 7);
   const E = hmEvents(L, it), [y, m] = hmMonth.split('-').map(Number), first = new Date(y, m - 1, 1), days = new Date(y, m, 0).getDate(), lead = (first.getDay() + 6) % 7;
@@ -405,7 +426,7 @@ function hmCalendar(L, it) {
   const sel = E[hmDay] || [];
   const ahead = []; for (let i = 1; i <= 30 && ahead.length < 5; i++) { const k = addDays(hmDay, i); (E[k] || []).forEach(e => { if (ahead.length < 5) ahead.push([e, k]); }); }
   const mName = fmt(hmMonth + '-15T12:00:00', { month: 'long', year: 'numeric' });
-  return `<section class="panel hm-cal"><div class="panel-h"><h2>Календар подій</h2><div class="hm-cal-nav"><button type="button" class="tr-arr" data-hmmonth="-1" aria-label="Попередній місяць">‹</button><b>${esc(mName.charAt(0).toUpperCase() + mName.slice(1))}</b><button type="button" class="tr-arr" data-hmmonth="1" aria-label="Наступний місяць">›</button>${hmMonth !== t0.slice(0, 7) || hmDay !== t0 ? '<button type="button" class="link mono" data-hmmonth="0">СЬОГОДНІ</button>' : ''}</div></div>
+  return `<section class="panel hm-cal"><div class="panel-h"><h2>Календар подій</h2><div class="hm-cal-nav"><button type="button" class="tr-arr" data-hmmonth="-1" aria-label="Попередній місяць">‹</button>${monthPick('hm', hmMonth, mName, hmHas(E))}<button type="button" class="tr-arr" data-hmmonth="1" aria-label="Наступний місяць">›</button>${hmMonth !== t0.slice(0, 7) || hmDay !== t0 ? '<button type="button" class="link mono" data-hmmonth="0">СЬОГОДНІ</button>' : ''}</div></div>
     <div class="hm-types">${Object.entries(HM_TYPES).map(([k, [l]]) => `<button type="button" class="hm-type t-${k}" data-hmtype="${k}" aria-pressed="${!!hmTypes[k]}"><i></i>${esc(l)}</button>`).join('')}</div>
     <div class="hm-cal-body"><div class="hm-month"><div class="hm-wd mono">${['ПН', 'ВТ', 'СР', 'ЧТ', 'ПТ', 'СБ', 'НД'].map(w => `<span>${w}</span>`).join('')}</div><div class="hm-grid">${cells}</div></div>
       <aside class="hm-agenda"><p class="mono hm-ag-h">${esc(dayName(hmDay + 'T12:00:00').toUpperCase())}${hmDay === t0 ? ' · СЬОГОДНІ' : ''}</p>
@@ -470,6 +491,7 @@ function card(x) {
     </div>
   </article>`;
 }
+function calHas(it) { const o = {}; it.filter(x => x.time && x.status !== 'skipped').forEach(x => { const d = new Date(x.status === 'published' && x.st.publishedAt ? x.st.publishedAt : x.time); const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); o[k] = (o[k] || 0) + 1; }); return o; }
 function calendar(it) {
   const now = new Date();
   if (!month) { const first = it.filter(x => x.time).map(x => new Date(x.time)).filter(d => d >= new Date(now.getFullYear(), now.getMonth(), 1)).sort((a, b) => a - b)[0]; const b = first && first.getMonth() !== now.getMonth() && !it.some(x => x.at && new Date(x.at).getMonth() === now.getMonth()) ? first : now; month = new Date(b.getFullYear(), b.getMonth(), 1); }
@@ -485,11 +507,35 @@ function calendar(it) {
     cells += `<div class="cal-d${today ? ' today' : ''}${list.length ? ' has' : ''}${dt < new Date(now.getFullYear(), now.getMonth(), now.getDate()) ? ' past' : ''}"><span class="cal-n">${d}<em>${esc(fmt(dt, { weekday: 'short' }))}</em></span>${list.map(x => `<button type="button" class="cal-i s-${esc(x.status)}" data-item="${esc(x.id)}" title="${esc(x.title)}"><img src="${esc(thumbOf(x))}" alt="" loading="lazy"><span><span class="mono">${esc(fmt(x.time, { hour: '2-digit', minute: '2-digit' }))} · ${esc(KIND[x.kind] || '')} ${newTag(x)}</span>${esc(x.title)}</span></button>`).join('')}</div>`;
   }
   const noDate = it.filter(x => !x.time && !['skipped', 'published'].includes(x.status));
-  return `<div class="cal-bar"><button type="button" class="icon-btn" data-month="-1" aria-label="Попередній місяць">‹</button><h2>${esc(fmt(month, { month: 'long', year: 'numeric' }))}</h2><button type="button" class="icon-btn" data-month="1" aria-label="Наступний місяць">›</button>
+  return `<div class="cal-bar"><button type="button" class="icon-btn" data-month="-1" aria-label="Попередній місяць">‹</button><h2>${monthPick('cal', `${y}-${String(m + 1).padStart(2, '0')}`, fmt(month, { month: 'long', year: 'numeric' }), calHas(it))}</h2><button type="button" class="icon-btn" data-month="1" aria-label="Наступний місяць">›</button>
     <span class="cal-legend mono"><i class="pill blue"></i>ЗАПЛАНОВАНО <i class="pill peach"></i>ПРОПОЗИЦІЯ, ЧЕКАЄ НА ТЕБЕ <i class="pill mint"></i>ОПУБЛІКОВАНО</span></div>
     <div class="cal"><div class="cal-h mono">ПН</div><div class="cal-h mono">ВТ</div><div class="cal-h mono">СР</div><div class="cal-h mono">ЧТ</div><div class="cal-h mono">ПТ</div><div class="cal-h mono">СБ</div><div class="cal-h mono">НД</div>${cells}</div>
     ${noDate.length ? `<h3 class="sub-h">Без дати</h3><div class="strip-row">${noDate.map(x => tile(x)).join('')}</div>` : ''}`;
 }
+/* вибір місяця і року для календарів: kind = 'cal' (Контент → План) або 'hm' (Головна → Календар подій) */
+let mpOpen = '', mpYear = 0;
+const MONTHS = ['Січ', 'Лют', 'Бер', 'Кві', 'Тра', 'Чер', 'Лип', 'Сер', 'Вер', 'Жов', 'Лис', 'Гру'];
+function monthPick(kind, ym, label, has) {
+  const [y] = ym.split('-').map(Number), yy = mpOpen === kind && mpYear ? mpYear : y, now = today().slice(0, 7);
+  const pop = mpOpen === kind ? `<div class="mp-pop" role="dialog" aria-label="Обрати місяць і рік">
+      <div class="mp-y"><button type="button" class="tr-arr" data-mpyear="-1" aria-label="Попередній рік">‹</button><b>${yy}</b><button type="button" class="tr-arr" data-mpyear="1" aria-label="Наступний рік">›</button></div>
+      <div class="mp-grid">${MONTHS.map((n, i) => { const k = `${yy}-${String(i + 1).padStart(2, '0')}`, c = has[k] || 0; return `<button type="button" class="mp-m${k === ym ? ' on' : ''}${k === now ? ' now' : ''}" data-mpset="${k}" aria-pressed="${k === ym}">${n}${c ? `<i class="mono">${c}</i>` : ''}</button>`; }).join('')}</div>
+      ${ym !== now ? `<button type="button" class="link mono mp-today" data-mpset="${now}">ПОТОЧНИЙ МІСЯЦЬ</button>` : ''}</div>` : '';
+  return `<span class="mp"><button type="button" class="mp-btn" data-mpick="${kind}" aria-expanded="${mpOpen === kind}" aria-haspopup="dialog">${esc(label.charAt(0).toUpperCase() + label.slice(1))}<i>▾</i></button>${pop}</span>`;
+}
+function monthPickClick(t) {
+  const o = t.closest('[data-mpick]'); if (o) { const k = o.dataset.mpick; mpOpen = mpOpen === k ? '' : k; mpYear = 0; rerenderPick(k); return true; }
+  const yb = t.closest('[data-mpyear]'); if (yb && mpOpen) { const base = mpOpen === 'cal' ? month.getFullYear() : +hmMonth.slice(0, 4); mpYear = (mpYear || base) + +yb.dataset.mpyear; rerenderPick(mpOpen); return true; }
+  const st = t.closest('[data-mpset]'); if (st && mpOpen) {
+    const k = mpOpen, v = st.dataset.mpset, [y, m] = v.split('-').map(Number); mpOpen = ''; mpYear = 0;
+    if (k === 'cal') month = new Date(y, m - 1, 1); else { hmMonth = v; hmDay = v === today().slice(0, 7) ? today() : v + '-01'; }
+    rerenderPick(k); return true;
+  }
+  if (mpOpen && !t.closest('.mp-pop')) { const k = mpOpen; mpOpen = ''; rerenderPick(k); return false; }
+  return false;
+}
+function rerenderPick(k) { if (k === 'cal') renderContent(); else renderHome(); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && mpOpen) { const k = mpOpen; mpOpen = ''; rerenderPick(k); } });
 function grid(it) {
   const order = x => new Date(x.status === 'published' ? x.st.publishedAt : x.time || 0).getTime() || 0;
   const list = it.filter(x => feed(x) && x.time && !['skipped', 'failed'].includes(x.status)).sort((a, b) => order(b) - order(a));
@@ -1251,6 +1297,7 @@ document.addEventListener('click', e => {
   if ($('#app').hidden) return;
   const t = e.target;
   if (t.closest('#detail')) { detailClick(t); return; }
+  if (monthPickClick(t)) return;
   if (t.closest('#secHome') && homeClick(t)) return;
   const s = t.closest('button[data-sec], a[data-sec]'); if (s) { e.preventDefault(); if (s.dataset.sec === 'content' && s.dataset.ctab) month = null; if (s.dataset.stab) { stab = s.dataset.stab; store.set('stackup-hub-stab', stab); } else if (s.dataset.sec === 'strategy' && ['learn', 'basics'].includes(stab)) { stab = 'trends'; store.set('stackup-hub-stab', stab); } setSec(s.dataset.sec, s.dataset.ctab); return; }
   if (t.closest('.side-nav [data-view], .side-nav [data-quick], .kpis:not(.hub-kpis) [data-quick], #newBadge')) { if (sec !== 'leads') { sec = 'leads'; store.set('stackup-hub-sec', sec); applySec(); } return; }

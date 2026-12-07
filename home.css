@@ -101,7 +101,7 @@
 
 /* Календар подій */
 .hm-cal-nav{display:flex;align-items:center;gap:10px}
-.hm-cal-nav b{font-size:15px;font-weight:600;min-width:120px;text-align:center}
+.hm-cal-nav .mp-btn{font-size:15px;font-weight:600;min-width:120px;justify-content:center}
 .hm-types{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 14px}
 .hm-type{display:flex;align-items:center;gap:7px;background:var(--card2);border:1px solid var(--edge);border-radius:99px;padding:6px 11px;font-size:12px;color:var(--muted);transition:color .2s,border-color .2s}
 .hm-type i{width:8px;height:8px;border-radius:50%;background:var(--edge2)}
@@ -163,7 +163,7 @@
   .hm-card{flex:0 0 72%;scroll-snap-align:start;min-height:0}
   .hm-an-grid{grid-template-columns:1fr}
   .panel-h:has(.hm-period),.panel-h:has(.hm-cal-nav){flex-wrap:wrap}
-  .hm-cal-nav b{min-width:0}
+  .hm-cal-nav .mp-btn{min-width:0}
   .hm-wd span{padding:0;text-align:center}
   .hm-grid{gap:3px}
   .hm-cell{min-height:46px;padding:4px 2px;align-items:center;border-radius:7px}

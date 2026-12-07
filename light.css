@@ -148,6 +148,9 @@ html.light .phed-wrap{background:#fcfcfcf0}
 html.light .phed{box-shadow:0 30px 80px #332e2424}
 html.light #phCv{background:#f7f7f7}
 html.light .cw-word{color:#cf6a33}
+html.light .mp-btn i{color:#cf6a33}
+html.light .mp-pop{box-shadow:0 18px 40px #332e241b}
+html.light .mp-m i{color:#cf6a33}
 /* chat.css */
 html.light .d-id b{color:#cf6a33}
 html.light .d-tabs{background:#f7f8f7}
