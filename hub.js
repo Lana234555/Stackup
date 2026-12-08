@@ -79,7 +79,8 @@ async function loadTasks() {
 }
 async function loadStatic() {
   const [a, b, g, ai2, fb, lib] = await Promise.all([fetchJson(BASE + 'insights.json').catch(() => null), fetchJson(BASE + 'calendar.json').catch(() => null), fetchJson(BASE + 'growth.json').catch(() => null),
-    fetchJson(BASE + 'academy/index.json').catch(() => null), fetchJson(BASE + 'academy/feedback/index.json').catch(() => null), library ? Promise.resolve(null) : fetchJson(BASE + 'library.json').catch(() => null)]);
+    fetchJson(BASE + 'academy/index.json').catch(() => null), fetchJson(BASE + 'academy/feedback/index.json').catch(() => null), library ? Promise.resolve(null) : fetchJson(BASE + 'library.json').catch(() => null),
+    !C.demo && window.StackupAcademy ? window.StackupAcademy.pull(C.call).catch(() => null) : null]); // прогрес Академії з сервера — для «Сьогодні» теж
   if (a) insights = a; if (b) cal = b; if (g) growth = g; if (ai2) acIdx = ai2; if (fb) acFb = fb; if (lib && !library) library = lib;
 }
 async function act(id, op, extra) {
@@ -294,7 +295,9 @@ const inRange = (k, from, to) => k && k >= from && k <= to;
 
 function hmLearnData() {
   const L = (acIdx && acIdx.lessons) || [], prog = store.get('stackup-ac-progress', {});
-  const done = L.filter(l => (prog[l.id] || {}).done).length, next = L.find(l => !(prog[l.id] || {}).done);
+  const fbDone = new Set(((acFb && acFb.items) || []).map(x => x.lesson)); // перевірена домашка = урок пройдено
+  const isD = id => !!(prog[id] || {}).done || fbDone.has(id);
+  const done = L.filter(l => isD(l.id)).length, next = L.find(l => !isD(l.id));
   const fb = ((acFb && acFb.items) || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
   return { L, done, next, fb, title: id => { const l = L.find(x => x.id === id); return l ? l.title : id; } };
 }
@@ -755,6 +758,8 @@ function posOf(pos) {
 }
 async function openPhEdit(src) {
   const x = items().find(i => i.id === open), meta = loadEditMeta(src); if (!x || !meta) return;
+  // без GitHub відредаговане фото нікуди не збережеться: попереджаємо ДО роботи, а не після
+  if (!C.demo && !github.connected) return C.toast('<span class="mono">ФОТО НЕ ЗБЕРЕЖЕТЬСЯ</span> <b>Сервер не підключений до GitHub, тому правки фото зникали. Підключи: Налаштування → Claude малює варіанти постів (токен GH_TOKEN), потім спробуй ще раз.</b>', 12000);
   C.toast('<span class="mono">ФОТО</span> <b>Завантажую…</b>', 4000);
   let img, ov;
   try { [img, ov] = await Promise.all([loadImg(BASE + meta.photo), loadImg(BASE + meta.overlay)]); } catch (e) { return C.toast('<b>Не вдалося відкрити фото. Спробуй ще раз.</b>'); }
@@ -1260,7 +1265,7 @@ function renderStrategy() {
     body = list.length ? Object.entries(byMonth).map(([k, l]) => `<section class="panel"><div class="panel-h"><h2>${esc(fmt(k + '-15T12:00:00', { month: 'long', year: 'numeric' }))}</h2><span class="mono">${l.length}</span></div><ul class="evs">${l.map(evRow).join('')}</ul></section>`).join('') : '<p class="empty big">Календар свят ще не завантажено.</p>';
   }
   $('#secStrategy').innerHTML = head(['learn', 'basics'].includes(stab) ? 'Навчання' : 'Стратегія', insights && insights.updated ? 'ОНОВЛЕНО ' + esc(when(insights.updated).toUpperCase()) : 'ГОТУЄ CLAUDE') + `<div class="ctabs" role="tablist">${tabs}</div>${body}`;
-  const ac = $('#academy'); if (ac && window.StackupAcademy) window.StackupAcademy.mount(ac, { toast: C.toast, saveTask });
+  const ac = $('#academy'); if (ac && window.StackupAcademy) window.StackupAcademy.mount(ac, { toast: C.toast, saveTask, call: C.call, demo: C.demo });
 }
 
 /* ---------- огляд: задачі, свята, тренд ---------- */
@@ -1317,10 +1322,10 @@ document.addEventListener('click', e => {
   const tx = t.closest('[data-tdel]'); if (tx) { const x = tasks.find(k => k.id === tx.dataset.tdel); if (x && confirm('Видалити задачу «' + x.title + '»?')) deleteTask(x.id); return; }
   if (t.closest('#tCancel')) { tedit = null; renderTasks(); return; }
   const sb = t.closest('[data-stab]'); if (sb) { stab = sb.dataset.stab; store.set('stackup-hub-stab', stab); renderStrategy(); renderSubnav(); return; }
-  const lr = t.closest('[data-learn]'); if (lr) { const d = learnDone(); if (d[lr.dataset.learn]) delete d[lr.dataset.learn]; else d[lr.dataset.learn] = new Date().toISOString(); store.set('stackup-learn-done', d); renderStrategy(); return; }
+  const lr = t.closest('[data-learn]'); if (lr) { const d = learnDone(); if (d[lr.dataset.learn]) delete d[lr.dataset.learn]; else d[lr.dataset.learn] = new Date().toISOString(); store.set('stackup-learn-done', d); window.StackupAcademy && window.StackupAcademy.metaChanged(); renderStrategy(); return; }
   const gm = t.closest('[data-gmkt]'); if (gm) { gMkt = gm.dataset.gmkt; store.set('stackup-growth-mkt', gMkt); gRerender(); return; }
   const gj = t.closest('[data-gjump]'); if (gj) { const p = document.getElementById('g-' + gj.dataset.gjump); if (p) { p.open = true; p.scrollIntoView({ behavior: 'smooth', block: 'start' }); p.classList.remove('sn-flash'); void p.offsetWidth; p.classList.add('sn-flash'); } return; }
-  const gd = t.closest('[data-gdone]'); if (gd) { const d = gDone(); if (d[gd.dataset.gdone]) delete d[gd.dataset.gdone]; else d[gd.dataset.gdone] = new Date().toISOString(); store.set('stackup-growth-done', d); gRerender(); return; }
+  const gd = t.closest('[data-gdone]'); if (gd) { const d = gDone(); if (d[gd.dataset.gdone]) delete d[gd.dataset.gdone]; else d[gd.dataset.gdone] = new Date().toISOString(); store.set('stackup-growth-done', d); window.StackupAcademy && window.StackupAcademy.metaChanged(); gRerender(); return; }
   const gs = t.closest('[data-gscript]'); if (gs) { const x = ((growth && growth.ideas) || []).find(k => k.id === gs.dataset.gscript); if (x && navigator.clipboard) navigator.clipboard.writeText(x.script.replace(/\*\*/g, '')).then(() => C.toast('<span class="mono">СКОПІЙОВАНО</span> <b>Підстав імʼя і деталі перед відправкою.</b>')); return; }
   const gt = t.closest('[data-gtask]'); if (gt) { const x = ((growth && growth.ideas) || []).find(k => k.id === gt.dataset.gtask); if (x) saveTask({ title: x.title.slice(0, 200), priority: x.impact === 3 && x.effort === 1 ? 'high' : 'normal', status: 'open', due: localInput(new Date(Date.now() + (x.effort || 1) * 2 * DAY).toISOString()).slice(0, 10), lead: '', note: 'Маркетинг 0 $ · ' + (x.time || '') + '\n' + (x.steps || []).map((s, k) => (k + 1) + '. ' + s.replace(/\*\*/g, '')).join('\n') + (x.metric ? '\nМета: ' + x.metric : '') }).then(r => r && C.toast('<span class="mono">ЗАДАЧІ</span> <b>Додано з кроками.</b>')); return; }
   const tt = t.closest('[data-trtask]'); if (tt) { const [dt, k, j] = tt.dataset.trtask.split(':'); const d = ((insights && insights.trends) || []).find(x => x.date === dt); const a = d && trAction(d, +k, +j); if (a) saveTask({ title: a.replace(/\*\*/g, '').slice(0, 200), priority: 'normal', status: 'open', due: localInput(new Date(Date.now() + 2 * DAY).toISOString()).slice(0, 10), lead: '', note: 'Тренд дня: ' + ((d.items[+k] || {}).title || ''), area: areaOf({ title: a, note: (d.items[+k] || {}).tag || '' }) }).then(x => x && C.toast('<span class="mono">ЗАДАЧІ</span> <b>Додано.</b>')); return; }

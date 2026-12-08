@@ -1,6 +1,8 @@
 /* STACKUP. — Академія: щоденні уроки рівня бізнес-школи (Стратегія → Навчання).
    Дані: content/academy/curriculum.json (програма), index.json (опубліковані уроки), lessons/<id>.json.
-   Новий урок щодня додає Claude (запланована задача), прогрес і домашка зберігаються на цьому пристрої. */
+   Новий урок щодня додає Claude (запланована задача).
+   Прогрес, хвилини, дні, тести й домашка зберігаються на пристрої І на сервері (Apps Script: acGet / acSave),
+   тож телефон, iPhone-застосунок і компʼютер бачать одне й те саме. */
 (() => {
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);
@@ -16,20 +18,140 @@ const KIND = { watch: ['▶', 'Подивитись'], read: ['❏', 'Прочи
 const STEPS = [['prep', 'Підготовка'], ['slides', 'Презентація'], ['summary', 'Конспект'], ['words', 'Словник'], ['quiz', 'Тест'], ['hw', 'Домашка']];
 
 let cur = null, index = null, lessons = {}, feedback = {}, loading = null, host = null, ctx = {};
-let exam = null;
+let exam = null, fbIndex = [], hwAll = false;
 let view = store.get('stackup-ac-view', 'lessons'), q = '';
 let open = null, step = 'slides', sl = 0, revealed = {};
 const prog = () => store.get('stackup-ac-progress', {});
-const setProg = (id, patch) => { const p = prog(); p[id] = { ...(p[id] || {}), ...patch }; store.set('stackup-ac-progress', p); };
+const setProg = (id, patch) => { const p = prog(); p[id] = { ...(p[id] || {}), ...patch }; store.set('stackup-ac-progress', p); dirty(id); };
 const isDone = id => !!(prog()[id] || {}).done;
+const dayKey = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+/* ---------- синхронізація з сервером ----------
+   Локально: stackup-ac-progress {id: {prep, slides, summary, words, quiz, hw, done, sec}}, stackup-ac-hw-<id>, stackup-ac-quiz-<id>,
+   stackup-ac-exam, stackup-ac-days (дні, коли вчилася), stackup-ac-t {id: час останньої зміни відповідей}.
+   Прогрес зливається (пройдене ніколи не губиться), відповіді — бере новіші. */
+let api = null, sync = { state: 'local', pulled: null, at: 0, queue: new Set(), timer: 0 };
+const PKEYS = ['prep', 'slides', 'summary', 'words', 'hw', 'quiz', 'done', 'sec'];
+function mergeP(a, b) {
+  a = a || {}; b = b || {}; const o = {};
+  PKEYS.forEach(k => {
+    const x = a[k], y = b[k];
+    if (k === 'done') { const v = [x, y].filter(v => typeof v === 'string' && v).sort()[0]; if (v) o.done = v; else if (x || y) o.done = new Date().toISOString(); }
+    else if (k === 'quiz') { if (x != null || y != null) o.quiz = Math.max(+x || 0, +y || 0); }
+    else if (k === 'sec') { const v = Math.max(+x || 0, +y || 0); if (v) o.sec = Math.round(v); }
+    else if (x || y) o[k] = true;
+  });
+  return o;
+}
+const stamps = () => store.get('stackup-ac-t', {});
+function touch(id) { const t = stamps(); t[id] = Date.now(); store.set('stackup-ac-t', t); dirty(id); }
+function dirty(id) {
+  if (!validId(id) && id !== '_meta') return;
+  sync.queue.add(id); clearTimeout(sync.timer); sync.timer = setTimeout(flush, 1800);
+}
+function studied() { const d = store.get('stackup-ac-days', []), k = dayKey(); if (!d.includes(k)) { d.push(k); store.set('stackup-ac-days', d.slice(-400)); dirty('_meta'); } }
+function record(id) { return { id, p: prog()[id] || {}, hw: store.get('stackup-ac-hw-' + id, {}), q: store.get('stackup-ac-quiz-' + id, {}), t: stamps()[id] || 0 }; }
+async function flush() {
+  clearTimeout(sync.timer);
+  if (!api || sync.state === 'off' || !sync.queue.size) return;
+  const ids = [...sync.queue]; sync.queue.clear();
+  const items = ids.filter(id => id !== '_meta').map(record);
+  const body = { action: 'acSave', items };
+  if (ids.includes('_meta')) body.meta = { exam: store.get('stackup-ac-exam', {}), days: store.get('stackup-ac-days', []), learn: store.get('stackup-learn-done', {}), growth: store.get('stackup-growth-done', {}), mt: store.get('stackup-ac-mt', 0) };
+  try { await api(body); if (sync.state !== 'ok') { sync.state = 'ok'; badge(); } }
+  catch (e) {
+    if (/unknown action/.test(e.message)) { sync.state = 'off'; badge(); return; }
+    ids.forEach(id => sync.queue.add(id)); sync.state = 'retry'; badge();
+    sync.timer = setTimeout(flush, 15000);
+  }
+}
+// підтягнути з сервера й злити з локальним; повертає true, якщо щось змінилося
+async function pull(call) {
+  if (call) api = call;
+  if (!api) return false;
+  if (sync.pulled && Date.now() - sync.at < 60000) return sync.pulled;
+  sync.at = Date.now();
+  sync.pulled = (async () => {
+    let j;
+    try { j = await api({ action: 'acGet' }); }
+    catch (e) { sync.state = /unknown action/.test(e.message) ? 'off' : 'retry'; sync.pulled = null; badge(); return false; }
+    let changed = false;
+    const P = prog(), T = stamps(), S = (j && j.lessons) || {};
+    const localHw = []; try { for (let i = 0; i < localStorage.length; i++) { const m = /^stackup-ac-(?:hw|quiz)-([a-z0-9-]{1,40})$/.exec(localStorage.key(i) || ''); if (m) localHw.push(m[1]); } } catch (e) {}
+    new Set([...Object.keys(P), ...Object.keys(S), ...localHw]).forEach(id => {
+      if (!validId(id)) return;
+      const srv = S[id] || {}, m = mergeP(P[id], srv.p);
+      if (JSON.stringify(m) !== JSON.stringify(P[id] || {})) { P[id] = m; changed = true; }
+      if (!Object.keys(m).length) delete P[id];
+      if ((+srv.t || 0) > (T[id] || 0)) { // на сервері новіші відповіді
+        if (srv.hw && typeof srv.hw === 'object') store.set('stackup-ac-hw-' + id, srv.hw);
+        if (srv.q && typeof srv.q === 'object') store.set('stackup-ac-quiz-' + id, srv.q);
+        T[id] = +srv.t; changed = true;
+      } else if (!(+srv.t) && localHw.includes(id)) { if (!T[id]) T[id] = 1; } // відповіді, написані до синхронізації
+
+      if (JSON.stringify(m) !== JSON.stringify(srv.p || {}) || (T[id] || 0) > (+srv.t || 0)) sync.queue.add(id); // на сервері чогось бракує
+    });
+    store.set('stackup-ac-progress', P); store.set('stackup-ac-t', T);
+    const meta = (j && j.meta) || {}, ex = store.get('stackup-ac-exam', {}), days = store.get('stackup-ac-days', []);
+    Object.entries(meta.exam || {}).forEach(([k, v]) => { if (v && (!ex[k] || (+v.best || 0) > (+ex[k].best || 0))) { ex[k] = v; changed = true; } });
+    const allDays = [...new Set([...days, ...(Array.isArray(meta.days) ? meta.days : [])])].sort();
+    if (allDays.length !== days.length) changed = true;
+    store.set('stackup-ac-exam', ex); store.set('stackup-ac-days', allDays.slice(-400));
+    // базові уроки й ідеї «Маркетинг 0 $»: бере новіший список (щоб і зняті позначки не верталися)
+    const mt = store.get('stackup-ac-mt', 0);
+    if ((+meta.mt || 0) > mt) { if (meta.learn && typeof meta.learn === 'object') store.set('stackup-learn-done', meta.learn); if (meta.growth && typeof meta.growth === 'object') store.set('stackup-growth-done', meta.growth); store.set('stackup-ac-mt', +meta.mt); changed = true; }
+    else if (mt > (+meta.mt || 0)) sync.queue.add('_meta');
+    if (allDays.length !== (meta.days || []).length || Object.keys(ex).length !== Object.keys(meta.exam || {}).length) sync.queue.add('_meta');
+    sync.state = 'ok';
+    if (sync.queue.size) flush();
+    return changed;
+  })();
+  return sync.pulled;
+}
+function badge() { const b = $('#acSync'); if (b) b.outerHTML = syncBadge(); }
+function syncBadge() {
+  const m = { ok: ['ok', 'ЗБЕРЕЖЕНО НА ВСІХ ПРИСТРОЯХ'], retry: ['wait', 'НЕМАЄ ЗВʼЯЗКУ · ЗБЕРЕЖУ ПІЗНІШЕ'], off: ['off', 'ЛИШЕ НА ЦЬОМУ ПРИСТРОЇ · ОНОВИ CODE.GS'], local: ['wait', 'СИНХРОНІЗУЮ…'] }[sync.state] || ['', ''];
+  return api ? `<span id="acSync" class="mono ac-sync ${m[0]}" title="Прогрес Академії">${m[1]}</span>` : '<span id="acSync" hidden></span>';
+}
+// домашку перевірено (є відгук викладача) — урок точно пройдено
+function fromFeedback(items) {
+  const P = prog(); let changed = false;
+  (items || []).forEach(x => { const id = x && x.lesson; if (!validId(id)) return; const p = P[id] || {}; if (!p.done || !p.hw) { P[id] = mergeP(p, { done: (x.date ? x.date + 'T12:00:00.000Z' : new Date().toISOString()), hw: true, prep: true, slides: true }); sync.queue.add(id); changed = true; } });
+  if (changed) { store.set('stackup-ac-progress', P); dirty(''); flush(); }
+  return changed;
+}
+// урок вважається пройденим, коли на всі завдання домашки є відповіді
+function autoDone(l) {
+  if (!l || isDone(l.id)) return;
+  const T = (l.homework && l.homework.tasks) || [], a = store.get('stackup-ac-hw-' + l.id, {});
+  if (T.length && T.every((_, i) => String(a[i] || '').trim().length >= 3)) setProg(l.id, { hw: true, done: new Date().toISOString() });
+}
+/* час у уроці: рахуємо лише поки урок відкритий і вкладка на екрані */
+let tick = 0, tickAt = 0;
+function timeStart() { timeStop(); tickAt = Date.now(); tick = setInterval(timeSave, 30000); }
+function timeSave() {
+  if (!open || !tickAt) return;
+  const now = Date.now(), add = Math.min(120, (now - tickAt) / 1000); tickAt = now;
+  if (document.hidden || add <= 0) return;
+  const p = prog()[open.id] || {}; setProg(open.id, { sec: Math.round((+p.sec || 0) + add) }); studied();
+}
+function timeStop() { if (tick) { timeSave(); clearInterval(tick); } tick = 0; tickAt = 0; }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (open) timeSave(); flush(); return; }
+  if (open) tickAt = Date.now();
+  if (api) pull().then(ch => { if (ch && host && !open && !exam) render(); }); // повернулась з іншого пристрою — підтягуємо свіже
+});
+window.addEventListener('pagehide', () => { if (open) timeSave(); flush(); });
 const track = id => ((cur && cur.tracks) || []).find(t => t.id === id) || { name: '', tone: 'stone' };
 const tone = id => TONE[track(id).tone] || TONE.stone;
 const fmtDay = d => { const x = new Date(d + 'T12:00:00'); return isNaN(x) ? '' : x.toLocaleDateString('uk-UA', { day: 'numeric', month: 'short' }); };
 
 async function get(u) { const r = await fetch(BASE + u + '?t=' + Date.now(), { cache: 'no-store', credentials: 'omit' }); if (!r.ok) throw new Error('http ' + r.status); return r.json(); }
 function load() {
-  if (!loading) loading = Promise.all([get('curriculum.json').catch(() => null), get('index.json').catch(() => null)]).then(([c, i]) => {
+  if (!loading) loading = Promise.all([get('curriculum.json').catch(() => null), get('index.json').catch(() => null), get('feedback/index.json').catch(() => null)]).then(([c, i, f]) => {
     cur = c; index = i && Array.isArray(i.lessons) ? { ...i, lessons: i.lessons.filter(l => validId(l.id)).sort((a, b) => a.n - b.n) } : { lessons: [] };
+    fbIndex = (f && Array.isArray(f.items)) ? f.items : [];
+    fromFeedback(fbIndex);
   });
   return loading;
 }
@@ -42,31 +164,62 @@ async function lesson(id) {
 /* ---------- сторінка ---------- */
 function mount(el, c) {
   host = el; ctx = c || {};
+  if (ctx.call && !ctx.demo) api = ctx.call;
   el.innerHTML = '<p class="empty big">Завантажую Академію…</p>';
   load().then(render);
+  if (api) pull().then(ch => { if (ch || sync.state !== 'local') render(); });
 }
 function render() {
-  if (!host || !host.isConnected) return;
+  if (!host || !host.isConnected || !index) return;
   const L = index.lessons, P = prog(), done = L.filter(l => (P[l.id] || {}).done).length, total = cur ? cur.plan.length : L.length;
   const next = L.find(l => !(P[l.id] || {}).done) || L[L.length - 1];
-  const mins = L.filter(l => (P[l.id] || {}).done).reduce((s, l) => s + (+l.minutes || 0), 0);
-  const tabs = [['lessons', 'Уроки'], ['program', 'Програма'], ['glossary', 'Словник']].map(([k, l]) => `<button type="button" data-acview="${k}" aria-pressed="${view === k}">${l}</button>`).join('');
+  // хвилини: пройдений урок — щонайменше його тривалість, непройдений — скільки реально провела в ньому
+  const mins = Math.round(L.reduce((s, l) => { const p = P[l.id] || {}, real = (+p.sec || 0) / 60; return s + (p.done ? Math.max(+l.minutes || 0, real) : real); }, 0));
+  const tabs = [['lessons', 'Уроки'], ['homework', 'Домашки'], ['program', 'Програма'], ['glossary', 'Словник']].map(([k, l]) => `<button type="button" data-acview="${k}" aria-pressed="${view === k}">${l}</button>`).join('');
   let body = '';
   if (!cur && !L.length) body = '<p class="empty big">Перший урок Академії зʼявиться тут найближчим часом.</p>';
   else if (view === 'program') body = renderProgram();
   else if (view === 'glossary') { body = '<div id="acGloss"><p class="empty">Збираю словник…</p></div>'; }
+  else if (view === 'homework') { body = '<div id="acHw"><p class="empty">Збираю домашки…</p></div>'; }
   else body = (next ? hero(next) : '') + `<div class="ac-grid">${L.map(card).join('')}</div>` + examsPanel();
-  host.innerHTML = `<section class="panel ac-head"><div class="panel-h"><h2>${esc((cur && cur.title) || 'Академія')}</h2><span class="mono">${done} / ${total} ПРОЙДЕНО</span></div>
+  host.innerHTML = `<section class="panel ac-head"><div class="panel-h"><h2>${esc((cur && cur.title) || 'Академія')}</h2><span class="mono">${done} / ${total} ПРОЙДЕНО</span></div>${syncBadge()}
     ${cur && cur.intro ? `<p class="lib-note">${text(cur.intro)}</p>` : ''}
     <div class="ac-stats"><div><b>${L.length}</b><span>уроків відкрито</span></div><div><b>${done}</b><span>пройдено</span></div><div><b>${streak()}</b><span>днів поспіль</span></div><div><b>${mins}</b><span>хвилин навчання</span></div></div>
     <div class="lr-bar"><i style="width:${total ? Math.round(done / total * 100) : 0}%"></i></div>
     <div class="ac-tabs" role="tablist">${tabs}</div></section>${body}`;
   if (view === 'glossary') glossary();
+  if (view === 'homework') homeworks();
 }
+/* ---------- усі домашки: завдання, мої відповіді, відгук викладача ---------- */
+const hwAnswers = id => { const a = store.get('stackup-ac-hw-' + id, {}); return Object.keys(a).filter(k => String(a[k] || '').trim()).length; };
+async function homeworks() {
+  const fbIds = new Set(fbIndex.map(x => x.lesson));
+  const L = index.lessons.filter(l => hwAll || hwAnswers(l.id) || fbIds.has(l.id) || isDone(l.id));
+  const [ls] = await Promise.all([Promise.all(L.map(l => lesson(l.id))), Promise.all(L.filter(l => fbIds.has(l.id) && !(l.id in feedback)).map(async l => { feedback[l.id] = await get('feedback/' + l.id + '.json').catch(() => null); }))]);
+  const box = $('#acHw'); if (!box) return;
+  const checked = L.filter(l => feedback[l.id]).length, answered = L.filter(l => hwAnswers(l.id) || (feedback[l.id] && feedback[l.id].answers)).length;
+  const rows = L.map((l, k) => {
+    const full = ls[k] || l, T = (full.homework && full.homework.tasks) || [], f = feedback[l.id];
+    let a = store.get('stackup-ac-hw-' + l.id, {});
+    if (!Object.values(a).some(v => String(v || '').trim()) && f && f.answers) a = f.answers;
+    const n = T.filter((_, i) => String(a[i] || '').trim()).length;
+    const st = f ? `<i class="pill mint">ПЕРЕВІРЕНО${f.grade ? ' · ' + esc(String(f.grade).toUpperCase()) : ''}</i>` : n && n >= T.length ? '<i class="pill lav">ЧЕКАЄ ПЕРЕВІРКИ</i>' : n ? `<i class="pill peach">${n} З ${T.length} ВІДПОВІДЕЙ</i>` : '<i class="pill line">НЕ РОЗПОЧАТО</i>';
+    return `<details class="panel ac-hwl" style="--tc:${tone(l.track)}"><summary><span class="mono">${esc(String(l.n).padStart(3, '0'))} · ${esc(track(l.track).name.toUpperCase())}${f && f.date ? ' · ' + esc(fmtDay(f.date).toUpperCase()) : ''}</span><b>${esc(l.title)}</b>${st}</summary>
+      ${T.map((t, i) => `<div class="ac-hwi"><span class="mono">ЗАВДАННЯ ${i + 1}</span><b>${esc(t.title)}</b><p class="ac-q-t">${text(t.text)}</p><div class="ac-ans${String(a[i] || '').trim() ? '' : ' none'}"><span class="mono">МОЯ ВІДПОВІДЬ</span><p>${String(a[i] || '').trim() ? text(a[i]) : 'Ще немає відповіді.'}</p></div></div>`).join('')}
+      ${fbBlock(f)}
+      <div class="ac-next"><button type="button" class="button ${n < T.length ? 'primary' : 'ghost'} sm" data-achwopen="${esc(l.id)}"><b>${n < T.length ? 'Відповісти' : 'Відкрити домашку'}</b><span>→</span></button></div></details>`;
+  }).join('');
+  box.innerHTML = `<section class="panel"><div class="panel-h"><h2>Домашки</h2><span class="mono">${answered} З ВІДПОВІДЯМИ · ${checked} ПЕРЕВІРЕНО</span></div>
+    <p class="lib-note">Усі домашні завдання з твоїми відповідями і відгуками викладача. Натисни на урок, щоб розгорнути.</p>
+    <div class="ac-tabs"><button type="button" data-achwall="0" aria-pressed="${!hwAll}">Мої</button><button type="button" data-achwall="1" aria-pressed="${hwAll}">Усі уроки</button></div></section>
+    ${rows || '<p class="empty big">Ще немає домашок з відповідями. Пройди урок — і його домашка зʼявиться тут.</p>'}`;
+}
+// дні поспіль: будь-який день, коли вчилася (відкривала урок) або пройшла урок
 function streak() {
-  const days = new Set(Object.values(prog()).filter(p => p.done).map(p => String(p.done).slice(0, 10)));
+  const days = new Set(store.get('stackup-ac-days', []));
+  Object.values(prog()).forEach(p => { if (p.done) { const d = new Date(p.done); if (!isNaN(d)) days.add(dayKey(d)); } });
   let n = 0, d = new Date();
-  const key = x => x.toISOString().slice(0, 10);
+  const key = x => dayKey(x);
   if (!days.has(key(d))) d = new Date(d.getTime() - DAY);
   while (days.has(key(d))) { n++; d = new Date(d.getTime() - DAY); }
   return n;
@@ -110,7 +263,8 @@ function dict(words) {
 async function openLesson(id, startStep) {
   const l = await lesson(id); if (!l) { ctx.toast && ctx.toast('<span class="mono">АКАДЕМІЯ</span> <b>Урок не знайдено.</b>'); return; }
   if (!(id in feedback)) feedback[id] = await get('feedback/' + id + '.json').catch(() => null);
-  open = l; sl = 0; revealed = {}; exam = null;
+  open = l; sl = 0; revealed = {}; exam = null; studied(); timeStart();
+  if (feedback[id]) fromFeedback([{ lesson: id, date: feedback[id].date }]);
   const fbk = feedback[id], saved = store.get('stackup-ac-hw-' + id, {});
   if (fbk && fbk.answers && typeof fbk.answers === 'object' && !Object.values(saved).some(v => String(v || '').trim())) store.set('stackup-ac-hw-' + id, Object.assign({}, fbk.answers));
   const p = prog()[id] || {};
@@ -122,7 +276,7 @@ async function openLesson(id, startStep) {
   drawLesson();
   if (startStep === 'hw') setTimeout(() => { const f = box.querySelector('.ac-fb'); if (f) f.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 250);
 }
-function closeLesson() { stopRec(); const b = $('#acBox'); if (b) { b.hidden = true; b.innerHTML = ''; } open = null; exam = null; document.documentElement.classList.remove('noscroll'); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); render(); }
+function closeLesson() { stopRec(); timeStop(); autoDone(open); flush(); const b = $('#acBox'); if (b) { b.hidden = true; b.innerHTML = ''; } open = null; exam = null; document.documentElement.classList.remove('noscroll'); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); render(); }
 function drawLesson() {
   const l = open, box = $('#acBox'); if (!l || !box) return;
   const p = prog()[l.id] || {};
@@ -192,31 +346,42 @@ function homework(l, p) {
     <div class="ac-next"><button type="button" class="button ghost sm" data-accopy><b>Скопіювати відповіді для Claude</b><span>⧉</span></button>${ctx.saveTask ? '<button type="button" class="button ghost sm" data-actask><b>Домашку в задачі</b><span>＋</span></button>' : ''}<button type="button" class="button primary sm" data-acdone><b>${p.done ? 'Пройдено ✓' : 'Урок пройдено'}</b><span>✓</span></button></div>
     ${(l.sources || []).length ? `<p class="mono v-hint">ДЖЕРЕЛА: ${l.sources.map(s => { const u = safeUrl(s.url); return u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a>` : esc(s.title); }).join(' · ')}</p>` : ''}</section>`;
 }
-// поле відповіді: текст або голос (розпізнавання мовлення браузера, українська)
-function field(id, attr, val) {
-  return `<div class="ac-field${rec && rec.target === id ? ' rec' : ''}"><textarea id="${id}" ${attr} rows="4" placeholder="Напиши або надиктуй відповідь (зберігається автоматично)">${esc(val || '')}</textarea><button type="button" class="ac-mic${rec && rec.target === id ? ' rec' : ''}" data-acmic="${id}" title="Відповісти голосом"><i></i><span>${rec && rec.target === id ? 'Готово' : 'Голосом'}</span></button></div>`;
-}
 function fbBlock(f) {
   if (!f) return '';
   return `<div class="ac-fb"><span class="mono">ВІДГУК ВИКЛАДАЧА${f.grade ? ' · ' + esc(String(f.grade).toUpperCase()) : ''}${f.date ? ' · ' + esc(fmtDay(f.date).toUpperCase()) : ''}</span>${(f.items || []).map(x => `<div><b>${esc(x.title)}</b><p>${text(x.text)}</p></div>`).join('')}${f.next ? `<p class="tr-use"><span class="mono">НАСТУПНИЙ КРОК</span>${text(f.next)}</p>` : ''}</div>`;
 }
 
 /* ---------- голос ----------
-   Розпізнавання мовлення браузера (українська). Поки говориш:
-   · під полем горить панель запису: таймер і жива лінія голосу;
-   · слова з’являються одразу (сірим — те, що ще уточнюється, звичайним — уже розпізнане);
-   · якщо браузер сам обірвав розпізнавання (пауза, хвилина тиші), запис тихо продовжується, доки не натиснеш «Готово».
-   Текст збирається з усіх результатів заново на кожну подію — так не губляться й не дублюються слова (Safari, Android). */
+   Три способи, від найнадійнішого:
+   1) ЗАПИС + РОЗШИФРОВКА НА СЕРВЕРІ (Apps Script → Gemini, якщо в Script properties є GEMINI_KEY).
+      Один дозвіл на мікрофон, жодних перезапусків — однаково працює на iPhone (і в застосунку з головного екрана), Android, компʼютері.
+   2) Розпізнавання браузера (Chrome, Edge, Safari) — слова наживо. На iPhone без автоперезапусків
+      (саме вони вішали сторінку: Safari щоразу заново вмикав мікрофон).
+   3) Застосунок з головного екрана iPhone без сервера: Apple там вимикає розпізнавання для сайтів,
+      тож відкриваємо клавіатуру й підказуємо натиснути 🎙 — диктування iPhone працює українською.
+   Під полем — панель запису: таймер, жива лінія голосу, текст. Запис обмежено 5 хвилинами. */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-let rec = null;
+const STANDALONE = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const CAN_REC = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+const MAX_SEC = 300;
+let rec = null, voiceSrv = null;
+function voiceServer() { // чи вміє сервер розшифровувати (раз за сесію)
+  if (!api || !CAN_REC) return Promise.resolve(false);
+  if (!voiceSrv) voiceSrv = api({ action: 'voice' }).then(j => !!(j && j.server)).catch(() => false);
+  return voiceSrv;
+}
+function field(id, attr, val) {
+  const on = rec && rec.target === id;
+  return `<div class="ac-field${on ? ' rec' : ''}"><textarea id="${id}" ${attr} rows="4" placeholder="Напиши або надиктуй відповідь (зберігається автоматично)">${esc(val || '')}</textarea><button type="button" class="ac-mic${on ? ' rec' : ''}" data-acmic="${id}" title="Відповісти голосом"><i></i><span>${on ? 'Готово' : 'Голосом'}</span></button></div>`;
+}
 function micState() {
-  document.querySelectorAll('[data-acmic]').forEach(b => { const on = rec && rec.target === b.dataset.acmic; b.classList.toggle('rec', !!on); b.querySelector('span').textContent = on ? 'Готово' : 'Голосом'; b.title = on ? 'Завершити запис' : 'Відповісти голосом'; });
-  document.querySelectorAll('.ac-field').forEach(f => { const ta = f.querySelector('textarea'); const on = !!(rec && ta && rec.target === ta.id); f.classList.toggle('rec', on); if (!on) { const p = f.nextElementSibling; if (p && p.classList.contains('ac-live')) p.remove(); } });
+  document.querySelectorAll('[data-acmic]').forEach(b => { const on = rec && rec.target === b.dataset.acmic; b.classList.toggle('rec', !!on); b.classList.toggle('wait', !!(on && rec.busy)); b.querySelector('span').textContent = on ? (rec.busy ? 'Розшифровую…' : 'Готово') : 'Голосом'; b.title = on ? 'Завершити запис' : 'Відповісти голосом'; });
+  document.querySelectorAll('.ac-field').forEach(f => { const ta = f.querySelector('textarea'); const on = !!(rec && ta && rec.target === ta.id); f.classList.toggle('rec', on); if (!on) { const p = f.nextElementSibling; if (p && p.classList.contains('ac-live') && !p.classList.contains('keep')) p.remove(); } });
   if (rec) livePanel();
 }
-function livePanel() {
-  const ta = document.getElementById(rec.target); if (!ta) return null;
+function livePanel(id) {
+  const ta = document.getElementById(id || (rec && rec.target)); if (!ta) return null;
   const f = ta.closest('.ac-field'); let p = f.nextElementSibling; if (p && !p.classList.contains('ac-live')) p = null;
   if (!p) {
     p = document.createElement('div'); p.className = 'ac-live'; p.setAttribute('aria-live', 'polite');
@@ -227,15 +392,18 @@ function livePanel() {
 }
 function liveText(fin, interim) {
   const p = rec && livePanel(); if (!p) return;
-  const tail = (fin + ' ' + interim).trim(), t = p.querySelector('.ac-live-t');
-  if (!tail) return;
-  // показуємо останні ~220 символів сказаного: тверде — звичайним, ще не остаточне — сірим
+  const t = p.querySelector('.ac-live-t'); if (!(fin + interim).trim()) return;
   const cut = Math.max(0, fin.length - Math.max(0, 220 - interim.length));
   t.innerHTML = (cut ? '…' : '') + esc(fin.slice(cut)) + (interim ? ' <i>' + esc(interim) + '</i>' : '');
 }
-function liveStatus(txt) { const p = rec && livePanel(); if (p) p.querySelector('.ac-live-st').textContent = txt; }
-
-// збирає текст із усіх результатів сесії; ловить дубль Android («привіт» → «привіт як справи» як окремий підсумок)
+function liveStatus(txt, html) { const p = rec && livePanel(); if (!p) return; p.querySelector('.ac-live-st').textContent = txt; if (html != null) p.querySelector('.ac-live-t').innerHTML = html; }
+// підказка під полем, коли голос через клавіатуру (або помилка)
+function hint(id, html) {
+  const ta = document.getElementById(id); if (!ta) return;
+  const f = ta.closest('.ac-field'); let p = f.nextElementSibling; if (p && p.classList.contains('ac-live')) p.remove();
+  p = document.createElement('div'); p.className = 'ac-live keep ac-hint'; p.innerHTML = '<p class="ac-live-t">' + html + '</p>'; f.after(p);
+  setTimeout(() => p.remove(), 14000);
+}
 function collect(results) {
   const fins = []; let interim = '';
   for (let i = 0; i < results.length; i++) {
@@ -250,106 +418,153 @@ function writeField(id, text) {
   el.value = text; el.dispatchEvent(new Event('input', { bubbles: true }));
   el.style.height = ''; if (el.scrollHeight > el.clientHeight) el.style.height = Math.min(el.scrollHeight + 2, 460) + 'px';
 }
-
-/* жива лінія голосу: справжній рівень з мікрофона; на iPhone — від подій розпізнавання
-   (Safari не дає одночасно слухати мікрофон і розпізнавати, тож лінію не чіпаємо мікрофоном) */
-async function waveStart(s) {
-  s.level = 0; s.pulse = 0;
-  if (!IOS && navigator.mediaDevices && navigator.mediaDevices.getUserMedia && (window.AudioContext || window.webkitAudioContext)) {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-      if (rec !== s) { stream.getTracks().forEach(t => t.stop()); return; }
-      const ac = new (window.AudioContext || window.webkitAudioContext)(), an = ac.createAnalyser();
-      an.fftSize = 1024; ac.createMediaStreamSource(stream).connect(an);
-      s.audio = { stream, ac, an, buf: new Uint8Array(an.fftSize) };
-    } catch (e) { /* без доступу — лінія від подій розпізнавання */ }
-  }
-  const t0 = Date.now();
-  const draw = () => {
+// жива лінія: справжній рівень, якщо мікрофон уже відкритий (запис), інакше — від подій розпізнавання
+function waveStart(s) {
+  s.level = 0; s.pulse = 0; s.t0 = Date.now();
+  const cv0 = (livePanel() || document).querySelector('.ac-wave'), color = cv0 ? getComputedStyle(cv0).color || '#ff8a7a' : '#ff8a7a';
+  let last = 0;
+  const draw = now => {
     if (rec !== s) return;
-    const p = livePanel(); const cv = p && p.querySelector('.ac-wave');
-    if (cv) {
-      const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
-      if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-      const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-      let pts = [];
-      if (s.audio) {
-        s.audio.an.getByteTimeDomainData(s.audio.buf);
-        const b = s.audio.buf, step = b.length / 96; let peak = 0;
-        for (let i = 0; i < 96; i++) { const v = (b[Math.floor(i * step)] - 128) / 128; peak = Math.max(peak, Math.abs(v)); pts.push(v); }
-        s.level = s.level * .7 + Math.min(1, peak * 3) * .3;
-        pts = pts.map(v => v * 2.6);
-      } else {
-        s.pulse *= .93; s.level = s.level * .85 + s.pulse * .15;
-        const tt = Date.now() / 160, a = .08 + s.level * .9;
-        for (let i = 0; i < 96; i++) { const x = i / 95; pts.push(Math.sin(x * 14 + tt) * Math.sin(x * Math.PI) * a * (0.6 + 0.4 * Math.sin(x * 37 - tt * 1.7))); }
-      }
-      g.lineWidth = 2; g.lineJoin = g.lineCap = 'round';
-      g.strokeStyle = getComputedStyle(cv).color || '#ff8a7a';
-      g.beginPath(); pts.forEach((v, i) => { const x = i / (pts.length - 1) * w, y = h / 2 + Math.max(-1, Math.min(1, v)) * (h / 2 - 2); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
-      const tm = p.querySelector('.ac-time'), sec = Math.floor((Date.now() - t0) / 1000); tm.textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
-      p.style.setProperty('--lvl', s.level.toFixed(2));
-    }
     s.raf = requestAnimationFrame(draw);
+    if (now - last < 33) return; last = now; // ~30 кадрів/с вистачає, і телефон не гріється
+    const p = livePanel(); const cv = p && p.querySelector('.ac-wave'); if (!cv) return;
+    const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (!w || !h) return;
+    if (cv.width !== Math.round(w * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    let pts = [];
+    if (s.an) {
+      s.an.getByteTimeDomainData(s.buf);
+      const b = s.buf, st = b.length / 96; let peak = 0;
+      for (let i = 0; i < 96; i++) { const v = (b[Math.floor(i * st)] - 128) / 128; peak = Math.max(peak, Math.abs(v)); pts.push(v * 2.6); }
+      s.level = s.level * .7 + Math.min(1, peak * 3) * .3;
+    } else {
+      s.pulse *= .93; s.level = s.level * .85 + s.pulse * .15;
+      const tt = now / 160, a = .08 + s.level * .9;
+      for (let i = 0; i < 96; i++) { const x = i / 95; pts.push(Math.sin(x * 14 + tt) * Math.sin(x * Math.PI) * a * (0.6 + 0.4 * Math.sin(x * 37 - tt * 1.7))); }
+    }
+    g.lineWidth = 2; g.lineJoin = g.lineCap = 'round'; g.strokeStyle = color;
+    g.beginPath(); pts.forEach((v, i) => { const x = i / (pts.length - 1) * w, y = h / 2 + Math.max(-1, Math.min(1, v)) * (h / 2 - 2); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke();
+    const sec = Math.floor((Date.now() - s.t0) / 1000); p.querySelector('.ac-time').textContent = Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
+    p.style.setProperty('--lvl', s.level.toFixed(2));
+    if (sec >= MAX_SEC && !s.stopping) { ctx.toast && ctx.toast('<span class="mono">ГОЛОС</span> <b>Максимум 5 хвилин — запис завершено.</b>'); stopRec(); }
   };
   s.raf = requestAnimationFrame(draw);
 }
-function waveStop(s) {
-  cancelAnimationFrame(s.raf);
-  if (s.audio) { try { s.audio.stream.getTracks().forEach(t => t.stop()); s.audio.ac.close(); } catch (e) {} s.audio = null; }
+function release(s) {
+  cancelAnimationFrame(s.raf); clearTimeout(s.guard);
+  if (s.stream) { try { s.stream.getTracks().forEach(t => t.stop()); } catch (e) {} s.stream = null; }
+  if (s.ac) { try { s.ac.close(); } catch (e) {} s.ac = null; s.an = null; }
 }
-
 function stopRec() {
-  const s = rec; if (!s) return;
-  s.stopping = true; liveStatus('ЗБЕРІГАЮ…');
+  const s = rec; if (!s || s.stopping) return;
+  s.stopping = true; liveStatus(s.mode === 'server' ? 'РОЗШИФРОВУЮ…' : 'ЗБЕРІГАЮ…');
+  if (s.mode === 'server') { try { s.mr.state !== 'inactive' ? s.mr.stop() : finish(s); } catch (e) { finish(s); } return; }
   try { s.r.stop(); } catch (e) { finish(s); }
-  setTimeout(() => { if (rec === s) finish(s); }, 1500); // Safari інколи не надсилає onend
+  s.guard = setTimeout(() => { if (rec === s) { try { s.r.abort(); } catch (e) {} finish(s); } }, 1500); // Safari інколи не надсилає onend
 }
 function finish(s, msg) {
   if (rec !== s) return;
-  writeField(s.target, (s.base + ' ' + s.done + ' ' + s.cur).replace(/\s+/g, ' ').trim());
-  waveStop(s); rec = null; micState();
-  if (msg) ctx.toast && ctx.toast('<span class="mono">ГОЛОС</span> <b>' + msg + '</b>');
+  if (s.mode === 'speech') writeField(s.target, (s.base + ' ' + s.done + ' ' + s.cur).replace(/\s+/g, ' ').trim());
+  release(s); rec = null; micState();
+  if (msg) hint(s.target, esc(msg));
 }
 const VOICE_ERR = {
   'not-allowed': 'Дозволь доступ до мікрофона для цього сайту в налаштуваннях браузера.',
-  'service-not-allowed': IOS ? 'Увімкни диктування: Параметри → Загальні → Клавіатура → «Увімкнути диктування», і дозволь мікрофон для Safari.' : 'Браузер заборонив розпізнавання мовлення. Відкрий кабінет у Chrome або Safari.',
+  'service-not-allowed': IOS ? 'iPhone не дає сайту розпізнавати мовлення. Натисни 🎙 на клавіатурі — диктування iPhone працює українською.' : 'Браузер заборонив розпізнавання мовлення. Відкрий кабінет у Chrome або Safari.',
   'audio-capture': 'Не бачу мікрофона. Перевір, що він підключений і не зайнятий іншою програмою.',
   'network': 'Розпізнаванню потрібен інтернет. Перевір зв’язок і спробуй ще раз.',
   'language-not-supported': 'Цей браузер не розпізнає українську. Спробуй Chrome або Safari.'
 };
-function startRec(id) {
+function keyboardVoice(id) {
   const ta = document.getElementById(id); if (!ta) return;
-  if (!SR) { ctx.toast && ctx.toast('<span class="mono">ГОЛОС</span> <b>Цей браузер не розпізнає мовлення. Натисни мікрофон на клавіатурі телефона або відкрий у Chrome чи Safari.</b>'); return; }
-  if (rec) { const prev = rec; stopRec(); finish(prev); }
-  const s = { target: id, base: ta.value.trim(), done: '', cur: '', restarts: 0, stopping: false };
-  rec = s;
+  ta.focus(); try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) {}
+  hint(id, '<b>Натисни 🎙 на клавіатурі</b> (знизу, біля пробілу) і говори — текст одразу зʼявиться в полі. Якщо мікрофона немає: Параметри → Загальні → Клавіатура → «Увімкнути диктування».');
+}
+async function startRec(id) {
+  const ta = document.getElementById(id); if (!ta) return;
+  if (rec) { const prev = rec; stopRec(); if (rec === prev) finish(prev); }
+  const s = { target: id, base: ta.value.trim(), done: '', cur: '', restarts: 0, stopping: false, mode: '', lesson: open && open.id, t0: Date.now() };
+  rec = s; micState(); liveStatus('ВМИКАЮ МІКРОФОН…');
+  const server = await voiceServer();
+  if (rec !== s) return;
+  if (server) return recordServer(s);
+  if (SR && !(IOS && STANDALONE)) return listen(s);
+  rec = null; micState();
+  keyboardVoice(id);
+}
+// 1) запис цілим шматком → сервер розшифровує
+async function recordServer(s) {
+  s.mode = 'server';
+  try { s.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch (e) { const id = s.target; release(s); rec = null; micState(); if (e && e.name === 'NotAllowedError') hint(id, esc(VOICE_ERR['not-allowed'])); else keyboardVoice(id); return; }
+  if (rec !== s) { release(s); return; }
+  const type = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm', 'audio/aac'].find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
+  try { s.mr = new MediaRecorder(s.stream, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined); } catch (e) { s.mr = new MediaRecorder(s.stream); }
+  const chunks = [];
+  s.mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  s.mr.onstop = async () => {
+    const blob = new Blob(chunks, { type: s.mr.mimeType || type || 'audio/mp4' }), long = Date.now() - s.t0;
+    cancelAnimationFrame(s.raf); if (s.stream) { s.stream.getTracks().forEach(t => t.stop()); s.stream = null; }
+    if (long < 800 || !blob.size) return finish(s, 'Не почула слів. Натисни «Голосом» і говори трохи довше.');
+    s.busy = true; micState(); liveStatus('РОЗШИФРОВУЮ…', '<em>Секунду — перетворюю голос на текст…</em>');
+    try {
+      const audio = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(blob); });
+      const q = (open && open.homework && (open.homework.tasks || [])[+String(s.target).replace(/\D/g, '')] || {}).title || '';
+      const j = await api({ action: 'transcribe', audio, mime: blob.type, lang: 'ua', question: q });
+      const txt = String((j && j.text) || '').trim();
+      if (!txt) return finish(s, 'Не почула слів. Спробуй ще раз ближче до мікрофона.');
+      const full = (s.base + ' ' + txt).trim();
+      if (document.getElementById(s.target)) writeField(s.target, full);
+      else if (s.lesson && /^achw-\d+$/.test(s.target)) { const a = store.get('stackup-ac-hw-' + s.lesson, {}); a[s.target.slice(5)] = full; store.set('stackup-ac-hw-' + s.lesson, a); touch(s.lesson); } // урок уже закрили — все одно зберігаємо
+      finish(s);
+    } catch (e) { finish(s, 'Не вдалося розшифрувати (' + (e.message || 'помилка') + '). Спробуй ще раз або натисни 🎙 на клавіатурі.'); }
+  };
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    s.ac = new AC(); s.an = s.ac.createAnalyser(); s.an.fftSize = 1024; s.buf = new Uint8Array(s.an.fftSize);
+    s.ac.createMediaStreamSource(s.stream).connect(s.an);
+  } catch (e) { s.ac = null; s.an = null; }
+  s.mr.start(1000);
+  micState(); liveStatus('ЗАПИСУЮ', '<em>Говори спокійно, скільки треба. Натисни «Готово» — і текст зʼявиться в полі.</em>'); waveStart(s);
+}
+// 2) розпізнавання браузера
+function listen(s) {
+  s.mode = 'speech';
   const session = () => {
-    const r = new SR(); r.lang = 'uk-UA'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 1;
-    s.r = r;
+    const r = new SR(); r.lang = 'uk-UA'; r.continuous = !IOS; r.interimResults = true; r.maxAlternatives = 1;
+    s.r = r; s.began = Date.now();
+    let pending = 0;
     r.onresult = e => {
       if (rec !== s || s.r !== r) return;
       const { fin, interim } = collect(e.results);
-      s.cur = (fin + ' ' + interim).trim(); s.pulse = 1; s.restarts = 0;
-      const said = (s.done + ' ' + fin).trim();
-      writeField(id, (s.base + ' ' + said + ' ' + interim).replace(/\s+/g, ' ').trim());
-      liveText(said, interim); liveStatus('СЛУХАЮ');
+      s.cur = (fin + ' ' + interim).trim(); s.pulse = 1; s.heard = true;
+      if (pending) return; // оновлюємо поле не частіше за кадр — інакше довгий текст гальмує телефон
+      pending = requestAnimationFrame(() => {
+        pending = 0; if (rec !== s) return;
+        const { fin: f2, interim: i2 } = collect(e.results), said = (s.done + ' ' + f2).trim();
+        writeField(s.target, (s.base + ' ' + said + ' ' + i2).replace(/\s+/g, ' ').trim());
+        liveText(said, i2); liveStatus('СЛУХАЮ');
+      });
     };
     r.onspeechstart = () => { s.pulse = 1; };
     r.onsoundstart = () => { s.pulse = Math.max(s.pulse, .5); };
-    r.onerror = e => { if (rec !== s) return; if (VOICE_ERR[e.error]) { s.fatal = VOICE_ERR[e.error]; } };
+    r.onerror = e => { if (rec !== s) return; if (VOICE_ERR[e.error]) s.fatal = VOICE_ERR[e.error]; };
     r.onend = () => {
       if (rec !== s || s.r !== r) return;
-      s.done = (s.done + ' ' + s.cur).trim(); s.cur = ''; // усе сказане (і остаточне, і ще сіре) лишається в тексті
-      if (s.fatal) return finish(s, s.fatal);
-      if (s.stopping || ++s.restarts > 8) return finish(s);
+      s.done = (s.done + ' ' + s.cur).trim(); s.cur = '';
+      if (s.fatal) { const id = s.target, m = s.fatal, ios = IOS && /iPhone/.test(m); finish(s); if (ios) keyboardVoice(id); else hint(id, esc(m)); return; }
+      // iPhone: без перезапусків (вони й вішали сторінку). Компʼютер: продовжуємо після паузи, але не по колу
+      const quick = Date.now() - s.began < 1500;
+      s.restarts = quick ? s.restarts + 1 : 0;
+      if (s.stopping || IOS || s.restarts > 3 || Date.now() - s.t0 > MAX_SEC * 1000) return finish(s, IOS && !s.stopping ? 'Пауза — запис зупинився. Натисни «Голосом», щоб додати ще.' : '');
       liveStatus('СЛУХАЮ ДАЛІ');
-      setTimeout(() => { if (rec === s && !s.stopping) { try { session(); } catch (err) { finish(s); } } }, 120);
+      setTimeout(() => { if (rec === s && !s.stopping) { try { session(); } catch (err) { finish(s); } } }, 250 * (s.restarts + 1));
     };
     r.start();
   };
-  try { session(); } catch (e) { rec = null; ctx.toast && ctx.toast('<span class="mono">ГОЛОС</span> <b>Не вдалося увімкнути мікрофон. Спробуй ще раз.</b>'); return; }
-  micState(); waveStart(s);
+  try { session(); } catch (e) { const id = s.target; rec = null; micState(); keyboardVoice(id); return; }
+  micState(); liveStatus('СЛУХАЮ'); waveStart(s);
 }
 
 /* ---------- міні-екзамени по напрямах ---------- */
@@ -396,7 +611,7 @@ function drawExam() {
 function examAnswer(i, j) {
   exam.ans[i] = j;
   const Q = exam.qs;
-  if (Q.every((_, k) => exam.ans[k] != null)) { const p = Math.round(Q.filter((q, k) => exam.ans[k] === q.answer).length / Q.length * 100); const b = examBest(); const o = b[exam.track] || {}; b[exam.track] = { best: Math.max(o.best || 0, p), last: p, date: new Date().toISOString() }; store.set('stackup-ac-exam', b); }
+  if (Q.every((_, k) => exam.ans[k] != null)) { const p = Math.round(Q.filter((q, k) => exam.ans[k] === q.answer).length / Q.length * 100); const b = examBest(); const o = b[exam.track] || {}; b[exam.track] = { best: Math.max(o.best || 0, p), last: p, date: new Date().toISOString() }; store.set('stackup-ac-exam', b); studied(); dirty('_meta'); }
   const y = $('#acBox').scrollTop; drawExam(); $('#acBox').scrollTop = y;
 }
 
@@ -411,6 +626,8 @@ document.addEventListener('click', e => {
   const t = e.target;
   const v = t.closest('[data-acview]'); if (v) { view = v.dataset.acview; store.set('stackup-ac-view', view); render(); return; }
   const ol = t.closest('[data-aclesson]'); if (ol) { openLesson(ol.dataset.aclesson); return; }
+  const ho = t.closest('[data-achwopen]'); if (ho) { openLesson(ho.dataset.achwopen, 'hw'); return; }
+  const ha = t.closest('[data-achwall]'); if (ha) { hwAll = ha.dataset.achwall === '1'; render(); return; }
   const ex = t.closest('[data-acexam]'); if (ex) { openExam(ex.dataset.acexam); return; }
   const mic = t.closest('[data-acmic]'); if (mic) { if (rec && rec.target === mic.dataset.acmic) stopRec(); else startRec(mic.dataset.acmic); return; }
   if (exam) {
@@ -427,15 +644,15 @@ document.addEventListener('click', e => {
   const dg = t.closest('[data-acgo]'); if (dg) { go(+dg.dataset.acgo); return; }
   const rv = t.closest('[data-acreveal]'); if (rv) { revealed[+rv.dataset.acreveal] = true; redrawSlides(); return; }
   if (t.closest('[data-acfs]')) { const s = $('#acStage'); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else if (s && s.requestFullscreen) s.requestFullscreen().catch(() => {}); return; }
-  const qa = t.closest('[data-acq]'); if (qa) { const [i, j] = qa.dataset.acq.split(':').map(Number); const a = store.get('stackup-ac-quiz-' + open.id, {}); a[i] = j; store.set('stackup-ac-quiz-' + open.id, a); const Q = open.quiz || []; if (Q.every((_, k) => a[k] != null)) setProg(open.id, { quiz: Q.filter((x, k) => a[k] === x.answer).length }); drawLesson(); return; }
-  if (t.closest('[data-acretry]')) { store.set('stackup-ac-quiz-' + open.id, {}); drawLesson(); return; }
+  const qa = t.closest('[data-acq]'); if (qa) { const [i, j] = qa.dataset.acq.split(':').map(Number); const a = store.get('stackup-ac-quiz-' + open.id, {}); a[i] = j; store.set('stackup-ac-quiz-' + open.id, a); touch(open.id); const Q = open.quiz || []; if (Q.every((_, k) => a[k] != null)) setProg(open.id, { quiz: Q.filter((x, k) => a[k] === x.answer).length }); drawLesson(); return; }
+  if (t.closest('[data-acretry]')) { store.set('stackup-ac-quiz-' + open.id, {}); touch(open.id); drawLesson(); return; }
   if (t.closest('[data-accopy]')) { copyHw(); return; }
   if (t.closest('[data-actask]')) { const l = open; ctx.saveTask({ title: ('Домашка: ' + l.title).slice(0, 200), priority: 'normal', status: 'open', due: new Date(Date.now() + DAY).toISOString().slice(0, 10), lead: '', note: 'Академія, урок ' + l.n + '. ' + (l.homework.tasks || []).map(x => x.title).join('; ') }).then(x => x && ctx.toast && ctx.toast('<span class="mono">ЗАДАЧІ</span> <b>Додано.</b>')); return; }
   if (t.closest('[data-acdone]')) { const p = prog()[open.id] || {}; setProg(open.id, { hw: true, done: p.done || new Date().toISOString() }); ctx.toast && ctx.toast('<span class="mono">АКАДЕМІЯ</span> <b>Урок пройдено. Завтра буде новий.</b>'); closeLesson(); return; }
 });
 document.addEventListener('input', e => {
   if (e.target.matches('[data-acexcase]') && exam) { store.set('stackup-ac-excase-' + exam.track, e.target.value); return; }
-  const h = e.target.closest('[data-achw]'); if (h && open) { const a = store.get('stackup-ac-hw-' + open.id, {}); a[h.dataset.achw] = h.value; store.set('stackup-ac-hw-' + open.id, a); return; }
+  const h = e.target.closest('[data-achw]'); if (h && open) { const a = store.get('stackup-ac-hw-' + open.id, {}); a[h.dataset.achw] = h.value; store.set('stackup-ac-hw-' + open.id, a); touch(open.id); return; }
   if (e.target.id === 'acQ') { q = e.target.value; const box = $('#acGloss'), d = $('#acDict'); if (box && d && box._words) d.innerHTML = dict(box._words); }
 });
 document.addEventListener('keydown', e => {
@@ -456,5 +673,7 @@ function redrawSlides() {
   const b = $('.ac-body'); if (b) b.innerHTML = slides(open);
 }
 
-window.StackupAcademy = { mount, open: openLesson };
+// інші позначки в адмінці (базові уроки, ідеї росту) — теж на сервер
+function metaChanged() { store.set('stackup-ac-mt', Date.now()); dirty('_meta'); }
+window.StackupAcademy = { mount, open: openLesson, pull, isDone, metaChanged };
 })();
