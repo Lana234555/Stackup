@@ -219,6 +219,10 @@ html.light .ac-mic.rec i::after{border-color:#1717147a}
 html.light .ac-live{background:color-mix(in srgb,#ff8a7a 10%,var(--card2,#f1f2f1))}
 html.light .ac-live-st{color:#c2200a}
 html.light .ac-wave{color:#c2200a}
+html.light .ac-sync.ok{color:#369658}
+html.light .ac-sync.wait{color:#ac7220}
+html.light .ac-sync.off{color:#c2200a}
+html.light .ac-hint{background:var(--card2,#f1f2f1)}
 /* push.css */
 html.light .nc-bell:hover{background:#17171407}
 html.light .nc-bell em{color:#141414}
@@ -248,6 +252,14 @@ html.light .hm-ag-h{color:#cf6a33}
 html.light .side-nav button[aria-pressed=true] .ico.svg-ico{color:#cf6a33}
 @media(min-width:861px){html.light .subnav button[aria-pressed=true] .ico.svg-ico{color:#cf6a33}html.light .app.rail .side-sec::before{color:#3d3e3b}html.light .app.rail .side-nav button{color:#6b6c66}html.light .app.rail .side-nav button:hover{background:#1717140c}html.light .app.rail .side-nav button[aria-pressed=true]{color:#cf6a33}html.light .app.rail .side-nav em.hot:not(:empty){box-shadow:0 0 0 2px #332e2424}html.light .app.rail .side-nav button::after{background:#f1f1f0;box-shadow:0 8px 20px #332e2424}}
 html.light .th-auto .th-sw i:last-child,html.light .th-dark .th-sw i{background:#f7f7f6}
+/* projects.css */
+html.light .pj-card:hover{box-shadow:0 14px 30px #332e2424}
+html.light .pj-next i{color:var(--pj,#cf6a33)}
+html.light .pj-m.has{background:#1717140e}
+html.light .pj-site{color:#cf6a33}
+html.light .pj-box-i{background:#1717140c;color:var(--pj,#cf6a33)}
+html.light .pj-mat .link:hover{color:#c2200a}
+html.light .pj-box-acts .link,html.light .pj-up{color:#cf6a33}
 /* ручні правки */
 html.light{color-scheme:light}
 html.light .adm{color-scheme:light;--paper:#f4f3ec;--ink:#1b1c18;--line:#e2e1d7;--muted:#6c6e63;--soft:#4f5148;--card:#ffffff;--card2:#f7f6f1;--col:#efeee6;--edge:#e3e2d8;--edge2:#cfcec3;--hair:#ebeae2;--dark:#151612;--stone:#e2e1d6}
