@@ -375,3 +375,14 @@ html{font-variant-emoji:text}
 /* у режимі вибору сповіщення не перекривають панель дій */
 body.selecting .toast{display:none!important}
 .bulkbar{z-index:95}
+/* картка заявки: налаштування і «Видалити заявку» в самому низу, сіре й спокійне */
+.d-manage{margin:10px 0 0;padding:18px 0 34px;border-top:1px solid var(--line)}
+.d-manage .d-label{margin-top:0}
+.dm-row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.dm-btn{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--edge);border-radius:30px;background:transparent;color:var(--soft);font-size:13px;transition:border-color .2s,color .2s}
+.dm-btn b{font-weight:400}
+.dm-btn span{color:var(--muted);font-size:13px}
+.dm-btn:hover{border-color:var(--edge2);color:var(--ink)}
+.dm-del{display:block;width:100%;padding:12px;border:1px solid var(--edge);border-radius:10px;background:transparent;color:var(--muted);font-size:13.5px;transition:color .2s,border-color .2s,background .2s}
+.dm-del:hover,.dm-del:focus-visible{color:#ff8a7a;border-color:#ff8a7a66;background:#ff8a7a0d}
+.dm-note{font-size:12px;color:var(--muted);margin:8px 0 0;line-height:1.45}

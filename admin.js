@@ -470,6 +470,16 @@ function renderBulk() {
     <button type="button" class="bk-del mono" data-bulk="delete"${dis}>ВИДАЛИТИ</button></span>
     <button type="button" class="icon-btn" data-bulk="close" aria-label="Завершити вибір">×</button>`;
 }
+// видалити одну заявку з її картки (той самий серверний bulk delete)
+async function deleteLead(id) {
+  const row = items.find(x => x.id === id); if (!row) return;
+  if (!confirm(`Видалити заявку «${row.company || row.name || id}» назавжди?\n\nВона зникне з CRM і таблиці, а папка з файлами піде в кошик Google Drive (там її можна відновити 30 днів).`)) return;
+  const backup = { items: items.slice(), profiles: JSON.parse(JSON.stringify(profiles)), cache: cache[id] };
+  items = items.filter(x => x.id !== id); delete profiles[id]; delete cache[id]; sel.delete(id);
+  closeDrawer(); render();
+  try { await apiPost({ action: 'bulk', op: 'delete', ids: [id], confirm: true }); document.dispatchEvent(new CustomEvent('stackup:leads')); window.StackupCRM.toast('<span class="mono">ВИДАЛЕНО</span> <b>Заявку видалено.</b>'); }
+  catch (e) { items = backup.items; profiles = backup.profiles; if (backup.cache) cache[id] = backup.cache; render(); alert(/unknown action/i.test(e.message) ? SERVER_STEPS : 'Не вдалося видалити заявку: ' + e.message); }
+}
 async function runBulk(op, value) {
   const ids = [...sel]; if (!ids.length || !op) return;
   const n = ids.length, word = n === 1 ? 'заявку' : n < 5 ? 'заявки' : 'заявок';
@@ -581,7 +591,16 @@ function renderDetail(d) {
       <button type="button" class="nt-send" id="saveNotes" aria-label="Додати нотатку">↑</button></div>
       <div class="notes-bar"><span class="mono">ENTER: ДОДАТИ · SHIFT+ENTER: НОВИЙ РЯДОК</span><span class="mono" id="notesState"></span></div>
     </section>
-    </div>`;
+    </div>
+    <section class="d-manage" aria-label="Налаштування заявки"><p class="mono d-label">НАЛАШТУВАННЯ ЗАЯВКИ</p>
+      <div class="dm-row">
+        ${live.status === 'archive' ? '<button type="button" class="dm-btn" data-st="new"><span aria-hidden="true">↺</span>Повернути з архіву</button>' : '<button type="button" class="dm-btn" data-st="archive"><span aria-hidden="true">⌂</span>Перенести в архів</button>'}
+        <button type="button" class="dm-btn" data-dmcopy="${esc(row.id)}"><span aria-hidden="true">⧉</span><b>Скопіювати посилання на заявку</b></button>
+        <button type="button" class="dm-btn" data-dmid="${esc(row.id)}"><span aria-hidden="true">#</span><b>Скопіювати номер ${esc(row.id)}</b></button>
+      </div>
+      <button type="button" class="dm-del" data-dmdel="${esc(row.id)}">Видалити заявку</button>
+      <p class="dm-note">Заявка зникне з CRM і таблиці, а папка з файлами піде в кошик Google Drive (30 днів можна відновити).</p>
+    </section>`;
   setDtab(dtab);
   document.dispatchEvent(new CustomEvent('stackup:detail', { detail: { id: row.id, row: { ...row, email: c.email || row.email, name: c.name || row.name, company: c.company || row.company, phone: c.phone || row.phone } } }));
 }
@@ -670,6 +689,10 @@ document.addEventListener('click', e => {
   const cp = e.target.closest('[data-copy]');
   if (cp) { const url = new URL(cp.dataset.copy, location.href).href; navigator.clipboard && navigator.clipboard.writeText(url).then(() => { const s = cp.querySelector('span'); s.textContent = '✓ СКОПІЙОВАНО'; setTimeout(() => s.textContent = 'КОПІЮВАТИ', 1600); }); return; }
   const st = e.target.closest('[data-st]'); if (st && current) { setStatus(current, st.dataset.st); return; }
+  const dd = e.target.closest('[data-dmdel]'); if (dd) { deleteLead(dd.dataset.dmdel); return; }
+  const dc = e.target.closest('[data-dmcopy], [data-dmid]');
+  if (dc) { const v = dc.dataset.dmcopy ? location.origin + location.pathname + '#' + dc.dataset.dmcopy : dc.dataset.dmid; const b = dc.querySelector('b'), t = b.textContent;
+    (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => { b.textContent = '✓ Скопійовано'; setTimeout(() => { b.textContent = t; }, 1600); }).catch(() => {}); return; }
   if (e.target.closest('#saveNotes')) { saveNotes(); return; }
   if (e.target.closest('.nt-del')) { deleteNote(+e.target.closest('.nt-del').dataset.del); return; }
   if (e.target.closest('#selBtn, [data-selmode]')) { setSelecting(!selecting); return; }

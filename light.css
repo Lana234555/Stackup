@@ -51,6 +51,7 @@ html.light .bulkbar{box-shadow:0 18px 50px #332e2424}
 html.light .bulkbar .bk-count{color:#cf6a33}
 html.light .bulkbar .bk-del{color:#b22b1a}
 html.light .top-tools .sel-btn{color:#cf6a33}
+html.light .dm-del:hover,html.light .dm-del:focus-visible{color:#c2200a}
 /* hub.css */
 html.light .hub-top h1 .serif{color:#cf6a33}
 html.light .banner .mono{color:#cf6a33}
