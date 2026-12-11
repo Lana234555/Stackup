@@ -1,0 +1,373 @@
+{
+ "id": "a101",
+ "n": 101,
+ "topic": "case-08",
+ "track": "case",
+ "date": "2026-12-11",
+ "minutes": 25,
+ "level": "Поглиблено",
+ "title": "Кейс Patagonia: цінності як стратегія",
+ "subtitle": "Від реклами «Не купуй цю куртку» 2011 року до компанії, чий єдиний акціонер — Земля, і секонд-хенду в головному кошику 2026: коли цінності продають, а коли стають greenwashing.",
+ "goals": [
+  "Розібрати, чому антиреклама Patagonia збільшила продажі",
+  "Відрізняти цінності-дії від цінностей-слоганів (greenwashing)",
+  "Сформулювати 1–2 цінності Stackup з доказами"
+ ],
+ "prep": {
+  "minutes": 8,
+  "items": [
+   {
+    "kind": "read",
+    "title": "Patagonia's sustainability strategy: Don't buy our products",
+    "source": "IMD, кейс бізнес-школи, англійською",
+    "url": "https://www.imd.org/research-knowledge/sustainability/case-studies/patagonia-s-sustainability-strategy-don-t-buy-our-products/",
+    "minutes": 3,
+    "why": "Короткий опис класичного кейсу, який вивчають бізнес-школи."
+   },
+   {
+    "kind": "read",
+    "title": "Patagonia founder Yvon Chouinard: «The planet is in bad shape»",
+    "source": "Fortune, листопад 2025, англійською",
+    "url": "https://fortune.com/2025/11/14/patagonia-founder-yvon-chouinard-work-in-progress-planet-is-in-bad-shape/",
+    "minutes": 5,
+    "why": "Як компанія звітує про цінності чесно, включно з тим, що не вдається."
+   }
+  ]
+ },
+ "slides": [
+  {
+   "type": "cover",
+   "kicker": "Урок 101 · Кейси",
+   "title": "Patagonia",
+   "text": "Цінності як стратегія, а не слоган"
+  },
+  {
+   "type": "case",
+   "title": "«Не купуй цю куртку»",
+   "company": "Patagonia, Чорна п'ятниця 2011",
+   "text": "25 листопада 2011, у **Чорну п'ятницю**, Patagonia купує цілу сторінку в New York Times: фото своєї флісової куртки і заголовок **«Don't Buy This Jacket»**. Нижче — скільки води і CO₂ коштує її виробництво.",
+   "question": "Що станеться з продажами бренду, який просить не купувати? Ти б наважилася на таке?",
+   "reveal": "У 2012 виручка зросла **майже на третину, до $543 млн**, у 2013 — до $575 млн. Але чесно: того ж року відкрили 14 нових магазинів. Реклама спрацювала, бо **підтверджувала дії**: ремонт, перепродаж, довговічність."
+  },
+  {
+   "type": "compare",
+   "title": "Тоді → Зараз",
+   "left": {
+    "title": "2011",
+    "items": [
+     "Цінності = гучна **реклама** в газеті",
+     "CSR як окремий проєкт",
+     "Вірте нам на слово"
+    ]
+   },
+   "right": {
+    "title": "2025–2026",
+    "items": [
+     "Цінності в **структурі власності**: «Земля — наш єдиний акціонер»",
+     "Б/в речі в **тому ж кошику**, що й нові",
+     "Звіт із **провалами**: «не переможне коло»"
+    ]
+   }
+  },
+  {
+   "type": "timeline",
+   "title": "Як цінності ставали бізнесом",
+   "steps": [
+    {
+     "when": "1973",
+     "what": "Івон Шуінар засновує Patagonia"
+    },
+    {
+     "when": "1985",
+     "what": "1% продажів — на довкілля"
+    },
+    {
+     "when": "2011",
+     "what": "«Don't Buy This Jacket»"
+    },
+    {
+     "when": "2017",
+     "what": "Запуск Worn Wear: обмін і перепродаж"
+    },
+    {
+     "when": "2022",
+     "what": "Власність передано трасту і Holdfast Collective"
+    },
+    {
+     "when": "2026",
+     "what": "Worn Wear у головному магазині"
+    }
+   ]
+  },
+  {
+   "type": "bars",
+   "title": "Виручка Patagonia, $ млн",
+   "data": [
+    {
+     "label": "2012",
+     "value": 543
+    },
+    {
+     "label": "2013",
+     "value": 575
+    },
+    {
+     "label": "2017",
+     "value": 1000
+    }
+   ],
+   "unit": "",
+   "suffix": "",
+   "note": "2017 — понад $1 млрд. За The Brand Hopper (2025) і Bloomberg."
+  },
+  {
+   "type": "stat",
+   "value": "≈160 000",
+   "label": "вживаних речей продав Worn Wear за 2026 фінансовий рік — близько $13 млн",
+   "note": "Retail Gazette, 2026. Тепер нове і вживане — в одному кошику patagonia.com."
+  },
+  {
+   "type": "quote",
+   "text": "This report is a transparency tool, not a victory lap.",
+   "translation": "Цей звіт — інструмент прозорості, а не коло пошани.",
+   "author": "Корлі Кенна, Patagonia, листопад 2025"
+  },
+  {
+   "type": "term",
+   "term": "Greenwashing",
+   "en": "greenwashing",
+   "meaning": "Коли компанія **говорить** про екологічність більше, ніж **робить**.",
+   "example": "«Еко-сайт!» без жодного факту, що саме еко."
+  },
+  {
+   "type": "term",
+   "term": "B Corp",
+   "en": "Certified B Corporation",
+   "meaning": "Сертифікат компаніям, що перевірено поєднують **прибуток і вплив** на людей та довкілля.",
+   "example": "Patagonia — сертифікована B Corp."
+  },
+  {
+   "type": "term",
+   "term": "Recommerce",
+   "en": "recommerce",
+   "meaning": "Продаж **вживаних** товарів самим брендом: обмін, ремонт, перепродаж.",
+   "example": "Worn Wear: здаєш куртку, отримуєш подарункову картку."
+  },
+  {
+   "type": "list",
+   "title": "Ціна цінностей (чесно)",
+   "items": [
+    "2024: **41** людину скорочено в офісі, ще 90 у підтримці — бо «ті самі економічні вітри»",
+    "≈**99%** викидів — у ланцюгу постачання, змінити дорого",
+    "Лише **39%** фабрик платили прожитковий мінімум (2024)",
+    "Цінності не роблять бізнес імунним — вони роблять його **чесним**"
+   ]
+  },
+  {
+   "type": "matrix",
+   "title": "Цінності: слова × дії",
+   "x": "Мало слів → Багато слів",
+   "y": "Багато дій",
+   "cells": [
+    {
+     "title": "Тихий герой",
+     "text": "Робить, але ніхто не знає. Втрачає довіру, яку міг би мати."
+    },
+    {
+     "title": "Patagonia",
+     "text": "Робить і розповідає з доказами. Цінності продають."
+    },
+    {
+     "title": "Звичайний бізнес",
+     "text": "Ні гучних слів, ні дій. Чесно, але непомітно."
+    },
+    {
+     "title": "Greenwashing",
+     "text": "Гучні слова без дій. Ризик скандалу і втрати довіри."
+    }
+   ]
+  },
+  {
+   "type": "dialog",
+   "title": "Клієнт хоче «бути як Patagonia»",
+   "lines": [
+    {
+     "who": "client",
+     "text": "Напишіть на сайті, що ми екологічна і соціально відповідальна компанія."
+    },
+    {
+     "who": "bad",
+     "text": "Звісно, додамо зелений блок «Ми дбаємо про планету»."
+    },
+    {
+     "who": "good",
+     "text": "Давайте покажемо це фактами: що ви вже робите і скільки? Один реальний факт із цифрою переконує більше, ніж три гарні слова."
+    }
+   ]
+  },
+  {
+   "type": "question",
+   "title": "Пауза",
+   "text": "Яку одну цінність Stackup ти вже доводиш діями, навіть якщо про неї ніхто не знає?"
+  },
+  {
+   "type": "idea",
+   "title": "Що забрати",
+   "text": "Цінності продають, лише коли це **дії з доказами**. Спершу роби, потім розповідай — і чесно кажи, що ще не вдається."
+  }
+ ],
+ "summary": [
+  "2011: «Don't Buy This Jacket» у NYT; у 2012 виручка зросла майже на третину, до $543 млн (разом із новими магазинами).",
+  "Реклама спрацювала, бо підтверджувала дії: ремонт, перепродаж, довговічність.",
+  "2022: власність передано трасту і Holdfast Collective — «Земля наш єдиний акціонер»; Holdfast зобов'язався дати понад $142 млн.",
+  "2026: Worn Wear у головному магазині, ≈160 000 вживаних речей за рік.",
+  "Цінності не рятують від криз: скорочення 2024, викиди в постачанні, зарплати на фабриках.",
+  "Greenwashing = слова без дій. Довіру дають факти з цифрами і чесні звіти.",
+  "Для Stackup: 1–2 цінності, кожна з доказом на сайті."
+ ],
+ "glossary": [
+  {
+   "term": "Цінності бренду",
+   "en": "brand values",
+   "meaning": "Принципи, за якими компанія ухвалює рішення.",
+   "example": "Patagonia ремонтує речі, а не лише продає нові."
+  },
+  {
+   "term": "Greenwashing",
+   "en": "greenwashing",
+   "meaning": "Перебільшення екологічності на словах.",
+   "example": "«Еко» без фактів."
+  },
+  {
+   "term": "B Corp",
+   "en": "B Corporation",
+   "meaning": "Сертифікат відповідального бізнесу.",
+   "example": "Patagonia, B Corp."
+  },
+  {
+   "term": "Recommerce",
+   "en": "recommerce",
+   "meaning": "Перепродаж вживаних товарів брендом.",
+   "example": "Worn Wear."
+  },
+  {
+   "term": "CSR",
+   "en": "corporate social responsibility",
+   "meaning": "Соціальна відповідальність бізнесу.",
+   "example": "1% продажів на довкілля."
+  },
+  {
+   "term": "Антиреклама",
+   "en": "de-marketing",
+   "meaning": "Свідомо просити купувати менше, щоб посилити довіру.",
+   "example": "«Don't Buy This Jacket»."
+  }
+ ],
+ "quiz": [
+  {
+   "q": "Чому «Don't Buy This Jacket» не вдарила по продажах?",
+   "options": [
+    "Бо ніхто не прочитав",
+    "Бо реклама підтверджувала реальні дії бренду",
+    "Бо куртки подешевшали"
+   ],
+   "answer": 1,
+   "why": "Ремонт, довговічність і перепродаж зробили заклик правдоподібним."
+  },
+  {
+   "q": "Що сталося з власністю Patagonia у 2022?",
+   "options": [
+    "Продали інвестфонду",
+    "Передали трасту і Holdfast Collective",
+    "Вийшли на біржу"
+   ],
+   "answer": 1,
+   "why": "Прибуток після реінвестицій іде на захист природи."
+  },
+  {
+   "q": "Що таке greenwashing?",
+   "options": [
+    "Еко-дизайн сайту",
+    "Слова про екологічність без реальних дій",
+    "Перепродаж речей"
+   ],
+   "answer": 1,
+   "why": "Це ризик для довіри і репутації, а в ЄС ще й юридичний."
+  },
+  {
+   "q": "Клієнт просить написати «ми еко». Найкраща порада?",
+   "options": [
+    "Додати зелений колір",
+    "Показати конкретні дії з цифрами",
+    "Не згадувати цінності взагалі"
+   ],
+   "answer": 1,
+   "why": "Факт із цифрою переконує більше за слоган."
+  },
+  {
+   "q": "Чого вчить чесний звіт Patagonia 2025?",
+   "options": [
+    "Цінності роблять бізнес невразливим",
+    "Говорити і про досягнення, і про те, що не вдається",
+    "Приховувати проблеми"
+   ],
+   "answer": 1,
+   "why": "Прозорість, а не «коло пошани», дає довіру."
+  }
+ ],
+ "homework": {
+  "minutes": 30,
+  "tasks": [
+   {
+    "title": "Цінності Stackup з доказами",
+    "text": "Обери 2 цінності Stackup (наприклад, прозорі ціни, робота з будь-якої точки світу). До кожної допиши 1 дію і 1 доказ, який можна показати.",
+    "deliverable": "2 цінності: дія + доказ"
+   },
+   {
+    "title": "Аудит на greenwashing",
+    "text": "Перечитай тексти stackup.studio і Instagram. Знайди 3 фрази, які звучать гарно, але не мають доказу, і перепиши їх з фактом.",
+    "deliverable": "3 «до → після»"
+   },
+   {
+    "title": "Свій «Don't Buy»",
+    "text": "Придумай чесну антирекламну ідею для Stackup: що ти радиш клієнтам НЕ замовляти і чому (наприклад, «не замовляйте сайт, поки немає…»).",
+    "deliverable": "Ідея поста: заголовок + 3 рядки"
+   }
+  ],
+  "review": "Встав відповіді в чат зі мною (кнопка «Скопіювати відповіді для Claude»). Я дам зворотний зв'язок, як викладач на семінарі."
+ },
+ "sources": [
+  {
+   "title": "Bloomberg: Patagonia's 'Buy Less' Plea Spurs More Buying (2013)",
+   "url": "https://www.bloomberg.com/news/articles/2013-08-28/patagonias-buy-less-plea-spurs-more-buying"
+  },
+  {
+   "title": "The Brand Hopper: A Case Study on Patagonia's «Don't Buy This Jacket» (2025)",
+   "url": "https://thebrandhopper.com/2025/06/07/a-case-study-on-patagonias-dont-buy-this-jacket-campaign/"
+  },
+  {
+   "title": "Patagonia: A Work in Progress report (листопад 2025)",
+   "url": "https://www.patagoniaworks.com/press/2025/11/11/patagonia-a-work-in-progress"
+  },
+  {
+   "title": "Fortune: Patagonia founder — the planet is in bad shape (2025)",
+   "url": "https://fortune.com/2025/11/14/patagonia-founder-yvon-chouinard-work-in-progress-planet-is-in-bad-shape/"
+  },
+  {
+   "title": "Retail Dive: Patagonia lays off 41 (2024)",
+   "url": "https://www.retaildive.com/news/patagonia-lays-off-41-following-corporate-restructuring/728661"
+  },
+  {
+   "title": "Retail Gazette: Patagonia brings Worn Wear onto main site (2026)",
+   "url": "https://www.retailgazette.co.uk/blog/2026/12/patagonia-worn-wear-resale/"
+  },
+  {
+   "title": "Patagonia: Ownership",
+   "url": "https://patagonia.com/ownership"
+  },
+  {
+   "title": "IMD: Patagonia's sustainability strategy",
+   "url": "https://www.imd.org/research-knowledge/sustainability/case-studies/patagonia-s-sustainability-strategy-don-t-buy-our-products/"
+  }
+ ]
+}
