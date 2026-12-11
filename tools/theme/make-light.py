@@ -10,7 +10,7 @@
 import colorsys, os, re
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-FILES = ['admin.css', 'hub.css', 'chat.css', 'academy.css', 'push.css', 'sounds.css', 'home.css', 'nav.css']
+FILES = ['admin.css', 'hub.css', 'chat.css', 'academy.css', 'push.css', 'sounds.css', 'home.css', 'nav.css', 'projects.css']
 OUT = os.path.join(ROOT, 'light.css')
 EXTRA = os.path.join(os.path.dirname(__file__), 'light-extra.css')
 

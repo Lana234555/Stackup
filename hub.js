@@ -25,8 +25,8 @@ const STATUS = {
   review: ['На затвердженні', 'peach'], changes: ['Правки', 'rose'], scheduled: ['Заплановано', 'blue'],
   publishing: ['Публікується', 'lav'], published: ['Опубліковано', 'mint'], failed: ['Помилка', 'err'], skipped: ['Пропущено', 'line']
 };
-const SECS = ['home', 'chats', 'leads', 'content', 'tasks', 'mail', 'strategy', 'library', 'settings'];
-const TITLES = { home: 'Головна', chats: 'Чати', leads: 'Заявки', content: 'Контент', tasks: 'Задачі', mail: 'Розсилки', strategy: 'Стратегія', library: 'Матеріали', settings: 'Налаштування' };
+const SECS = ['home', 'chats', 'leads', 'content', 'projects', 'tasks', 'mail', 'strategy', 'library', 'settings'];
+const TITLES = { home: 'Головна', chats: 'Чати', leads: 'Заявки', content: 'Контент', projects: 'Проєкти', tasks: 'Задачі', mail: 'Розсилки', strategy: 'Стратегія', library: 'Матеріали', settings: 'Налаштування' };
 const CTABS = [['fresh', '✱ Нове'], ['review', 'На затвердженні'], ['changes', 'Правки'], ['scheduled', 'Заплановано'], ['published', 'Опубліковано'], ['all', 'Усе'], ['bank', '✱ Банк постів'], ['plan', 'Календар'], ['grid', 'Сітка профілю']];
 
 // після входу завжди Головна сторінка (Лана, 2026-12-03); інший розділ лише за посиланням ?s=…
@@ -158,6 +158,7 @@ const feed = x => x.kind !== 'stories';
 /* ---------- розділи ---------- */
 function setSec(s, tab) {
   if (!SECS.includes(s)) s = 'home';
+  if (sec === 'projects' && s !== 'projects' && window.StackupProjects) window.StackupProjects.leave(); // недописане в проєкті зберігається
   sec = s; store.set('stackup-hub-sec', s);
   if (tab) { ctab = tab; store.set('stackup-hub-ctab', tab); }
   const q = new URLSearchParams(location.search); if (q.has('s')) { q.delete('s'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); }
@@ -186,6 +187,7 @@ function renderAll() {
   if (sec === 'chats' && window.StackupChat) window.StackupChat.render();
   if (sec === 'content') renderContent();
   if (sec === 'tasks') renderTasks();
+  if (sec === 'projects' && window.StackupProjects) window.StackupProjects.render();
   if (sec === 'mail') renderMail();
   if (sec === 'strategy') renderStrategy();
   if (sec === 'library') renderLibrary();
@@ -210,6 +212,7 @@ function renderSubnav() {
   if (sec === 'chats' && window.StackupChat && window.StackupChat.subnav) html = window.StackupChat.subnav();
   if (sec === 'mail' && window.StackupMail && window.StackupMail.subnav) html = window.StackupMail.subnav();
   if (sec === 'tasks') html = taskSubnav();
+  if (sec === 'projects' && window.StackupProjects) html = window.StackupProjects.subnav();
   if (sec === 'strategy') html = stratSubnav();
   if (sec === 'home' || sec === 'settings') html = jumpSubnav(sec === 'home' ? 'Головна сторінка' : 'Налаштування', sec === 'home' ? '#secHome' : '#secSettings');
   el.innerHTML = html; el.hidden = !html; $('#app').classList.toggle('has-sub', !!html);
@@ -347,12 +350,14 @@ function hmMap(L, it) {
   const sched = it.filter(x => ['scheduled', 'publishing'].includes(x.status)).length, review = it.filter(x => x.status === 'review').length;
   const libN = library ? (library.groups || []).reduce((s, g) => s + g.items.length, 0) : 0;
   const tr = insights && (insights.trends || [])[0];
+  const pj = window.StackupProjects ? window.StackupProjects.count() : null; if (!pj && window.StackupProjects) window.StackupProjects.preload();
   const M = [
     ['data-sec="leads"', '▦', 'Заявки', 'Воронка клієнтів: заявки з сайту й брифи, етапи, нотатки, архів.', nNew ? `${nNew} ${plural(nNew, ['нова', 'нові', 'нових'])}` : `${L.filter(x => x.status !== 'archive').length} активних`, nNew],
     ['data-sec="chats"', '✺', 'Чати', 'Telegram-бот, Instagram Direct і пошта в одній стрічці.', nChat ? `${nChat} непрочитаних` : 'усе прочитано', nChat],
     ['data-sec="mail"', '✉', 'Розсилки', 'Листи групам клієнтів: привітання, новини, пропозиції.', 'кампанії', 0],
     ['data-sec="content" data-ctab="review"', '✦', 'Контент', 'Пости й сторіс від Claude: затвердити, правки, банк постів.', review ? `${review} на затвердженні` : 'усе затверджено', review],
     ['data-sec="content" data-ctab="plan"', '▤', 'Календар постів', 'Коли що виходить в Instagram і сітка профілю.', `${sched} у плані`, 0],
+    ['data-sec="projects"', '◆', 'Проєкти', 'Поточні роботи: опис, ціна, наступний крок, звіти, презентація, КП.', pj ? `${pj.active} в роботі · ${pj.pitch} продаю` : 'поточні роботи', 0],
     ['data-sec="tasks"', '☐', 'Задачі', 'Твої справи за напрямами, пріоритетами й термінами.', `${openTasks().length} відкритих`, hotTasks().length],
     ['data-sec="strategy" data-stab="trends"', '◎', 'Стратегія', 'Тренд дня, свята, ідеї росту, маркетинг за 0 $.', tr ? 'тренд ' + fmt(tr.date + 'T12:00:00', { day: 'numeric', month: 'short' }) : 'щодня', 0],
     ['data-sec="strategy" data-stab="learn"', '🎓', 'Навчання', 'Академія: уроки, домашки з відгуком, іспити.', les.length ? `${done} з ${les.length} уроків` : 'уроки', 0],
@@ -964,7 +969,7 @@ async function cwSave(next) {
 function renderSettings() {
   if (cw && document.querySelector('.cw-item')) { const on = cw.on; cw = cwRead(); cw.on = on; } // не губити набране при автооновленні
   const exp = ig.tokenExp ? new Date(ig.tokenExp) : null;
-  $('#secSettings').innerHTML = head('Налаштування', '') + `<nav class="more-nav">${[['tasks', '☐', 'Задачі', 'Що зробити і коли'], ['strategy', '◎', 'Стратегія', 'Тренди, ринок, клієнти'], ['learn', '✎', 'Навчання', 'Урок щодня'], ['mail', '✉', 'Розсилки', 'Листи клієнтам'], ['library', '❒', 'Матеріали', 'Бренд, логотипи, фото']].map(([k, i, l, d]) => `<button type="button" ${k === 'learn' ? 'data-sec="strategy" data-stab="learn"' : `data-sec="${k}"`}><span>${i}</span><b>${l}</b><small>${d}</small></button>`).join('')}</nav><div class="set-grid">
+  $('#secSettings').innerHTML = head('Налаштування', '') + `<nav class="more-nav">${[['projects', '◆', 'Проєкти', 'Поточні роботи і матеріали'], ['tasks', '☐', 'Задачі', 'Що зробити і коли'], ['strategy', '◎', 'Стратегія', 'Тренди, ринок, клієнти'], ['learn', '✎', 'Навчання', 'Урок щодня'], ['mail', '✉', 'Розсилки', 'Листи клієнтам'], ['library', '❒', 'Матеріали', 'Бренд, логотипи, фото']].map(([k, i, l, d]) => `<button type="button" ${k === 'learn' ? 'data-sec="strategy" data-stab="learn"' : `data-sec="${k}"`}><span>${i}</span><b>${l}</b><small>${d}</small></button>`).join('')}</nav><div class="set-grid">
     <section class="panel"><div class="panel-h"><h2>Claude в адмінці</h2>${ai.connected ? '<span class="pill mint">ПІДКЛЮЧЕНО</span>' : C.demo ? '<span class="pill line">ДЕМО</span>' : '<span class="pill peach">ПОТРІБЕН КЛЮЧ</span>'}</div>
       <p class="lib-note">Аналіз заявок, чернетки відповідей і нагадувань. Claude нічого не надсилає сам: чернетка з’являється в полі листа, а надсилаєш ти після підтвердження.</p>
       ${ai.connected ? '' : `<ol class="steps"><li>Зайди на console.anthropic.com, увійди і поповни баланс (вистачить $5–10 на місяці).</li><li>API keys → Create key, скопіюй ключ (починається з sk-ant-).</li><li>Google Apps Script → Project Settings → Script properties: <code>ANTHROPIC_KEY</code> = ключ.</li><li>Онови сторінку. Ключ не потрапляє в адмінку і в браузер.</li></ol>`}</section>
@@ -1284,7 +1289,7 @@ function homeTrend() {
 }
 
 /* ---------- бокове меню: секції згортаються, відкрита та, де ти зараз ---------- */
-const GROUP_OF = { chats: 'leads', leads: 'leads', mail: 'leads', content: 'content', tasks: 'work', strategy: 'work', library: 'company', settings: 'company' };
+const GROUP_OF = { chats: 'leads', leads: 'leads', mail: 'leads', content: 'content', projects: 'work', tasks: 'work', strategy: 'work', library: 'company', settings: 'company' };
 function sideGroups() {
   const closed = store.get('stackup-side-closed', {}), active = GROUP_OF[sec];
   $$('.side-sec').forEach(g => { const open = g.dataset.group === active || !closed[g.dataset.group]; g.querySelector('.side-group').setAttribute('aria-expanded', String(open)); });
@@ -1428,7 +1433,7 @@ document.addEventListener('stackup:leads', () => { applySec(); if (sec === 'home
 document.addEventListener('stackup:wipe', () => { clearInterval(pollT); state = {}; tasks = []; tasksLoaded = false; manifest = { items: [] }; library = null; open = null; $$('.sec:not(#secLeads)').forEach(x => { x.innerHTML = ''; }); const v = $('#viewer'); if (v) { v.hidden = true; v.innerHTML = ''; } });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('#app').hidden && !open) refresh(); });
 /* міст для chat.js: Claude, задачі, розділи */
-window.StackupHub = Object.assign(window.StackupHub || {}, { ai: () => ai, ig: () => ig, tasks: () => tasks, saveTask, today, PRIO, sec: () => sec, setSec, applySec, validEmail, text, when, fmt });
+window.StackupHub = Object.assign(window.StackupHub || {}, { rerender: () => renderAll(), ai: () => ai, ig: () => ig, tasks: () => tasks, saveTask, today, PRIO, sec: () => sec, setSec, applySec, validEmail, text, when, fmt });
 applySec();
 if (!$('#app').hidden) onEnter(); // admin.js міг увійти раніше, ніж завантажився цей файл
 })();

@@ -21,7 +21,7 @@
  */
 
 // Версія коду сервера. Кабінет перевіряє її через ?action=ping і показує банер, якщо розгортання працює на старому коді.
-const BACKEND_VERSION = '2026-12-08';
+const BACKEND_VERSION = '2026-12-08b';
 const ROOT_NAME = 'Stackup — Брифи';
 const SHEET_NAME = 'Заявки';
 const LOG_SHEET = 'Журнал';
@@ -160,6 +160,12 @@ function doPost(e) {
       case 'taskSave': requireSession(d); return out(taskSave(d));
       case 'taskDelete': requireSession(d); return out(taskDelete(d));
       case 'taskImport': requireSession(d); return out(taskImport(d.items));
+      // проєкти (поточні роботи)
+      case 'projects': requireSession(d); return out(projectsList());
+      case 'projectSave': requireSession(d); return out(projectSave(d));
+      case 'projectDelete': requireSession(d); return out(projectDelete(d));
+      case 'projectImport': requireSession(d); return out(projectImport(d));
+      case 'projectFile': requireSession(d); return out(projectFile(d));
       // листування з клієнтами (надсилання лише з confirm: true після вашого підтвердження)
       case 'thread': requireSession(d); return out(threadOf(d));
       case 'sendMessage': requireSession(d); return out(sendMessage(d));
@@ -1380,6 +1386,118 @@ function taskDelete(d) {
     if (!r) throw new Error('not found');
     tableSheet(TASK_SHEET, TCOLS).deleteRow(r.row);
     return { ok: true };
+  });
+}
+
+/* =====================================================================
+   ПРОЄКТИ — поточні роботи Лани (не заявки): опис, ціна, наступний крок і матеріали
+   (звіти, презентація, ціна/КП, дизайн, інше). Аркуш «Проєкти», матеріали — JSON-список.
+   Файли лягають у Google Drive: папка кабінету → «Проєкти» → назва проєкту.
+   Перші проєкти кабінет передає один раз (projectImport), далі все редагується в адмінці.
+   ===================================================================== */
+const PROJ_SHEET = 'Проєкти';
+const PJCOLS = ['id', 'name', 'client', 'status', 'color', 'summary', 'next', 'deadline', 'price', 'priceNote', 'site', 'notes', 'materials', 'sort', 'created', 'updated', 'folderId'];
+const PSTATUS = ['active', 'pitch', 'paused', 'done'];
+const PKINDS = ['report', 'presentation', 'price', 'design', 'other'];
+const PCOLORS = ['peach', 'mint', 'blue', 'lav', 'rose', 'stone'];
+
+function projMaterials(list) {
+  return (Array.isArray(list) ? list : []).slice(0, 80).map(m => {
+    const url = str(m && m.url, 1000);
+    if (!/^https:\/\/[^\s<>"']+$/i.test(url)) return null;
+    return { id: /^m[\w-]{3,30}$/.test(str(m.id, 32)) ? str(m.id, 32) : 'm' + Date.now().toString(36) + randomDigits(4),
+      kind: PKINDS.indexOf(m.kind) >= 0 ? m.kind : 'other', name: str(m.name, 160) || 'Матеріал', url,
+      note: str(m.note, 300), added: /^\d{4}-\d{2}-\d{2}/.test(str(m.added, 30)) ? str(m.added, 30) : new Date().toISOString(), file: m.file === true };
+  }).filter(Boolean);
+}
+function publicProject(o) {
+  const x = {}; PJCOLS.forEach(k => { if (k !== 'folderId') x[k] = o[k] == null ? '' : String(o[k]); });
+  try { x.materials = projMaterials(JSON.parse(o.materials || '[]')); } catch (e) { x.materials = []; }
+  x.sort = Number(o.sort) || 0;
+  return x;
+}
+function projectsList() {
+  return { ok: true, items: tableRows(PROJ_SHEET, PJCOLS).map(r => publicProject(r.obj)), seeded: props().getProperty('PROJECTS_SEEDED') === '1' };
+}
+function projClean(d, base) {
+  const name = str(d.name, 120);
+  if (!name) throw new Error('bad request');
+  const deadline = str(d.deadline, 10);
+  if (deadline && !/^\d{4}-\d{2}-\d{2}$/.test(deadline)) throw new Error('bad date');
+  const site = str(d.site, 500);
+  return {
+    name, client: str(d.client, 120), status: PSTATUS.indexOf(d.status) >= 0 ? d.status : (base && base.status) || 'active',
+    color: PCOLORS.indexOf(d.color) >= 0 ? d.color : (base && base.color) || 'peach',
+    summary: str(d.summary, 3000), next: str(d.next, 500), deadline, price: str(d.price, 80), priceNote: str(d.priceNote, 500),
+    site: /^https:\/\/[^\s<>"']+$/i.test(site) ? site : '', notes: str(d.notes, 5000),
+    materials: JSON.stringify(projMaterials(d.materials)), sort: Number(d.sort) || 0
+  };
+}
+function projectSave(d) {
+  return withLock(() => {
+    const sh = tableSheet(PROJ_SHEET, PJCOLS), id = str(d.id, 40);
+    if (id && !/^p[\w-]{4,39}$/.test(id)) throw new Error('bad item');
+    const r = id ? tableRows(PROJ_SHEET, PJCOLS).filter(x => String(x.obj.id) === id)[0] : null;
+    if (id && !r) throw new Error('not found');
+    const stamp = new Date().toISOString();
+    const o = Object.assign({}, r ? r.obj : { id: 'p' + Date.now().toString(36) + randomDigits(4), created: stamp, folderId: '' }, projClean(d, r && r.obj), { updated: stamp });
+    const values = PJCOLS.map(k => cell(o[k] == null ? '' : o[k]));
+    if (r) sh.getRange(r.row, 1, 1, PJCOLS.length).setValues([values]); else sh.appendRow(values);
+    return { ok: true, item: publicProject(o) };
+  });
+}
+function projectDelete(d) {
+  const id = str(d.id, 40);
+  if (!/^p[\w-]{4,39}$/.test(id)) throw new Error('bad item');
+  return withLock(() => {
+    const r = tableRows(PROJ_SHEET, PJCOLS).filter(x => String(x.obj.id) === id)[0];
+    if (!r) throw new Error('not found');
+    tableSheet(PROJ_SHEET, PJCOLS).deleteRow(r.row); // файли на Drive лишаються: їх видаляєш сама, якщо треба
+    return { ok: true };
+  });
+}
+// Перші проєкти: лише один раз і лише в порожній аркуш (повторний виклик нічого не дублює)
+function projectImport(d) {
+  if (!Array.isArray(d.items)) throw new Error('bad request');
+  return withLock(() => {
+    const p = props();
+    if (p.getProperty('PROJECTS_SEEDED') === '1' || tableRows(PROJ_SHEET, PJCOLS).length) { p.setProperty('PROJECTS_SEEDED', '1'); return projectsList(); }
+    const sh = tableSheet(PROJ_SHEET, PJCOLS), stamp = new Date().toISOString();
+    d.items.slice(0, 30).forEach((x, k) => {
+      const o = Object.assign({ id: 'p' + Date.now().toString(36) + randomDigits(4) + k, created: stamp, folderId: '' }, projClean(x || {}), { updated: stamp });
+      if (!x || !x.sort) o.sort = k + 1;
+      sh.appendRow(PJCOLS.map(c => cell(o[c] == null ? '' : o[c])));
+    });
+    p.setProperty('PROJECTS_SEEDED', '1');
+    return projectsList();
+  });
+}
+// Файл до проєкту: кладемо в Drive і додаємо в матеріали (посилання відкриває лише власник Drive)
+function projectFile(d) {
+  const id = str(d.id, 40);
+  if (!/^p[\w-]{4,39}$/.test(id)) throw new Error('bad item');
+  const bytes = Utilities.base64Decode(String(d.data || ''));
+  if (!bytes.length) throw new Error('bad request');
+  if (bytes.length > SEC.MAX_FILE_BYTES) throw new Error('file too large');
+  return withLock(() => {
+    const r = tableRows(PROJ_SHEET, PJCOLS).filter(x => String(x.obj.id) === id)[0];
+    if (!r) throw new Error('not found');
+    let dir = null;
+    if (r.obj.folderId) try { dir = DriveApp.getFolderById(String(r.obj.folderId)); } catch (e) { dir = null; }
+    if (!dir) {
+      const top = root(), it = top.getFoldersByName('Проєкти'), base = it.hasNext() ? it.next() : top.createFolder('Проєкти');
+      dir = base.createFolder(clean(r.obj.name || 'Проєкт'));
+      r.obj.folderId = dir.getId();
+    }
+    const name = clean(str(d.name, 120) || 'file');
+    const f = dir.createFile(Utilities.newBlob(bytes, safeMime(d.type), name));
+    const kind = PKINDS.indexOf(d.kind) >= 0 ? d.kind : 'other';
+    let list = []; try { list = JSON.parse(r.obj.materials || '[]'); } catch (e) { list = []; }
+    list.push({ id: 'm' + Date.now().toString(36) + randomDigits(4), kind, name, url: f.getUrl(), note: '', added: new Date().toISOString(), file: true });
+    r.obj.materials = JSON.stringify(projMaterials(list));
+    r.obj.updated = new Date().toISOString();
+    tableSheet(PROJ_SHEET, PJCOLS).getRange(r.row, 1, 1, PJCOLS.length).setValues([PJCOLS.map(k => cell(r.obj[k] == null ? '' : r.obj[k]))]);
+    return { ok: true, item: publicProject(r.obj), folder: dir.getUrl() };
   });
 }
 

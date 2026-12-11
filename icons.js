@@ -44,10 +44,11 @@ const P = {
   layers: '<path d="m12 4 8.5 4.5L12 13 3.5 8.5z"/><path d="m3.5 12.5 8.5 4.5 8.5-4.5"/>',
   wave: '<path d="M3.5 12h3l2-5 3 10 3-7 2 2h4"/>',
   alert: '<path d="M12 4 21 19.5H3z"/><path d="M12 10v4.2"/><circle cx="12" cy="16.9" r=".8" fill="currentColor"/>',
+  projects: '<rect x="3.5" y="7" width="17" height="12.5" rx="2"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3.5 12.5h17M12 11.5v2"/>',
   more: '<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>'
 };
 const G = {
-  '◇': 'home', '⌂': 'archive', '▦': 'leads', '✺': 'chat', '✉': 'mail', '✦': 'content', '▤': 'calendar', '⊞': 'grid', '☐': 'tasks', '◎': 'strategy',
+  '◇': 'home', '◆': 'projects', '⌂': 'archive', '▦': 'leads', '✺': 'chat', '✉': 'mail', '✦': 'content', '▤': 'calendar', '⊞': 'grid', '☐': 'tasks', '◎': 'strategy',
   '✎': 'edit', '❒': 'library', '⚙': 'settings', '⧉': 'copy', '◉': 'review', '❏': 'list', '◔': 'chart', '🔔': 'bell', '◷': 'clock', '✓': 'check',
   '≡': 'list', '☰': 'list', '＋': 'plus', '✚': 'plus', '•': 'dot', '●': 'dot', '↗': 'trend', '$': 'money', '◈': 'globe', '✱': 'star', '✿': 'star',
   '⊙': 'review', '▣': 'stories', '◫': 'layers', 'S': 'logo', '▨': 'image', '▥': 'board', '×': 'close', '›': 'dot', '!': 'dot', '✷': 'wave', '🎓': 'learn', '📖': 'book', '👥': 'people', '☀': 'today', '▧': 'sections', '⚠': 'alert', '⋯': 'more'
