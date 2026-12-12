@@ -21,7 +21,7 @@
  */
 
 // Версія коду сервера. Кабінет перевіряє її через ?action=ping і показує банер, якщо розгортання працює на старому коді.
-const BACKEND_VERSION = '2026-12-08b';
+const BACKEND_VERSION = '2026-12-12';
 const ROOT_NAME = 'Stackup — Брифи';
 const SHEET_NAME = 'Заявки';
 const LOG_SHEET = 'Журнал';
@@ -1396,9 +1396,9 @@ function taskDelete(d) {
    Перші проєкти кабінет передає один раз (projectImport), далі все редагується в адмінці.
    ===================================================================== */
 const PROJ_SHEET = 'Проєкти';
-const PJCOLS = ['id', 'name', 'client', 'status', 'color', 'summary', 'next', 'deadline', 'price', 'priceNote', 'site', 'notes', 'materials', 'sort', 'created', 'updated', 'folderId'];
+const PJCOLS = ['id', 'name', 'client', 'status', 'color', 'summary', 'next', 'deadline', 'price', 'priceNote', 'site', 'notes', 'materials', 'sort', 'created', 'updated', 'folderId', 'extra'];
 const PSTATUS = ['active', 'pitch', 'paused', 'done'];
-const PKINDS = ['report', 'presentation', 'price', 'design', 'other'];
+const PKINDS = ['link', 'report', 'kpi', 'presentation', 'price', 'docs', 'design', 'other'];
 const PCOLORS = ['peach', 'mint', 'blue', 'lav', 'rose', 'stone'];
 
 function projMaterials(list) {
@@ -1410,9 +1410,24 @@ function projMaterials(list) {
       note: str(m.note, 300), added: /^\d{4}-\d{2}-\d{2}/.test(str(m.added, 30)) ? str(m.added, 30) : new Date().toISOString(), file: m.file === true };
   }).filter(Boolean);
 }
+// extra: поточний етап, «Що робимо» (пункти з прогресом), хід роботи (записи з датою), застосовані правки з content/projects-patch.json
+function projExtra(e) {
+  e = e && typeof e === 'object' ? e : {};
+  const day = v => /^\d{4}-\d{2}-\d{2}$/.test(str(v, 10)) ? str(v, 10) : '';
+  return {
+    stage: str(e.stage, 200),
+    work: (Array.isArray(e.work) ? e.work : []).slice(0, 60).map(w => ({ id: /^w[\w-]{2,30}$/.test(str(w && w.id, 32)) ? str(w.id, 32) : 'w' + Date.now().toString(36) + randomDigits(3),
+      title: str(w && w.title, 200), state: ['todo', 'doing', 'done'].indexOf(w && w.state) >= 0 ? w.state : 'todo', date: day(w && w.date) })).filter(w => w.title),
+    log: (Array.isArray(e.log) ? e.log : []).slice(0, 120).map(l => ({ date: day(l && l.date), text: str(l && l.text, 600) })).filter(l => l.text),
+    pay: (Array.isArray(e.pay) ? e.pay : []).slice(0, 100).map(x => ({ id: /^\$[\w-]{2,30}$/.test(str(x && x.id, 32)) ? str(x.id, 32) : '$' + Date.now().toString(36) + randomDigits(3),
+      date: day(x && x.date), amount: Math.max(0, Math.min(1e7, Math.round((Number(x && x.amount) || 0) * 100) / 100)), note: str(x && x.note, 200) })).filter(x => x.amount > 0),
+    applied: (Array.isArray(e.applied) ? e.applied : []).slice(-50).map(x => str(x, 40)).filter(x => /^[\w-]{1,40}$/.test(x))
+  };
+}
 function publicProject(o) {
   const x = {}; PJCOLS.forEach(k => { if (k !== 'folderId') x[k] = o[k] == null ? '' : String(o[k]); });
   try { x.materials = projMaterials(JSON.parse(o.materials || '[]')); } catch (e) { x.materials = []; }
+  try { x.extra = projExtra(JSON.parse(o.extra || '{}')); } catch (e) { x.extra = projExtra({}); }
   x.sort = Number(o.sort) || 0;
   return x;
 }
@@ -1430,7 +1445,8 @@ function projClean(d, base) {
     color: PCOLORS.indexOf(d.color) >= 0 ? d.color : (base && base.color) || 'peach',
     summary: str(d.summary, 3000), next: str(d.next, 500), deadline, price: str(d.price, 80), priceNote: str(d.priceNote, 500),
     site: /^https:\/\/[^\s<>"']+$/i.test(site) ? site : '', notes: str(d.notes, 5000),
-    materials: JSON.stringify(projMaterials(d.materials)), sort: Number(d.sort) || 0
+    materials: JSON.stringify(projMaterials(d.materials)), sort: Number(d.sort) || 0,
+    extra: JSON.stringify(projExtra(d.extra !== undefined ? d.extra : base && (() => { try { return JSON.parse(base.extra || '{}'); } catch (e) { return {}; } })()))
   };
 }
 function projectSave(d) {

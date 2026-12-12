@@ -59,6 +59,18 @@ t('файл лягає в Drive «Проєкти/<назва>» і додаєт�
   ok(r.folder === r2.folder, 'одна папка на проєкт');
 });
 t('порожній файл відхиляється', () => { ok(g.post({ action: 'projectFile', token, id: eng.id, data: '' }).error === 'bad request'); });
+t('етап, «Що робимо» і хід роботи зберігаються й чистяться', () => {
+  const p = g.post({ action: 'projects', token }).items.find(x => x.name === 'T-card');
+  ok(p.extra && Array.isArray(p.extra.work), 'extra за замовчуванням');
+  const r = g.post({ action: 'projectSave', token, ...p, extra: { stage: 'CRM', work: [{ title: 'Сайт', state: 'done' }, { title: 'CRM', state: 'doing' }, { title: '', state: 'done' }, { title: 'x', state: 'hack' }], log: [{ date: '2026-12-12', text: 'Почали CRM' }, { date: 'bad', text: 'без дати' }], applied: ['p1', '../x'], pay: [{ amount: 30, note: 'аванс' }, { amount: '250', date: '2026-12-01' }, { amount: -5 }, { amount: 'x' }] } });
+  ok(r.item.extra.pay.length === 2 && r.item.extra.pay[1].amount === 250, 'оплати ' + JSON.stringify(r.item.extra.pay));
+  const e = r.item.extra;
+  ok(e.stage === 'CRM' && e.work.length === 3 && e.work[2].state === 'todo' && e.work.every(w => /^w/.test(w.id)), JSON.stringify(e.work));
+  ok(e.log.length === 2 && e.log[1].date === '' && e.applied.join() === 'p1', JSON.stringify(e));
+  const r2 = g.post({ action: 'projectSave', token, id: p.id, name: 'T-card', status: 'paused' });
+  ok(r2.item.extra.stage === 'CRM' && r2.item.extra.work.length === 3, 'без extra у запиті — не губиться');
+  ok(['link', 'kpi', 'docs'].every(k => g.post({ action: 'projectSave', token, id: p.id, name: 'T-card', materials: [{ kind: k, name: k, url: 'https://a.b' }] }).item.materials[0].kind === k), 'нові види матеріалів');
+});
 t('видалення', () => {
   ok(g.post({ action: 'projectDelete', token, id: eng.id }).ok);
   ok(g.post({ action: 'projects', token }).items.length === 2);
