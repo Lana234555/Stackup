@@ -17,14 +17,14 @@ function create(codePath) {
   const toBuf = v => Array.isArray(v) ? Buffer.from(v.map(b => b & 255)) : Buffer.from(String(v), 'utf8');
 
   // Drive
-  const drive = {};
+  const drive = {}, copies = [];
   function mkFolder(name) {
     const id = 'F' + (++idn);
     const f = { id, name, folders: [], files: [] };
     drive[id] = f;
     return folderApi(f);
   }
-  function fileApi(x) { return { getId: () => x.id, getName: () => x.name, getSize: () => x.bytes.length, getMimeType: () => x.type, getUrl: () => 'https://drive.google.com/file/d/' + x.id, setDescription: d => { x.desc = d; }, getDescription: () => x.desc || '', getBlob: () => ({ getDataAsString: () => x.bytes.toString('utf8') }), moveTo() {} }; }
+  function fileApi(x) { return { getId: () => x.id, getName: () => x.name, getSize: () => x.bytes.length, getMimeType: () => x.type, getUrl: () => 'https://drive.google.com/file/d/' + x.id, setDescription: d => { x.desc = d; }, getDescription: () => x.desc || '', getBlob: () => ({ getDataAsString: () => x.bytes.toString('utf8') }), moveTo() {}, setTrashed: v => { x.trashed = v; }, isTrashed: () => !!x.trashed }; }
   function iter(arr) { let i = 0; return { hasNext: () => i < arr.length, next: () => arr[i++] }; }
   function folderApi(f) {
     return {
@@ -39,7 +39,7 @@ function create(codePath) {
         f.files.push(x); return fileApi(x);
       },
       getFilesByName: n => iter(f.files.filter(x => x.name === n).map(fileApi)),
-      getFiles: () => iter(f.files.map(fileApi))
+      getFiles: () => iter(f.files.filter(x => !x.trashed).map(fileApi)), isTrashed: () => !!f.trashed
     };
   }
   // Sheets: values stored as written; leading ' is a text marker (stripped on read like Sheets does)
@@ -50,7 +50,7 @@ function create(codePath) {
       setName() {}, setFrozenRows() {}, deleteRow: i => rows.splice(i - 1, 1), deleteRows: (i, n) => rows.splice(i - 1, n), getLastRow: () => rows.length, getLastColumn: () => rows.length ? rows[0].length : 0,
       appendRow: r => rows.push(r.map(v => (typeof v === 'string' && v[0] === "'") ? { text: v.slice(1) } : v)),
       getDataRange: () => ({ getValues: () => rows.map(r => r.map(v => v && v.text != null ? v.text : (typeof v === 'string' && /^=/.test(v) ? '#FORMULA:' + v : v))) }),
-      getRange: (r, c) => ({ setValue: v => { rows[r - 1][c - 1] = (typeof v === 'string' && v[0] === "'") ? { text: v.slice(1) } : v; }, setValues(v) { rows[r - 1] = v[0].slice(); return this; }, setFontWeight() { return this; } }),
+      getRange: (r, c, nr, nc) => ({ getValues: () => rows.slice(r - 1, r - 1 + (nr || 1)).map(x => x.slice(c - 1, c - 1 + (nc || 1)).map(v => v && v.text != null ? v.text : v)), setValue: v => { rows[r - 1][c - 1] = (typeof v === 'string' && v[0] === "'") ? { text: v.slice(1) } : v; }, setValues(v) { rows[r - 1] = v[0].slice(); return this; }, setFontWeight() { return this; } }),
       raw: rows
     };
   }
@@ -90,7 +90,7 @@ function create(codePath) {
       newTrigger: fn => { const t = { fn }; const b = { timeBased: () => b, everyMinutes: n => { t.every = n + 'm'; return b; }, everyDays: n => { t.every = n + 'd'; return b; }, atHour: () => b, create: () => { triggers.push(t); return t; } }; return b; } },
     encodeURIComponent,
     Session: { getEffectiveUser: () => ({ getEmail: () => 'lana@example.com' }), getScriptTimeZone: () => 'Etc/GMT' },
-    DriveApp: { createFolder: n => mkFolder(n), getFolderById: id => folderApi(drive[id]), getFileById: () => ({ moveTo() {} }) },
+    DriveApp: { createFolder: n => mkFolder(n), getFolderById: id => folderApi(drive[id]), getFileById: id => ({ moveTo() {}, makeCopy: (name, dir) => { copies.push({ id, name, dir: dir.getId() }); return dir.createFile(name, 'copy:' + id, 'application/vnd.google-apps.spreadsheet'); } }) },
     SpreadsheetApp: { create: () => { sheets['Заявки'] = []; return ss; }, openById: () => ss },
     ContentService: { createTextOutput: t => ({ t, setMimeType() { return this; } }), MimeType: { JSON: 'json' } },
     MimeType: { PLAIN_TEXT: 'text/plain', HTML: 'text/html' },
@@ -100,6 +100,6 @@ function create(codePath) {
   [].concat(codePath).forEach(f => vm.runInContext(fs.readFileSync(f, 'utf8'), ctx, { filename: require('path').basename(f) }));
   const post = body => JSON.parse(ctx.doPost({ postData: { contents: typeof body === 'string' ? body : JSON.stringify(body) } }).t);
   const get = params => JSON.parse(ctx.doGet({ parameter: params }).t);
-  return { ctx, props, cacheStore, mails, logs, sheets, drive, clock, post, get, fetches, hooks, triggers, gmail };
+  return { ctx, props, cacheStore, mails, copies, logs, sheets, drive, clock, post, get, fetches, hooks, triggers, gmail };
 }
 module.exports = { create };

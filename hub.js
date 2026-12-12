@@ -966,6 +966,36 @@ async function cwSave(next) {
     renderSettings(); C.toast('<span class="mono">ЗБЕРЕЖЕНО</span> <b>' + (cw.on ? 'Бот відповідає на кодові слова.' : 'Тексти збережено. Бот поки вимкнений.') + '</b>');
   } catch (e) { C.toast('<b>Не вдалося зберегти. Спробуй ще раз.</b>'); }
 }
+/* ---------- безпека: входи, пристрої, резервні копії ---------- */
+let secSt = null, secLoading = false, secBusy = false;
+const SEC_EV = { login: ['Вхід', 'mint'], 'bad-code': ['Неправильний код', 'peach'], 'bad-otp': ['Неправильний код з листа', 'peach'], locked: ['Вхід заблоковано', 'err'], 'logout-all': ['Вихід на всіх пристроях', 'line'], 'code-set': ['Код змінено', 'line'], unlock: ['Розблоковано вручну', 'line'], backup: ['Резервна копія', 'line'] };
+function loadSec(force) {
+  if ((secSt && !force) || secLoading) return; secLoading = true;
+  (C.demo ? Promise.resolve({ security: { backupAt: Date.now() - 2 * 864e5, backupEveryDays: 7, backupKeep: 12, sessions: 1, trusted: [{ ua: 'iPhone · Safari', at: '2026-12-01 10:00:00', exp: Date.now() + 20 * 864e5 }], twoFactor: true, lockedUntil: 0, events: [{ at: '2026-12-12 09:10:00', event: 'login', detail: '2FA ✓ · Mac · Chrome' }] } }) : C.call({ action: 'security' }))
+    .then(r => { secSt = r.security; if (sec === 'settings') renderSettings(); }).catch(() => {}).finally(() => { secLoading = false; });
+}
+function secPanel() {
+  loadSec();
+  if (!secSt) return '<section class="panel sec-panel"><div class="panel-h"><h2>Безпека</h2></div><p class="lib-note">Завантажую…</p></section>';
+  const s = secSt, old = !s.backupAt || Date.now() - s.backupAt > (s.backupEveryDays + 1) * 864e5;
+  return `<section class="panel sec-panel"><div class="panel-h"><h2>Безпека</h2>${s.lockedUntil ? '<span class="pill err">ВХІД ЗАБЛОКОВАНО</span>' : s.twoFactor ? '<span class="pill mint">ЗАХИЩЕНО</span>' : '<span class="pill peach">2FA ВИМКНЕНО</span>'}</div>
+    <p class="lib-note">Вхід = твій код + одноразовий код з пошти. Після 5 помилок вхід блокується для всіх, крім твоїх довірених пристроїв (з ними пускає й під час блокування, якщо код правильний).</p>
+    <dl class="kv"><dt>Резервна копія</dt><dd>${s.backupAt ? esc(when(new Date(s.backupAt))) : 'ще не було'}${old ? ' <span class="pill peach">ПОТРІБНА</span>' : ''}<br><span class="mono" style="font-size:11px;color:var(--muted)">САМА РАЗ НА ${s.backupEveryDays} ДН · ОСТАННІ ${s.backupKeep} · GOOGLE DRIVE → «STACKUP — РЕЗЕРВНІ КОПІЇ»</span></dd>
+      <dt>Відкриті входи</dt><dd>${s.sessions}</dd>
+      <dt>Довірені пристрої</dt><dd>${s.trusted.length ? s.trusted.map(x => `${esc(x.ua || 'пристрій')} <span class="mono" style="font-size:11px;color:var(--muted)">ДО ${esc(fmt(x.exp, { day: 'numeric', month: 'short' }).toUpperCase())}</span>`).join('<br>') : 'немає'}</dd>
+      ${s.lockedUntil ? `<dt>Блокування</dt><dd>до ${esc(when(new Date(s.lockedUntil)))}</dd>` : ''}</dl>
+    ${s.events.length ? `<p class="v-label mono">ОСТАННІ ПОДІЇ</p><ul class="sec-ev">${s.events.map(e => { const m = SEC_EV[e.event] || [e.event, 'line']; return `<li><span class="pill ${m[1]}">${esc(m[0])}</span> <span class="mono">${esc(/T/.test(e.at) ? when(e.at) : String(e.at).slice(0, 16))}</span> <em>${esc(e.detail)}</em></li>`; }).join('')}</ul>` : ''}
+    <div class="set-acts"><button type="button" class="button ghost sm" data-secbackup${secBusy ? ' disabled' : ''}><b>${secBusy ? 'Копіюю…' : 'Зробити копію зараз'}</b><span>⧉</span></button><button type="button" class="button ghost sm" data-proxy="logoutAllBtn"><b>Вийти на всіх пристроях</b><span>⏻</span></button></div>
+    <p class="lib-note">Якщо бачиш вхід або неправильні коди, яких ти не робила: натисни «Вийти на всіх пристроях» і напиши мені, змінимо код.</p></section>`;
+}
+async function secBackup() {
+  if (secBusy) return; secBusy = true; renderSettings();
+  try {
+    if (C.demo) secSt = { ...secSt, backupAt: Date.now() }; else secSt = (await C.call({ action: 'backupNow' })).security;
+    C.toast('<span class="mono">ГОТОВО</span> <b>Копію збережено на Google Drive.</b>');
+  } catch (e) { C.toast('<b>Не вдалося зробити копію: ' + esc(e.message) + '</b>'); }
+  secBusy = false; renderSettings();
+}
 function renderSettings() {
   if (cw && document.querySelector('.cw-item')) { const on = cw.on; cw = cwRead(); cw.on = on; } // не губити набране при автооновленні
   const exp = ig.tokenExp ? new Date(ig.tokenExp) : null;
@@ -992,10 +1022,10 @@ function renderSettings() {
       <button type="button" class="lib-link" data-copylink="/brief.html?mode=none"><b>Створити ТЗ з нами</b><span class="mono">КОПІЮВАТИ ПОСИЛАННЯ</span></button></section>
     <section class="panel"><div class="panel-h"><h2>Як працює контент</h2></div>
       <ol class="steps"><li>Я готую пости, каруселі, сторіс і рілс та пропоную дату.</li><li>Вони з’являються в «На затвердженні», а в Telegram приходить сповіщення.</li><li>Ти затверджуєш (можна змінити підпис і час) або повертаєш на правки з коментарем.</li><li>Затверджене публікується саме. Правки копіюєш кнопкою і надсилаєш мені в чат.</li></ol></section>
+    ${secPanel()}
     <section class="panel"><div class="panel-h"><h2>Акаунт</h2></div>
       <div class="set-acts"><button type="button" class="button ghost" data-proxy="bellBtn"><b>Сповіщення на цьому пристрої</b><span>🔔</span></button>
-      <button type="button" class="button ghost" data-proxy="logoutBtn"><b>Вийти</b><span>→</span></button>
-      <button type="button" class="button ghost" data-proxy="logoutAllBtn"><b>Вийти на всіх пристроях</b><span>⏻</span></button></div></section>
+      <button type="button" class="button ghost" data-proxy="logoutBtn"><b>Вийти</b><span>→</span></button></div></section>
   </div>`;
 }
 
@@ -1348,6 +1378,7 @@ document.addEventListener('click', e => {
   if (t.closest('#bkZoom')) { const p = t.closest('[data-bpick]'); if (p) { const id = p.dataset.bpick; bankSel = bankSel.includes(id) ? bankSel.filter(x => x !== id) : bankSel.concat(id); renderContent(); } $('#bkZoom').hidden = true; return; }
   if (t.closest('[data-cwon]') && cw) { const c = cwRead(); c.on = !cw.on; cwSave(c); return; }
   if (t.closest('[data-cwsave]') && cw) { cwSave(); return; }
+  if (t.closest('[data-secbackup]')) { secBackup(); return; }
   if (t.closest('[data-cwadd]') && cw) { cw = cwRead(); cw.words.push({ word: '', gives: '', reply: '', next: '' }); renderSettings(); return; }
   const cwd = t.closest('[data-cwdel]'); if (cwd && cw) { cw = cwRead(); cw.words.splice(+cwd.dataset.cwdel, 1); renderSettings(); return; }
   if (t.closest('#phEd')) {
