@@ -182,6 +182,18 @@
      "note": ""
     }
    ]
+  },
+  {
+   "id": "2026-12-12c-english-report",
+   "match": "English",
+   "materials": [
+    {
+     "kind": "report",
+     "name": "Звіт Lailish, 12 грудня",
+     "url": "https://claude.ai/artifact/XJFP6AT8YSHx1YJ5oCvucY",
+     "note": ""
+    }
+   ]
   }
  ]
 }
