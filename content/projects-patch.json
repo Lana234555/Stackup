@@ -104,6 +104,84 @@
      "text": "Підключаємо домен і доопрацьовуємо деталі."
     }
    ]
+  },
+  {
+   "id": "2026-12-12b-lina-mats",
+   "match": "Lina",
+   "materials": [
+    {
+     "kind": "link",
+     "name": "CRM — новий дизайн (демо)",
+     "url": "https://claude.ai/artifact/Mugng1voKW5YMaK4G2MWaJ",
+     "note": ""
+    },
+    {
+     "kind": "presentation",
+     "name": "CRM: що ви отримуєте",
+     "url": "https://claude.ai/artifact/9jfA731RvQ3mn4WXwqawGg",
+     "note": ""
+    },
+    {
+     "kind": "presentation",
+     "name": "Адмінка: як користуватися",
+     "url": "https://claude.ai/artifact/2y8a45DGtYSdb66G8J5LSu",
+     "note": ""
+    },
+    {
+     "kind": "price",
+     "name": "Адмінка: етапи та вартість",
+     "url": "https://claude.ai/artifact/LdAuHJoKcDokkztn6oia2f",
+     "note": ""
+    },
+    {
+     "kind": "docs",
+     "name": "CRM: план і анкета",
+     "url": "https://claude.ai/artifact/5pNA4wmb8mXEtzyy6F1buM",
+     "note": ""
+    },
+    {
+     "kind": "docs",
+     "name": "Передача адмінки компанії",
+     "url": "https://claude.ai/artifact/LvfhFDh4kwDKbm7UBAENDc",
+     "note": ""
+    },
+    {
+     "kind": "report",
+     "name": "Безпека адмінки і сайту: звіт і план",
+     "url": "https://claude.ai/artifact/LxjftC7727ZZxzpoLB2S3T",
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "2026-12-12b-english-mats",
+   "match": "English",
+   "materials": [
+    {
+     "kind": "link",
+     "name": "Сайт Lailish",
+     "url": "https://claude.ai/artifact/VPt2H1mmcHDZ2pc89r6znK",
+     "note": ""
+    },
+    {
+     "kind": "docs",
+     "name": "План Lailish",
+     "url": "https://claude.ai/artifact/12o63oCEumwzyANzwFAKsL",
+     "note": ""
+    },
+    {
+     "kind": "report",
+     "name": "Що взяти в Ewa і в університетів",
+     "url": "https://claude.ai/artifact/ALp3HAWyCkLgxvn4H6LdUZ",
+     "note": ""
+    },
+    {
+     "kind": "design",
+     "name": "Фото-герої: превʼю",
+     "url": "https://claude.ai/artifact/A89Dukz9mEY35Xde5PHw6k",
+     "note": ""
+    }
+   ]
   }
  ]
 }
