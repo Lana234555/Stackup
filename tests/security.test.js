@@ -777,6 +777,50 @@ t('Академія: прогрес і домашка спільні для пр
   ok(!('TG_TOKEN' in g.post({ action: 'acGet', token: s.token }).lessons), 'секрети не віддаються');
 });
 
+/* ---------- блокування не зачиняє власницю (довірений пристрій) ---------- */
+function trustedDev(g) { const a = g.post({ action: 'login', code: '48271593', ua: 'Lana iPhone' }); const b = g.post({ action: 'verify', challenge: a.challenge, otp: otpOf(g), trust: true, ua: 'Lana iPhone' }); ok(b.device, 'no device'); return b.device; }
+t('блокування: довірений пристрій + правильний код входить, лист про вхід', () => {
+  const g = fresh(); const dev = trustedDev(g);
+  for (let i = 0; i < 5; i++) g.post({ action: 'login', code: 'bad' + i, ua: 'Attacker' });
+  ok(/^locked/.test(g.post({ action: 'login', code: '48271593' }).error), 'без пристрою має бути заблоковано');
+  const r = g.post({ action: 'login', code: '48271593', device: dev, ua: 'Lana iPhone' }); ok(r.token, JSON.stringify(r));
+  ok(g.post({ action: 'session', token: r.token }).ok);
+  ok(g.mails.some(m => /під час блокування/.test(m.subject)), 'no mail');
+  ok(+g.props.LOCK_UNTIL > Date.now() + g.clock.offset, 'блокування для інших лишається');
+});
+t('блокування: довірений пристрій з неправильним кодом не входить і продовжує рахувати спроби', () => {
+  const g = fresh(); const dev = trustedDev(g);
+  for (let i = 0; i < 5; i++) g.post({ action: 'login', code: 'bad' + i });
+  const r = g.post({ action: 'login', code: 'nope123', device: dev }); ok(/^locked/.test(r.error) && !r.token, JSON.stringify(r));
+  eq(g.props.FAILS, '1');
+});
+t('блокування: підроблений ключ пристрою не допомагає, код навіть не перевіряється', () => {
+  const g = fresh(); trustedDev(g); for (let i = 0; i < 5; i++) g.post({ action: 'login', code: 'bad' + i });
+  const fails = g.props.FAILS; const r = g.post({ action: 'login', code: '48271593', device: 'x'.repeat(50) }); ok(/^locked/.test(r.error)); eq(g.props.FAILS, fails);
+});
+
+/* ---------- резервні копії і стан безпеки ---------- */
+t('резервна копія: таблиця копіюється, секрети не потрапляють у файл налаштувань', () => {
+  const g = fresh(); g.props.TG_TOKEN = '1:AAsecret'; g.props.ANTHROPIC_KEY = 'sk-ant-x'; g.props.GH_TOKEN = 'ghp'; g.props.STAGES = '[1]';
+  g.ctx.backupNow(); eq(g.copies.length, 1); ok(/^Stackup — Заявки · копія /.test(g.copies[0].name));
+  const dir = g.drive[g.props.BACKUP_FOLDER]; const pf = dir.files.find(f => /^Налаштування/.test(f.name)); ok(pf, 'no props file');
+  const txt = pf.bytes.toString('utf8'); ok(!/AAsecret|sk-ant|ghp|CODE_HASH|CODE_SALT|SESSIONS|TRUSTED/.test(txt), txt); ok(/STAGES/.test(txt));
+});
+t('резервна копія: раз на тиждень з планувальника, тримаємо 12 останніх', () => {
+  const g = fresh(); g.ctx.maybeBackup(); g.ctx.maybeBackup(); eq(g.copies.length, 1);
+  for (let i = 0; i < 14; i++) { g.clock.offset += 7 * 864e5 + MIN; g.ctx.maybeBackup(); }
+  eq(g.copies.length, 15); const dir = g.drive[g.props.BACKUP_FOLDER];
+  eq(dir.files.filter(f => !f.trashed && /копія/.test(f.name)).length, 12); eq(dir.files.filter(f => !f.trashed && /^Налаштування/.test(f.name)).length, 12);
+});
+t('стан безпеки: лише з сесією; показує входи, пристрої, копію', () => {
+  const g = fresh(); eq(g.post({ action: 'security' }).error, 'unauthorized'); eq(g.post({ action: 'backupNow' }).error, 'unauthorized');
+  trustedDev(g); g.post({ action: 'login', code: 'bad1' }); const s = signIn(g);
+  const st = g.post({ action: 'security', token: s.token }).security; ok(st, 'no state');
+  eq(st.trusted.length, 1); ok(st.events.some(e => e.event === 'bad-code'), JSON.stringify(st.events)); ok(st.events.some(e => e.event === 'login'));
+  eq(st.backupAt, 0); const b = g.post({ action: 'backupNow', token: s.token }); ok(b.ok && b.security.backupAt > 0, JSON.stringify(b));
+  ok(!JSON.stringify(st).includes(g.props.CODE_HASH), 'хеш не віддається');
+});
+
 for (const [m, n] of results) console.log(m, n);
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

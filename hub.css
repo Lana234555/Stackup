@@ -812,3 +812,6 @@ code{font:500 12px 'IBM Plex Mono',monospace;background:var(--card2);padding:2px
 .mp-m.on i{color:#151613}
 .mp-today{display:block;margin:12px auto 0}
 @media (max-width:560px){.mp-pop{left:0;transform:none;width:min(272px,86vw)}}
+
+/* Налаштування → Безпека */
+.sec-ev{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:6px;font-size:13px}.sec-ev li{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.sec-ev em{font-style:normal;color:var(--muted);overflow-wrap:anywhere}

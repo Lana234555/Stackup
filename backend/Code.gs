@@ -21,7 +21,7 @@
  */
 
 // Версія коду сервера. Кабінет перевіряє її через ?action=ping і показує банер, якщо розгортання працює на старому коді.
-const BACKEND_VERSION = '2026-12-12';
+const BACKEND_VERSION = '2026-12-12s';
 const ROOT_NAME = 'Stackup — Брифи';
 const SHEET_NAME = 'Заявки';
 const LOG_SHEET = 'Журнал';
@@ -132,6 +132,8 @@ function doPost(e) {
       case 'session': requireSession(d); return out({ ok: true });
       case 'logout': return out(logout(d));
       case 'logoutAll': requireSession(d); revokeEverything(); audit('logout-all', ua(d)); return out({ ok: true });
+      case 'security': requireSession(d); return out(securityState());
+      case 'backupNow': requireSession(d); { const at = backupNow(); return out({ ok: true, at, security: securityState().security }); }
       case 'list': requireSession(d); { const items = list(); return out({ ok: true, items, stages: getStages(), profiles: profilesAll(), schema: getSchema(), seen: seenGet(items) }); }
       case 'seen': requireSession(d); return out(seenMark(d));
       case 'acGet': requireSession(d); return out(acGet());
@@ -204,16 +206,29 @@ function doGet(e) {
    ===================================================================== */
 function login(d) {
   return withLock(() => {
-    checkLock();
+    // Блокування після підбору не зачиняє двері перед власницею: з довіреного пристрою
+    // (ключ є лише на її телефоні/комп’ютері) і з правильним кодом вхід працює й під час блокування.
+    // Без довіреного пристрою під час блокування код навіть не перевіряється.
+    const lockedUntil = +props().getProperty('LOCK_UNTIL') || 0;
+    const locked = lockedUntil > Date.now();
+    const trusted = trustedDevice(d.device);
+    if (locked && !trusted) throw new Error('locked:' + lockedUntil);
     const p = props();
     if (!p.getProperty('CODE_HASH')) throw new Error('not configured');
     const code = typeof d.code === 'string' ? d.code : '';
     if (!code || code.length > SEC.CODE_MAX || !checkCode(code)) {
       failed('bad-code', d);
+      if (locked) throw new Error('locked:' + (+props().getProperty('LOCK_UNTIL') || lockedUntil));
       throw new Error('bad code');
     }
     // код правильний
-    if (p.getProperty('TWO_FACTOR') === 'off' || trustedDevice(d.device)) {
+    if (locked) {
+      const s = newSession(d);
+      audit('login', 'під час блокування · довірений пристрій · ' + ua(d));
+      notify('Вхід у CRM Stackup під час блокування', 'Щойно виконано вхід з довіреного пристрою, поки вхід для інших заблоковано після невдалих спроб.<br>' + esc(ua(d)) + '<br>' + esc(now()) + '<br><br>Якщо це були не ви — запустіть logoutEverywhere() і змініть код.');
+      return { ok: true, token: s, ttl: SEC.SESSION_MAX_MS / 1000 };
+    }
+    if (p.getProperty('TWO_FACTOR') === 'off' || trusted) {
       resetFails();
       const s = newSession(d);
       audit('login', (p.getProperty('TWO_FACTOR') === 'off' ? '2FA вимкнено · ' : 'довірений пристрій · ') + ua(d));
@@ -369,6 +384,72 @@ function stretchLegacy(code, salt) {
   let h = Utilities.computeHmacSha256Signature(code, salt);
   for (let i = 1; i < 2000; i++) h = Utilities.computeHmacSha256Signature(h, Utilities.newBlob(salt + code).getBytes());
   return Utilities.base64Encode(h);
+}
+
+/* =====================================================================
+   БЕЗПЕКА: стан і резервні копії
+   Раз на тиждень (з планувальника publishDue) таблиця з усіма аркушами копіюється
+   в папку «Stackup — Резервні копії» на вашому Google Drive, разом з файлом
+   налаштувань (колонки воронки, теги, поля). Секрети (ключі, токени, хеш коду,
+   сесії) у копію НЕ потрапляють. Зберігаються останні 12 копій.
+   Зробити копію вручну: backupNow() у редакторі або кнопка в Налаштування → Безпека.
+   ===================================================================== */
+const BACKUP = { EVERY_DAYS: 7, KEEP: 12, FOLDER: 'Stackup — Резервні копії', SHEET_PREFIX: 'Stackup — Заявки · копія ', PROPS_PREFIX: 'Налаштування · ' };
+const BACKUP_SECRET = /TOKEN|KEY|SECRET|HASH|SALT|SESSION|TRUSTED|PRIVATE|OTP|PUSH_SUBS|FAILS|LOCK|NEW_CODE|PASS/i;
+function backupFolder() {
+  const p = props(), id = p.getProperty('BACKUP_FOLDER');
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!(f.isTrashed && f.isTrashed())) return f; } catch (e) { /* папку видалили — створимо нову */ } }
+  const f = DriveApp.createFolder(BACKUP.FOLDER);
+  p.setProperty('BACKUP_FOLDER', f.getId());
+  return f;
+}
+function backupNow() {
+  const p = props(), ssId = p.getProperty('SHEET_ID');
+  if (!ssId) throw new Error('not configured');
+  rateLimit('backup', 6);
+  const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH-mm');
+  const dir = backupFolder();
+  DriveApp.getFileById(ssId).makeCopy(BACKUP.SHEET_PREFIX + stamp, dir);
+  const all = p.getProperties(), keep = {};
+  Object.keys(all).filter(k => !BACKUP_SECRET.test(k)).sort().forEach(k => { keep[k] = all[k]; });
+  dir.createFile(BACKUP.PROPS_PREFIX + stamp + '.json', JSON.stringify(keep, null, 1), MimeType.PLAIN_TEXT);
+  pruneBackups(dir);
+  p.setProperty('BACKUP_AT', String(Date.now()));
+  audit('backup', stamp);
+  return Date.now();
+}
+function pruneBackups(dir) {
+  const files = [], it = dir.getFiles();
+  while (it.hasNext()) files.push(it.next());
+  [BACKUP.SHEET_PREFIX, BACKUP.PROPS_PREFIX].forEach(prefix => {
+    files.filter(f => f.getName().indexOf(prefix) === 0).sort((a, b) => (a.getName() < b.getName() ? 1 : -1))
+      .slice(BACKUP.KEEP).forEach(f => f.setTrashed(true));
+  });
+}
+function maybeBackup() {
+  if (Date.now() - (+props().getProperty('BACKUP_AT') || 0) >= BACKUP.EVERY_DAYS * 864e5) backupNow();
+}
+/** Що бачить Лана в Налаштування → Безпека: копії, пристрої, сесії, блокування, останні входи. */
+function securityState() {
+  const p = props(), until = +p.getProperty('LOCK_UNTIL') || 0;
+  let events = [];
+  try {
+    const sh = SpreadsheetApp.openById(p.getProperty('SHEET_ID')).getSheetByName(LOG_SHEET);
+    if (sh) {
+      const n = sh.getLastRow();
+      if (n > 1) {
+        const from = Math.max(2, n - 199);
+        events = sh.getRange(from, 1, n - from + 1, 3).getValues()
+          .filter(r => /^(login|bad-code|bad-otp|locked|logout-all|code-set|unlock|backup)$/.test(String(r[1])))
+          .slice(-12).reverse().map(r => ({ at: r[0] instanceof Date ? r[0].toISOString() : String(r[0]), event: String(r[1]), detail: String(r[2]).slice(0, 160) }));
+      }
+    }
+  } catch (e) { events = []; }
+  return { ok: true, security: {
+    backupAt: +p.getProperty('BACKUP_AT') || 0, backupEveryDays: BACKUP.EVERY_DAYS, backupKeep: BACKUP.KEEP,
+    sessions: sessions().length, trusted: trustedList().map(x => ({ ua: x.ua, at: x.at, exp: x.exp })),
+    twoFactor: p.getProperty('TWO_FACTOR') !== 'off', lockedUntil: until > Date.now() ? until : 0, events
+  } };
 }
 
 /* =====================================================================
@@ -1163,6 +1244,7 @@ function publishDue() {
   try {
     props().setProperty('CONTENT_TICK', String(Date.now()));
     try { checkAcademy(); } catch (e) { /* Академія не критична */ }
+    try { maybeBackup(); } catch (e) { audit('backup-error', String(e && e.message || e).slice(0, 200)); }
     let m;
     try { m = manifest(true); } catch (e) { return; }
     announceNewContent(m);
