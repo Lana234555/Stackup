@@ -19,14 +19,27 @@ const MAX_FILE = 25 * 1024 * 1024;
 
 const STATUS = { active: ['В роботі', 'peach', '◷'], pitch: ['Продаю', 'lav', '$'], paused: ['На паузі', 'line', '•'], done: ['Завершено', 'mint', '✓'] };
 const KINDS = [
+  ['link', 'Посилання', 'Живий сайт, адмінка, CRM, тестова версія: усе, що відкривається за адресою.'],
   ['report', 'Звіти', 'Звіти клієнту про виконане: що зроблено за тиждень чи місяць, цифри, скріни.'],
+  ['kpi', 'KPI і цифри', 'Показники проєкту: заявки, продажі, відвідуваність, швидкість сайту.'],
   ['presentation', 'Презентація', 'Презентація проєкту: для клієнта, для продажу або для портфоліо.'],
-  ['price', 'Ціна і КП', 'Комерційна пропозиція, кошторис, рахунки, договір.'],
-  ['design', 'Дизайн і сайт', 'Figma, живий сайт, тестова версія, макети.'],
-  ['other', 'Інше', 'Бриф, тексти, фото, доступи, усе інше.']
+  ['price', 'Ціна і КП', 'Комерційна пропозиція, кошторис, рахунки.'],
+  ['docs', 'Документи', 'Договір, ТЗ, бриф, акти, доступи.'],
+  ['design', 'Дизайн', 'Figma, макети, брендбук.'],
+  ['other', 'Інше', 'Тексти, фото, усе інше.']
 ];
-const KIND_ICO = { report: 'chart', presentation: 'layers', price: 'money', design: 'edit', other: 'library' };
+const KIND_ICO = { link: 'globe', report: 'list', kpi: 'chart', presentation: 'layers', price: 'money', docs: 'book', design: 'edit', other: 'library' };
 const ico = n => (window.StackupIcons && window.StackupIcons.svg(n)) || '';
+const WORK = { todo: ['Заплановано', '○'], doing: ['Робимо', '◐'], done: ['Готово', '●'] };
+const EX0 = () => ({ stage: '', work: [], log: [], pay: [], applied: [] });
+const money = n => '$' + Math.round(n).toLocaleString('uk-UA').replace(/\u00a0/g, ' ');
+const earned = p => exOf(p).pay.reduce((a, x) => a + (Number(x.amount) || 0), 0);
+const DAY = 864e5;
+const dueInfo = d => { if (!d) return null; const n = Math.round((new Date(d + 'T12:00:00') - new Date(today() + 'T12:00:00')) / DAY); return { n, tone: n < 0 ? 'late' : n <= 7 ? 'soon' : 'ok', text: n < 0 ? `прострочено ${-n} дн.` : n === 0 ? 'сьогодні' : n === 1 ? 'завтра' : `через ${n} дн.` }; };
+let ptab = store.get('stackup-pj-tab', 'overview');
+const exOf = p => ({ ...EX0(), ...(p.extra || {}) });
+const today = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
+const progress = p => { const w = exOf(p).work; return w.length ? Math.round(w.reduce((a, x) => a + (x.state === 'done' ? 1 : x.state === 'doing' ? .5 : 0), 0) / w.length * 100) : null; };
 const COLORS = ['peach', 'mint', 'blue', 'lav', 'rose', 'stone'];
 const LOCAL = 'stackup-projects-local', DEMO = 'stackup-demo-projects';
 
@@ -36,30 +49,61 @@ let open = null, ed = null, saved = '', saveT = null, saving = null, addKind = n
 /* ---------- дані ---------- */
 async function getSeed() {
   if (seed) return seed;
-  try { const r = await fetch('content/projects.json?t=' + Date.now(), { cache: 'no-store', credentials: 'omit' }); seed = r.ok ? (await r.json()).items || [] : []; } catch (e) { seed = []; }
-  return seed;
+  try { const r = await fetch('content/projects.json?t=' + Date.now(), { cache: 'no-store', credentials: 'omit' }); if (r.ok) seed = (await r.json()).items || []; } catch (e) { /* спробуємо наступного разу */ }
+  return seed || [];
 }
 const localId = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const withIds = l => l.map((x, k) => ({ sort: k + 1, ...x, id: x.id || localId(), materials: (x.materials || []).map(m => ({ added: new Date().toISOString(), ...m, id: m.id || 'm' + Math.random().toString(36).slice(2, 10) })), created: x.created || new Date().toISOString(), updated: x.updated || new Date().toISOString() }));
-async function load() {
-  if (loading) return; loading = true;
+let loadP = null; // одне завантаження на всіх: головна і розділ чекають те саме
+function load() { return loadP || (loadP = load0().finally(() => { loadP = null; })); }
+async function load0() {
+  loading = true;
   try {
-    if (C.demo) { mode = 'demo'; list = store.get(DEMO, null) || withIds(await getSeed()); store.set(DEMO, list); return; }
+    if (C.demo) { mode = 'demo'; list = store.get(DEMO, null) || withIds(await getSeed()); store.set(DEMO, list); loading = false; await applyPatches().catch(() => {}); return; }
     let r;
     try { r = await C.call({ action: 'projects' }); }
     catch (e) {
       if (e.message === 'unauthorized') throw e;
       // сервер ще без «Проєктів»: працюємо на цьому пристрої
-      mode = 'local'; list = store.get(LOCAL, null) || withIds(await getSeed()); store.set(LOCAL, list); return;
+      mode = 'local'; list = store.get(LOCAL, null) || withIds(await getSeed()); store.set(LOCAL, list); loading = false; await applyPatches().catch(() => {}); return;
     }
     mode = 'server';
     if (!r.seeded && !r.items.length) {
       const local = store.get(LOCAL, null), first = local && local.length ? local : await getSeed();
-      r = await C.call({ action: 'projectImport', items: first.map(({ id, created, updated, ...x }) => x) });
+      if (first.length) r = await C.call({ action: 'projectImport', items: first.map(({ id, created, updated, ...x }) => x) });
       if (local) store.set(LOCAL, null);
     }
     list = r.items || [];
   } finally { loading = false; }
+  await applyPatches().catch(() => {});
+}
+// Правки від Claude (content/projects-patch.json): кожна застосовується до проєкту один раз (extra.applied),
+// поля з «was» міняємо лише якщо там досі заготовка — твоє власне не перезаписуємо
+async function saveItem(body) {
+  if (mode === 'server') return (await C.call({ action: 'projectSave', ...body })).item;
+  const item = { ...body, id: body.id || localId(), created: body.created || new Date().toISOString(), updated: new Date().toISOString() };
+  const all = (list || []).filter(x => x.id !== item.id).concat(item); store.set(mode === 'demo' ? DEMO : LOCAL, all);
+  return item;
+}
+async function applyPatches() {
+  if (!list || !list.length) return;
+  if (mode === 'server' && !('extra' in list[0])) return; // сервер ще без «extra»: зачекаємо оновлення
+  let P = [];
+  try { const r = await fetch('content/projects-patch.json?t=' + Date.now(), { cache: 'no-store', credentials: 'omit' }); if (r.ok) P = (await r.json()).patches || []; } catch (e) { return; }
+  for (const pt of P) {
+    const p = list.find(x => String(x.name || '').toLowerCase().includes(String(pt.match || '').toLowerCase()));
+    if (!p || !pt.id || exOf(p).applied.includes(pt.id) || (open && open === p.id)) continue;
+    const n = JSON.parse(JSON.stringify(p)), ex = n.extra = exOf(n), was = pt.was || {};
+    Object.entries(pt.set || {}).forEach(([k, v]) => { if (!(k in was) || !n[k] || n[k] === was[k]) n[k] = v; });
+    if (pt.stage && (!ex.stage || ex.stage === was.stage)) ex.stage = pt.stage;
+    (pt.work || []).forEach(w => { const cur = ex.work.find(x => x.title.toLowerCase() === w.title.toLowerCase()); if (cur) cur.state = w.state || cur.state; else ex.work.push({ id: 'w' + Math.random().toString(36).slice(2, 9), state: 'todo', date: '', ...w }); });
+    (pt.pay || []).forEach(x => { if (!ex.pay.some(y => y.amount === x.amount && y.note === x.note)) ex.pay.push({ id: '$' + Math.random().toString(36).slice(2, 9), date: '', note: '', ...x }); });
+    (pt.log || []).forEach(l => { if (!ex.log.some(x => x.text === l.text)) ex.log.push(l); });
+    (pt.materials || []).forEach(m => { if (!(n.materials || []).some(x => x.url === m.url)) n.materials = (n.materials || []).concat({ id: 'm' + Math.random().toString(36).slice(2, 10), note: '', added: new Date().toISOString(), file: false, ...m }); });
+    Object.entries(pt.kinds || {}).forEach(([u, k]) => (n.materials || []).forEach(m => { if (m.url === u && KINDS.some(x => x[0] === k)) m.kind = k; }));
+    ex.applied = ex.applied.concat(pt.id);
+    try { const item = await saveItem(n); const i = list.findIndex(x => x.id === item.id); if (i >= 0) list[i] = item; } catch (e) { /* наступного разу */ }
+  }
 }
 const byId = id => (list || []).find(x => x.id === id);
 const order = l => l.slice().sort((a, b) => Object.keys(STATUS).indexOf(a.status) - Object.keys(STATUS).indexOf(b.status) || (a.sort || 99) - (b.sort || 99) || String(a.name).localeCompare(String(b.name)));
@@ -78,8 +122,7 @@ function render() {
   const shown = filter === 'all' ? all : all.filter(p => p.status === filter);
   el.innerHTML = head('Проєкти', `${n('active')} В РОБОТІ · ${n('pitch')} ПРОДАЮ`, `<button type="button" class="button primary" data-pjnew><b>Новий проєкт</b><span>＋</span></button>`) +
     banner() +
-    `<p class="pj-intro">Твої поточні роботи. У кожному проєкті: короткий опис, ціна, наступний крок і всі матеріали в одному місці — звіти, презентація, КП, дизайн.</p>
-    <div class="ch-filters" role="group" aria-label="Фільтр">${[['all', 'Усі', all.length]].concat(Object.entries(STATUS).map(([k, [l]]) => [k, l, n(k)])).map(([k, l, c]) => `<button type="button" class="ch-f${filter === k ? ' on' : ''}" data-pjfilter="${k}" aria-pressed="${filter === k}">${l}<em>${c || ''}</em></button>`).join('')}</div>
+    `    <div class="ch-filters" role="group" aria-label="Фільтр">${[['all', 'Усі', all.length]].concat(Object.entries(STATUS).map(([k, [l]]) => [k, l, n(k)])).map(([k, l, c]) => `<button type="button" class="ch-f${filter === k ? ' on' : ''}" data-pjfilter="${k}" aria-pressed="${filter === k}">${l}<em>${c || ''}</em></button>`).join('')}</div>
     ${shown.length ? `<ol class="pj-list">${shown.map(card).join('')}</ol>` : `<div class="ch-none"><span class="ch-none-i" aria-hidden="true">◆</span><p><b>${all.length ? 'Тут порожньо.' : 'Проєктів ще немає.'}</b><br>${all.length ? 'Зміни фільтр.' : 'Додай перший кнопкою «Новий проєкт».'}</p></div>`}`;
   H.subnav();
 }
@@ -89,14 +132,16 @@ function banner() {
   return '';
 }
 function card(p, i) {
-  const [sl, st] = STATUS[p.status] || STATUS.active;
-  const mat = KINDS.slice(0, 3).map(([k, l]) => { const c = ofKind(p, k).length; return `<span class="pj-m${c ? ' has' : ''}">${l}${c ? ' · ' + c : ' · немає'}</span>`; }).join('');
-  return `<li><button type="button" class="pj-card c-${esc(COLORS.includes(p.color) ? p.color : 'peach')}" data-pjopen="${esc(p.id)}" style="--i:${Math.min(i, 10)}">
-    <span class="pj-top"><span class="pill ${st}">${esc(sl.toUpperCase())}</span>${p.deadline ? `<span class="mono pj-due">ДО ${esc(fmt(p.deadline + 'T12:00:00').toUpperCase())}</span>` : ''}${p.price ? `<span class="pj-price">${esc(p.price)}</span>` : ''}</span>
+  const [sl, st] = STATUS[p.status] || STATUS.active, ex = exOf(p), pr = progress(p), du = dueInfo(p.deadline), got = earned(p);
+  const links = ofKind(p, 'link').concat(p.site && !ofKind(p, 'link').some(m => m.url === p.site) ? [{ name: host(p.site), url: p.site }] : []).filter(m => safeUrl(m.url)).slice(0, 3);
+  return `<li><article tabindex="0" class="pj-card c-${esc(COLORS.includes(p.color) ? p.color : 'peach')}" data-pjopen="${esc(p.id)}" style="--i:${Math.min(i, 10)}">
+    <span class="pj-top"><span class="pill ${st}">${esc(sl.toUpperCase())}</span>${du ? `<span class="pj-due t-${du.tone}">◷ ${esc(fmt(p.deadline + 'T12:00:00').toUpperCase())} · ${esc(du.text)}</span>` : '<span class="pj-due t-none">◷ ТЕРМІН НЕ ЗАДАНО</span>'}</span>
     <b class="pj-name">${esc(p.name || 'Без назви')}</b>${p.client ? `<span class="pj-client">${esc(p.client)}</span>` : ''}
-    ${p.summary ? `<span class="pj-sum">${esc(p.summary)}</span>` : ''}
-    ${p.next ? `<span class="pj-next"><i>→</i>${esc(p.next)}</span>` : ''}
-    <span class="pj-mats mono">${mat}</span></button></li>`;
+    <span class="pj-kpis"><span><small class="mono">ЗАРОБЛЕНО</small><b>${got ? money(got) : '—'}</b></span><span><small class="mono">ЗАРАЗ</small><b>${esc(p.price || '—')}</b></span><span><small class="mono">ПРОГРЕС</small><b>${pr != null ? pr + '%' : '—'}</b></span></span>
+    ${pr != null ? `<span class="pj-prog"><i style="width:${pr}%"></i></span>` : ''}
+    ${ex.stage ? `<span class="pj-stage"><small class="mono">ЕТАП</small>${esc(ex.stage)}</span>` : ''}
+    ${p.next ? `<span class="pj-next"><small class="mono">НАСТУПНИЙ КРОК</small><span>${esc(p.next)}</span></span>` : ''}
+    <span class="pj-foot">${links.length ? `<span class="pj-links">${links.map(m => `<a href="${esc(safeUrl(m.url))}" target="_blank" rel="noopener noreferrer">↗ ${esc(m.name || host(m.url))}</a>`).join('')}</span>` : '<span></span>'}<button type="button" class="pj-edit mono" data-pjopen="${esc(p.id)}">ВІДКРИТИ →</button></span></article></li>`;
 }
 function subnav() {
   const all = list ? order(list) : [], n = k => all.filter(p => p.status === k).length;
@@ -110,14 +155,15 @@ function subnav() {
 const sig = () => JSON.stringify(ed);
 function startEdit(id) {
   const p = id ? byId(id) : null;
-  open = id || 'new'; addKind = null;
-  ed = p ? JSON.parse(JSON.stringify(p)) : { id: '', name: '', client: '', status: filter in STATUS ? filter : 'active', color: COLORS[(list || []).length % COLORS.length], summary: '', next: '', deadline: '', price: '', priceNote: '', site: '', notes: '', materials: [] };
+  open = id || 'new'; addKind = null; if (id) ptab = 'overview';
+  ed = p ? JSON.parse(JSON.stringify(p)) : { id: '', name: '', client: '', status: filter in STATUS ? filter : 'active', color: COLORS[(list || []).length % COLORS.length], summary: '', next: '', deadline: '', price: '', priceNote: '', site: '', notes: '', materials: [], extra: EX0() };
+  ed.extra = exOf(ed);
   saved = sig(); render(); scrollTo({ top: 0, behavior: 'smooth' });
   if (!p) setTimeout(() => { const n = $('#pjName'); n && n.focus(); }, 60);
 }
 function field(id, label, val, o = {}) {
   const a = `id="${id}" maxlength="${o.max || 200}"${o.ph ? ` placeholder="${esc(o.ph)}"` : ''}`;
-  return `<label class="v-label mono" for="${id}">${label}</label>${o.rows ? `<textarea ${a} rows="${o.rows}">${esc(val)}</textarea>` : `<input type="${o.type || 'text'}" ${a} value="${esc(val)}"${o.type === 'url' ? ' inputmode="url"' : ''}>`}`;
+  return `<div class="pj-f"><label class="v-label mono" for="${id}">${label}</label>${o.rows ? `<textarea ${a} rows="${o.rows}">${esc(val)}</textarea>` : `<input type="${o.type || 'text'}" ${a} value="${esc(val)}"${o.type === 'url' ? ' inputmode="url"' : ''}>`}</div>`;
 }
 function matRow(m) {
   const u = safeUrl(m.url);
@@ -128,37 +174,79 @@ function matBox([k, l, hint]) {
   const ms = ofKind(ed, k), files = mode === 'server';
   return `<section class="panel pj-box k-${k}" id="pjk-${k}"><div class="panel-h"><h2><span class="pj-box-i" aria-hidden="true">${ico(KIND_ICO[k])}</span>${l}</h2><span class="mono">${ms.length || ''}</span></div>
     ${ms.length ? `<ul class="pj-mats-l">${ms.map(matRow).join('')}</ul>` : `<p class="lib-note">${esc(hint)}</p>`}
-    ${addKind === k ? `<div class="pj-add"><input type="text" id="pjAddName" maxlength="160" placeholder="Назва, наприклад: Звіт за грудень"><input type="url" id="pjAddUrl" inputmode="url" maxlength="1000" placeholder="https://… (Google Drive, Figma, Canva, сайт)">
-      <div class="set-acts"><button type="button" class="button primary sm" data-pjaddok="${k}"><b>Додати</b><span>✓</span></button><button type="button" class="button ghost sm" data-pjaddno><b>Скасувати</b><span>×</span></button></div></div>`
+    ${addKind === k ? addForm(k)
     : `<div class="pj-box-acts"><button type="button" class="link mono" data-pjadd="${k}">＋ ПОСИЛАННЯ</button>${files ? `<label class="link mono pj-up">⇧ ФАЙЛ<input type="file" data-pjfile="${k}" multiple hidden></label>` : ''}</div>`}</section>`;
 }
+const PTABS = [['overview', 'Огляд'], ['files', 'Матеріали'], ['settings', 'Налаштування']];
 function renderEditor(el) {
-  const p = ed, isNew = !p.id;
+  const p = ed, isNew = !p.id, ex = p.extra, [sl, st] = STATUS[p.status] || STATUS.active;
+  const tab = isNew ? 'settings' : PTABS.some(x => x[0] === ptab) ? ptab : 'overview';
+  const nFiles = (p.materials || []).length;
   el.innerHTML = `<button type="button" class="link mono cp-back" data-pjback>← УСІ ПРОЄКТИ</button>` +
-    head(esc(p.name || 'Новий проєкт'), isNew ? 'НОВИЙ · ЗБЕРЕЖЕТЬСЯ, ЩОЙНО ДОДАСИ НАЗВУ' : 'ЗМІНИ ЗБЕРІГАЮТЬСЯ САМІ' + (p.updated ? ' · ' + esc(fmt(p.updated, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).toUpperCase()) : ''), `<span class="mono cp-save" id="pjSave"></span>`) + banner() +
-  `<div class="pj-wrap c-${esc(p.color)}">
-    <section class="panel pj-about"><div class="panel-h"><h2>Про проєкт</h2></div>
-      ${field('pjName', 'НАЗВА', p.name, { max: 120, ph: 'Наприклад: English курс' })}
-      ${field('pjClient', 'КЛІЄНТ', p.client, { max: 120, ph: 'Хто замовник (або «свій продукт»)' })}
-      <span class="v-label mono">СТАТУС</span><div class="chips pj-st" role="radiogroup" aria-label="Статус">${Object.entries(STATUS).map(([k, [l]]) => `<button type="button" role="radio" data-pjst="${k}" aria-checked="${p.status === k}" aria-pressed="${p.status === k}">${l}</button>`).join('')}</div>
-      ${field('pjSummary', 'КОРОТКИЙ ОПИС', p.summary, { rows: 4, max: 3000, ph: 'Що це за проєкт, що ми робимо, для кого' })}
-      ${field('pjNext', 'НАСТУПНИЙ КРОК', p.next, { max: 500, ph: 'Що зробити далі' })}
-      <div class="tk-row">${`<label class="v-label mono">ТЕРМІН<input type="date" id="pjDeadline" value="${esc(p.deadline || '')}"></label>`}<label class="v-label mono">САЙТ<input type="url" id="pjSite" inputmode="url" maxlength="500" placeholder="https://…" value="${esc(p.site || '')}"></label></div>
-      ${p.site && safeUrl(p.site) ? `<a class="link mono pj-site" href="${esc(safeUrl(p.site))}" target="_blank" rel="noopener noreferrer">↗ ВІДКРИТИ ${esc(host(p.site).toUpperCase())}</a>` : ''}
-      <span class="v-label mono">КОЛІР КАРТКИ</span><div class="pj-colors" role="radiogroup" aria-label="Колір">${COLORS.map(c => `<button type="button" class="pj-sw c-${c}" role="radio" data-pjcolor="${c}" aria-checked="${p.color === c}" aria-label="${c}"></button>`).join('')}</div>
-      ${field('pjNotes', 'НОТАТКИ', p.notes, { rows: 4, max: 5000, ph: 'Доступи, домовленості, ідеї (бачиш лише ти)' })}
-      ${isNew ? '' : '<div class="cp-acts"><button type="button" class="link mono del" data-pjdel>ВИДАЛИТИ ПРОЄКТ</button></div>'}
-    </section>
-    <div class="pj-side">
-      <section class="panel pj-pricebox"><div class="panel-h"><h2>Ціна</h2>${p.price ? `<span class="pj-price big">${esc(p.price)}</span>` : ''}</div>
-        <div class="tk-row"><label class="v-label mono">СУМА<input type="text" id="pjPrice" maxlength="80" placeholder="$1 200" value="${esc(p.price || '')}"></label></div>
-        ${field('pjPriceNote', 'ЩО ВХОДИТЬ / ОПЛАТА', p.priceNote, { rows: 2, max: 500, ph: 'Наприклад: дизайн + верстка, 50% передоплата отримано' })}
-        <p class="mono v-hint">КП І РАХУНКИ ДОДАВАЙ НИЖЧЕ, У «ЦІНА І КП»</p></section>
-      ${KINDS.map(matBox).join('')}
-      ${mode === 'server' ? '<p class="mono v-hint">ФАЙЛИ ДО 25 МБ ЛЯГАЮТЬ У GOOGLE DRIVE: ПАПКА КАБІНЕТУ → ПРОЄКТИ → НАЗВА ПРОЄКТУ</p>' : ''}
-    </div>
-  </div>`;
+    `<header class="hub-top pj-head c-${esc(p.color)}"><div class="top-title"><h1>${esc(p.name || 'Новий проєкт')}</h1><span class="pill ${st}">${esc(sl.toUpperCase())}</span>${p.client ? `<span class="mono">${esc(p.client.toUpperCase())}</span>` : ''}</div><div class="hub-tools"><span class="mono cp-save" id="pjSave">${isNew ? 'ЗБЕРЕЖЕТЬСЯ, ЩОЙНО ДОДАСИ НАЗВУ' : 'ЗМІНИ ЗБЕРІГАЮТЬСЯ САМІ'}</span></div></header>` + banner() +
+    `<div class="pj-tabs" role="tablist">${PTABS.map(([k, l]) => `<button type="button" role="tab" data-pjtab="${k}" aria-selected="${tab === k}"${isNew && k !== 'settings' ? ' disabled' : ''}>${l}${k === 'files' && nFiles ? ` <sup>${nFiles}</sup>` : ''}</button>`).join('')}</div>
+    <div class="pj-body c-${esc(p.color)}">${tab === 'overview' ? overview() : tab === 'files' ? files() : settings(isNew)}</div>`;
   H.subnav();
+}
+function overview() {
+  const p = ed, ex = p.extra, du = dueInfo(p.deadline), pr = progress(p), got = earned(p), done = ex.work.filter(w => w.state === 'done').length;
+  return `<div class="pj-stats">
+    <label class="pj-stat s-next"><small class="mono">НАСТУПНИЙ КРОК</small><input type="text" id="pjNext" maxlength="500" placeholder="Що робимо далі?" value="${esc(p.next || '')}"></label>
+    <label class="pj-stat s-due t-${du ? du.tone : 'none'}"><small class="mono">ТЕРМІН</small><input type="date" id="pjDeadline" required value="${esc(p.deadline || '')}" aria-label="Термін"><em>${du ? esc(du.text) : 'натисни, щоб задати'}</em></label>
+    <label class="pj-stat"><small class="mono">ЕТАП</small><input type="text" id="pjStage" maxlength="200" placeholder="Наприклад: CRM" value="${esc(ex.stage || '')}"></label>
+    <div class="pj-stat"><small class="mono">ЗАРОБЛЕНО</small><b>${got ? money(got) : '$0'}</b><em>${ex.pay.length ? ex.pay.length + ' ' + plural(ex.pay.length, 'оплата', 'оплати', 'оплат') : 'оплат ще немає'}</em></div>
+    <label class="pj-stat s-wide"><small class="mono">ПОТОЧНА РОБОТА</small><input type="text" id="pjPrice" maxlength="80" placeholder="$500–700" value="${esc(p.price || '')}"><input type="text" id="pjPriceNote" class="pj-sub" maxlength="500" placeholder="за що: наприклад, CRM" value="${esc(p.priceNote || '')}"></label>
+    <div class="pj-stat"><small class="mono">ПРОГРЕС</small><b>${pr != null ? pr + '%' : '—'}</b>${pr != null ? `<span class="pj-prog"><i style="width:${pr}%"></i></span><em>${done} з ${ex.work.length} готово</em>` : '<em>додай пункти в «Що робимо»</em>'}</div>
+  </div>
+  <div class="pj-grid">
+    <div class="pj-col">${workPanel()}${logPanel()}</div>
+    <div class="pj-col">${payPanel()}${linksPanel()}</div>
+  </div>`;
+}
+function payPanel() {
+  const L = ed.extra.pay.map((x, k) => ({ ...x, k })).sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.k - a.k), got = earned(ed);
+  return `<section class="panel pj-pay"><div class="panel-h"><h2>Оплати</h2><span class="mono">${got ? 'РАЗОМ ' + money(got) : ''}</span></div>
+    ${L.length ? `<ul class="pj-pl">${L.map(x => `<li><b>${money(x.amount)}</b><span>${esc(x.note || 'Оплата')}</span><small class="mono">${x.date ? esc(fmt(x.date + 'T12:00:00', { day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase()) : 'РАНІШЕ'}</small><button type="button" class="link mono" data-pjpdel="${x.k}" aria-label="Видалити оплату">×</button></li>`).join('')}</ul>` : '<p class="lib-note">Записуй кожну оплату, і сума «Зароблено» порахується сама.</p>'}
+    <div class="pj-padd"><input type="number" id="pjPayAmt" min="1" step="1" inputmode="decimal" placeholder="Сума, $" aria-label="Сума в доларах"><input type="text" id="pjPayNote" maxlength="200" placeholder="За що" aria-label="За що"><input type="date" id="pjPayDate" value="${today()}" aria-label="Дата"><button type="button" class="button primary sm" data-pjpadd><b>Додати</b><span>＋</span></button></div></section>`;
+}
+function linksPanel() {
+  const L = ofKind(ed, 'link');
+  return `<section class="panel pj-lk"><div class="panel-h"><h2>Посилання</h2><button type="button" class="link mono" data-pjtab="files">УСІ МАТЕРІАЛИ →</button></div>
+    ${L.length ? `<ul class="pj-mats-l">${L.map(matRow).join('')}</ul>` : '<p class="lib-note">Сайт, адмінка, CRM, тестова версія.</p>'}
+    ${addKind === 'link' ? addForm('link') : `<div class="pj-box-acts"><button type="button" class="link mono" data-pjadd="link">＋ ДОДАТИ ПОСИЛАННЯ</button></div>`}</section>`;
+}
+function addForm(k) {
+  return `<div class="pj-add"><input type="text" id="pjAddName" maxlength="160" placeholder="Назва, наприклад: Адмінка сайту"><input type="url" id="pjAddUrl" inputmode="url" maxlength="1000" placeholder="https://…">
+    <div class="pj-add-acts"><button type="button" class="button primary sm" data-pjaddok="${k}"><b>Додати</b><span>✓</span></button><button type="button" class="button ghost sm" data-pjaddno><b>Скасувати</b><span>×</span></button></div></div>`;
+}
+function files() {
+  return `<p class="pj-intro">Документи, презентації, KPI, звіти: посилання або файл (лягає в Google Drive).</p><div class="pj-files">${KINDS.map(matBox).join('')}</div>`;
+}
+function settings(isNew) {
+  const p = ed;
+  return `<section class="panel pj-set"><div class="pj-form">
+      ${field('pjName', 'НАЗВА', p.name, { max: 120, ph: 'Наприклад: English курс' })}
+      ${field('pjClient', 'КЛІЄНТ', p.client, { max: 120, ph: 'Хто замовник або «Свій проєкт»' })}
+      <div class="pj-f"><span class="v-label mono">СТАТУС</span><div class="chips pj-st" role="radiogroup" aria-label="Статус">${Object.entries(STATUS).map(([k, [l]]) => `<button type="button" role="radio" data-pjst="${k}" aria-checked="${p.status === k}" aria-pressed="${p.status === k}">${l}</button>`).join('')}</div></div>
+      <div class="pj-f"><span class="v-label mono">КОЛІР</span><div class="pj-colors" role="radiogroup" aria-label="Колір">${COLORS.map(c => `<button type="button" class="pj-sw c-${c}" role="radio" data-pjcolor="${c}" aria-checked="${p.color === c}" aria-label="${c}"></button>`).join('')}</div></div>
+      ${field('pjSite', 'ГОЛОВНИЙ САЙТ', p.site, { max: 500, type: 'url', ph: 'https://…' })}
+      ${field('pjSummary', 'ОПИС (НЕОБОВ’ЯЗКОВО)', p.summary, { rows: 3, max: 3000, ph: 'Для себе: що це за проєкт' })}
+      ${field('pjNotes', 'НОТАТКИ', p.notes, { rows: 4, max: 5000, ph: 'Доступи, домовленості, ідеї' })}
+    </div>${isNew ? '' : '<div class="pj-danger"><button type="button" class="dm-del" data-pjdel>Видалити проєкт</button></div>'}</section>`;
+}
+function workPanel() {
+  const w = ed.extra.work, pr = progress(ed), done = w.filter(x => x.state === 'done').length;
+  return `<section class="panel pj-work"><div class="panel-h"><h2>Що робимо</h2>${pr != null ? `<span class="mono">${done}/${w.length} ГОТОВО · ${pr}%</span>` : ''}</div>
+    ${pr != null ? `<span class="pj-prog big"><i style="width:${pr}%"></i></span>` : '<p class="lib-note">Етапи й частини роботи: сайт, адмінка, CRM, домен… Натискай на кружечок, щоб змінити стан: заплановано → робимо → готово.</p>'}
+    <ul class="pj-wl">${w.map(x => `<li class="w-${x.state}"><button type="button" class="pj-ws" data-pjws="${esc(x.id)}" title="${esc(WORK[x.state][0])} — натисни, щоб змінити" aria-label="${esc(x.title)}: ${esc(WORK[x.state][0])}"><i aria-hidden="true"></i></button>
+      <input type="text" data-pjwt="${esc(x.id)}" maxlength="200" value="${esc(x.title)}" aria-label="Назва пункту"><span class="mono pj-wst">${esc(WORK[x.state][0].toUpperCase())}</span><button type="button" class="link mono" data-pjwdel="${esc(x.id)}" aria-label="Прибрати ${esc(x.title)}">×</button></li>`).join('')}</ul>
+    <div class="pj-wadd"><input type="text" id="pjWorkNew" maxlength="200" placeholder="Новий пункт, наприклад: CRM для студії"><button type="button" class="button primary sm" data-pjwadd><b>Додати</b><span>＋</span></button></div></section>`;
+}
+function logPanel() {
+  const L = ed.extra.log.map((l, k) => ({ ...l, k })).sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.k - a.k);
+  return `<section class="panel pj-log"><div class="panel-h"><h2>Хід роботи</h2><span class="mono">${L.length || ''}</span></div>
+    <div class="pj-ladd"><input type="date" id="pjLogDate" value="${today()}" aria-label="Дата"><textarea id="pjLogText" rows="2" maxlength="600" placeholder="Що змінилось або що зробили"></textarea><button type="button" class="button primary sm" data-pjladd><b>Записати</b><span>＋</span></button></div>
+    ${L.length ? `<ol class="pj-ll">${L.map(l => `<li><span class="mono">${esc(l.date ? fmt(l.date + 'T12:00:00', { day: 'numeric', month: 'short', year: 'numeric' }).toUpperCase() : 'БЕЗ ДАТИ')}</span><p>${esc(l.text)}</p><button type="button" class="link mono" data-pjldel="${l.k}" aria-label="Видалити запис">×</button></li>`).join('')}</ol>` : '<p class="lib-note">Тут видно, як рухається проєкт: що зробили і коли.</p>'}</section>`;
 }
 function saveState(t) { const s = $('#pjSave'); if (s) { s.textContent = t; s.classList.remove('pop'); void s.offsetWidth; s.classList.add('pop'); } }
 function later() { clearTimeout(saveT); saveState('•'); saveT = setTimeout(persist, 900); }
@@ -172,16 +260,11 @@ async function persist() {
   const snap = sig(), body = JSON.parse(snap);
   saveState('ЗБЕРІГАЮ…');
   saving = (async () => {
-    let item;
-    if (mode === 'server') item = (await C.call({ action: 'projectSave', ...body })).item;
-    else {
-      item = { ...body, id: body.id || localId(), created: body.created || new Date().toISOString(), updated: new Date().toISOString() };
-      const all = (list || []).filter(x => x.id !== item.id).concat(item); store.set(mode === 'demo' ? DEMO : LOCAL, all);
-    }
+    const item = await saveItem(body);
     const i = list.findIndex(x => x.id === item.id); if (i >= 0) list[i] = item; else list.push(item);
     if (ed && (ed.id === item.id || !ed.id)) {
       const wasNew = !ed.id, typed = sig() !== snap, srv = { id: item.id, updated: item.updated, created: item.created, materials: item.materials };
-      Object.assign(ed, srv);
+      Object.assign(ed, srv); if (!typed && item.extra) ed.extra = JSON.parse(JSON.stringify(item.extra));
       if (open === 'new') open = item.id;
       saved = typed ? JSON.stringify({ ...JSON.parse(snap), ...srv }) : sig(); // набране під час збереження збережеться наступним разом
       if (wasNew) { const sub = $('#secProjects .hub-top .mono'); if (sub) sub.textContent = 'ЗМІНИ ЗБЕРІГАЮТЬСЯ САМІ'; }
@@ -220,12 +303,21 @@ function close() { const p = persist(); open = null; ed = null; addKind = null; 
 document.addEventListener('click', e => {
   const t = e.target; if (!t.closest('#secProjects, #subNav')) return;
   if (t.closest('[data-pjnew]')) { (ed ? persist() : Promise.resolve()).then(() => startEdit(null)); return; }
+  if (t.closest('.pj-card a')) return;
   const o = t.closest('[data-pjopen]'); if (o) { (ed ? persist() : Promise.resolve()).then(() => startEdit(o.dataset.pjopen)); return; }
   const f = t.closest('[data-pjfilter]'); if (f) { filter = f.dataset.pjfilter; store.set('stackup-pj-filter', filter); if (ed) close(); else render(); return; }
   if (t.closest('[data-pjback]')) { close(); return; }
   if (!ed) return;
   const s = t.closest('[data-pjst]'); if (s) { ed.status = s.dataset.pjst; render(); later(); return; }
   const c = t.closest('[data-pjcolor]'); if (c) { ed.color = c.dataset.pjcolor; render(); later(); return; }
+  const tb = t.closest('[data-pjtab]'); if (tb && !tb.disabled) { ptab = tb.dataset.pjtab; store.set('stackup-pj-tab', ptab); addKind = null; render(); return; }
+  if (t.closest('[data-pjpadd]')) { addPay(); return; }
+  const pd = t.closest('[data-pjpdel]'); if (pd) { const x = ed.extra.pay[+pd.dataset.pjpdel]; if (!x || !confirm(`Видалити оплату ${money(x.amount)}?`)) return; ed.extra.pay.splice(+pd.dataset.pjpdel, 1); render(); later(); return; }
+  const ws = t.closest('[data-pjws]'); if (ws) { const w = ed.extra.work.find(x => x.id === ws.dataset.pjws); if (w) { w.state = { todo: 'doing', doing: 'done', done: 'todo' }[w.state]; if (w.state === 'done') w.date = today(); render(); later(); } return; }
+  const wd = t.closest('[data-pjwdel]'); if (wd) { ed.extra.work = ed.extra.work.filter(x => x.id !== wd.dataset.pjwdel); render(); later(); return; }
+  if (t.closest('[data-pjwadd]')) { addWork(); return; }
+  if (t.closest('[data-pjladd]')) { addLog(); return; }
+  const ld = t.closest('[data-pjldel]'); if (ld) { if (!confirm('Видалити цей запис?')) return; ed.extra.log.splice(+ld.dataset.pjldel, 1); render(); later(); return; }
   const a = t.closest('[data-pjadd]'); if (a) { addKind = a.dataset.pjadd; render(); const n = $('#pjAddName'); n && n.focus(); return; }
   if (t.closest('[data-pjaddno]')) { addKind = null; render(); return; }
   const ok = t.closest('[data-pjaddok]'); if (ok) { addLink(ok.dataset.pjaddok); return; }
@@ -243,6 +335,21 @@ document.addEventListener('click', e => {
     })();
   }
 });
+function addPay() {
+  const a = $('#pjPayAmt'), v = parseFloat(String(a && a.value || '').replace(',', '.'));
+  if (!(v > 0)) { a && a.focus(); return; }
+  ed.extra.pay.push({ id: '$' + Date.now().toString(36), amount: v, note: ($('#pjPayNote') || {}).value.trim(), date: ($('#pjPayDate') || {}).value || today() });
+  render(); later();
+}
+function addWork() {
+  const i = $('#pjWorkNew'), v = i ? i.value.trim() : ''; if (!v) { i && i.focus(); return; }
+  ed.extra.work.push({ id: 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), title: v, state: 'todo', date: '' });
+  render(); later(); const n = $('#pjWorkNew'); n && n.focus();
+}
+function addLog() {
+  const t = $('#pjLogText'), v = t ? t.value.trim() : ''; if (!v) { t && t.focus(); return; }
+  ed.extra.log.push({ date: ($('#pjLogDate') || {}).value || today(), text: v }); render(); later();
+}
 function addLink(kind) {
   const name = ($('#pjAddName') || {}).value || '', url = safeUrl(($('#pjAddUrl') || {}).value);
   if (!url) { C.toast('<b>Встав посилання, що починається з https://</b>'); const u = $('#pjAddUrl'); u && u.focus(); return; }
@@ -251,13 +358,21 @@ function addLink(kind) {
 }
 const FIELDS = { pjName: 'name', pjClient: 'client', pjSummary: 'summary', pjNext: 'next', pjDeadline: 'deadline', pjSite: 'site', pjNotes: 'notes', pjPrice: 'price', pjPriceNote: 'priceNote' };
 document.addEventListener('input', e => {
-  const k = FIELDS[e.target.id]; if (!k || !ed) return;
+  if (!ed) return;
+  if (e.target.id === 'pjStage') { ed.extra.stage = e.target.value; later(); return; }
+  const wt = e.target.dataset && e.target.dataset.pjwt; if (wt) { const w = ed.extra.work.find(x => x.id === wt); if (w) { w.title = e.target.value; later(); } return; }
+  const k = FIELDS[e.target.id]; if (!k) return;
   ed[k] = e.target.value;
   if (k === 'name') { const h = $('#secProjects .hub-top h1'); if (h) h.textContent = ed.name || 'Новий проєкт'; }
   later();
 });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target.id === 'pjAddUrl' || e.target.id === 'pjAddName') && addKind) { e.preventDefault(); addLink(addKind); } });
-document.addEventListener('change', e => { const f = e.target.closest && e.target.closest('[data-pjfile]'); if (f && f.files && f.files.length) { upload(f.dataset.pjfile, f.files); f.value = ''; } });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && ['pjPayAmt', 'pjPayNote'].includes(e.target.id)) { e.preventDefault(); addPay(); return; }
+  if (e.key === 'Enter' && e.target.id === 'pjWorkNew') { e.preventDefault(); addWork(); return; }
+  if (e.key === 'Enter' && !e.shiftKey && e.target.id === 'pjLogText') { e.preventDefault(); addLog(); return; }
+  if (e.key === 'Enter' && e.target.matches && e.target.matches('article.pj-card')) { startEdit(e.target.dataset.pjopen); return; }
+  if (e.key === 'Enter' && (e.target.id === 'pjAddUrl' || e.target.id === 'pjAddName') && addKind) { e.preventDefault(); addLink(addKind); } });
+document.addEventListener('change', e => { if (ed && e.target.id === 'pjDeadline') { ed.deadline = e.target.value; render(); persist(); return; } const f = e.target.closest && e.target.closest('[data-pjfile]'); if (f && f.files && f.files.length) { upload(f.dataset.pjfile, f.files); f.value = ''; } });
 document.addEventListener('visibilitychange', () => { if (document.hidden && ed) persist(); });
 addEventListener('beforeunload', () => { if (ed && sig() !== saved) persist(); });
 document.addEventListener('stackup:wipe', () => { list = null; open = null; ed = null; });

@@ -261,6 +261,21 @@ html.light .pj-site{color:#cf6a33}
 html.light .pj-box-i{background:#1717140c;color:var(--pj,#cf6a33)}
 html.light .pj-mat .link:hover{color:#c2200a}
 html.light .pj-box-acts .link,html.light .pj-up{color:#cf6a33}
+html.light .pj-stage .mono{color:var(--pj,#cf6a33)}
+html.light .pj-prog{background:#17171410}
+html.light .pj-links a{color:var(--pj,#cf6a33)}
+html.light .pj-wl li.w-doing .pj-wst{color:var(--pj,#cf6a33)}
+html.light .pj-due.t-late{color:#c2200a}
+html.light .pj-due.t-soon{color:#bf4b0d}
+html.light .pj-due.t-ok{color:#339955}
+html.light .pj-kpis>span{background:#17171407}
+html.light .pj-next small{color:var(--pj,#cf6a33)}
+html.light .pj-stat.s-next small{color:var(--pj,#cf6a33)}
+html.light .pj-stat.s-due.t-late em,html.light .pj-stat.s-due.t-late small{color:#c2200a}
+html.light .pj-stat.s-due.t-soon em,html.light .pj-stat.s-due.t-soon small{color:#bf4b0d}
+html.light .pj-stat.s-due.t-ok em{color:#339955}
+html.light .pj-pl b{color:#339955}
+html.light .pj-lk .panel-h .link{color:#cf6a33}
 /* ручні правки */
 html.light{color-scheme:light}
 html.light .adm{color-scheme:light;--paper:#f4f3ec;--ink:#1b1c18;--line:#e2e1d7;--muted:#6c6e63;--soft:#4f5148;--card:#ffffff;--card2:#f7f6f1;--col:#efeee6;--edge:#e3e2d8;--edge2:#cfcec3;--hair:#ebeae2;--dark:#151612;--stone:#e2e1d6}
