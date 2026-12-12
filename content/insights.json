@@ -86,6 +86,13 @@
      "priority": "low",
      "days": 14,
      "why": "Показує експертизу, якої немає в шаблонних студіях"
+    },
+    {
+     "title": "Увімкнути двоетапний вхід (passkey) у Google і GitHub: myaccount.google.com/security → Двоетапна перевірка + перевірити пристрої; GitHub → Settings → Password and authentication → 2FA",
+     "area": "other",
+     "priority": "urgent",
+     "days": 4,
+     "why": "Аудит безпеки 12.12: акаунти Google і GitHub — головний ключ до адмінки"
     }
    ]
   },
