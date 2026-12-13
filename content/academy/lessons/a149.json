@@ -1,0 +1,350 @@
+{
+ "id": "a149",
+ "n": 149,
+ "topic": "cli-10",
+ "track": "cli",
+ "date": "2026-12-13",
+ "minutes": 25,
+ "level": "Практика",
+ "title": "Ділове листування англійською",
+ "subtitle": "Готові фрази для іноземних клієнтів на кожному етапі: перший лист, пропозиція, оновлення, інвойс і ввічливе нагадування про оплату.",
+ "goals": [
+  "Писати короткі ділові листи англійською в сучасному тоні",
+  "Мати під рукою фрази для першого листа, оновлень, інвойсу і нагадувань",
+  "Ввічливо, але твердо нагадувати про оплату і говорити про бюджет"
+ ],
+ "prep": {
+  "minutes": 8,
+  "items": [
+   {
+    "kind": "read",
+    "title": "Tips for writing a great invoice email",
+    "source": "Stripe, англійською",
+    "url": "https://stripe.com/en-hk/resources/more/tips-for-writing-a-great-invoice-email",
+    "minutes": 5,
+    "why": "Теми листів, готові фрази й графік нагадувань від платіжної системи."
+   },
+   {
+    "kind": "read",
+    "title": "Your client still hasn't paid your freelance invoice. Now what?",
+    "source": "Sage, листопад 2026, англійською",
+    "url": "https://www.sage.com/en-gb/blog/client-invoice-payment-creative-freelancers/",
+    "minutes": 3,
+    "why": "Три листи, які ввічливо повертають гроші, без сварок."
+   }
+  ]
+ },
+ "slides": [
+  {
+   "type": "cover",
+   "kicker": "Урок 149 · Робота з клієнтами",
+   "title": "Hi Anna, quick update",
+   "text": "Ділове листування англійською: від першого листа до інвойсу"
+  },
+  {
+   "type": "case",
+   "title": "Інвойс без відповіді",
+   "company": "Креативні фрилансери у Британії, поради Sage (2026)",
+   "text": "Ти здала лендинг клієнтці з Лондона і надіслала **інвойс**. Термін минув **10 днів тому**. Вона мовчить, хоча раніше відповідала швидко.",
+   "question": "Що і яким тоном ти напишеш першою?",
+   "reveal": "Sage радить **3 листи**. 1: дружнє нагадування з **номером, сумою і датою** інвойсу, інвойс ще раз у вкладенні: «**Could you confirm when it will be made?**» 2: прохання **конкретної дати** оплати. 3: «**This is my final payment request**» з новим дедлайном. Якщо клієнт не може заплатити одразу — запропонуй **план платежів**."
+  },
+  {
+   "type": "compare",
+   "title": "Тоді → Зараз",
+   "left": {
+    "title": "Як було",
+    "items": [
+     "«**Dear Sir or Madam**»",
+     "«I am writing to inform you that…»",
+     "Довгий лист, реквізити окремим листом"
+    ]
+   },
+   "right": {
+    "title": "Як зараз",
+    "items": [
+     "«**Hi Anna,**» — на ім'я",
+     "**3–5 речень**, одна мета, одне прохання",
+     "**Посилання на оплату** в листі, AI перевіряє тон"
+    ]
+   }
+  },
+  {
+   "type": "timeline",
+   "title": "Листи одного проєкту",
+   "steps": [
+    {
+     "when": "Перший контакт",
+     "what": "Thanks for reaching out!"
+    },
+    {
+     "when": "Пропозиція",
+     "what": "Please find the proposal **attached**."
+    },
+    {
+     "when": "Старт",
+     "what": "Here's what happens **next**:"
+    },
+    {
+     "when": "Оновлення",
+     "what": "Quick update: the homepage is **ready for review**."
+    },
+    {
+     "when": "Інвойс",
+     "what": "Invoice #012 — **due** 15 January"
+    }
+   ]
+  },
+  {
+   "type": "list",
+   "title": "Перший лист: 3 фрази",
+   "items": [
+    "**Thanks for reaching out!** I'd love to learn more about your project.",
+    "Could you share **your goals and timeline**?",
+    "Would you be open to a **quick 15-minute call** this week?"
+   ]
+  },
+  {
+   "type": "stat",
+   "value": "20–39 слів",
+   "label": "холодні листи такої довжини мали найвищий відсоток відповідей (Hunter, 34 млн листів, 2022–2024)",
+   "note": "Коротко = **ввічливо** до часу клієнта."
+  },
+  {
+   "type": "equation",
+   "title": "Формула ділового листа",
+   "parts": [
+    "Лист",
+    "=",
+    "ясна тема",
+    "+",
+    "одна мета",
+    "+",
+    "конкретне прохання",
+    "+",
+    "дата"
+   ],
+   "note": "Наприклад: «Could you send the logo files **by Friday**?»"
+  },
+  {
+   "type": "steps",
+   "title": "Інвойс-лист (за порадами Stripe)",
+   "items": [
+    "Тема: **Invoice #012 for Landing page – Due 15 Jan**",
+    "**Please find attached** Invoice #012 for…",
+    "To complete payment, please use **the following link**:",
+    "Please include **the invoice number** in the reference.",
+    "**Feel free to contact me** if you need any details."
+   ]
+  },
+  {
+   "type": "funnel",
+   "title": "Нагадування про оплату: ескалація",
+   "steps": [
+    {
+     "label": "1–3 дні після дати",
+     "value": "м'яко",
+     "note": "I wanted to **touch base** regarding Invoice #012."
+    },
+    {
+     "label": "≈1 тиждень",
+     "value": "питання",
+     "note": "I haven't received confirmation of payment yet."
+    },
+    {
+     "label": "≈2 тижні",
+     "value": "умови",
+     "note": "**As per our agreement**, late payments may incur a fee."
+    },
+    {
+     "label": "1 місяць+",
+     "value": "фінал",
+     "note": "If payment is not received **by [date]**, we'll need to…"
+    }
+   ]
+  },
+  {
+   "type": "term",
+   "term": "Follow-up",
+   "en": "follow-up",
+   "meaning": "Повторний лист, коли відповіді ще **немає**.",
+   "example": "Just **following up** on my email from Monday."
+  },
+  {
+   "type": "term",
+   "term": "Payment terms",
+   "en": "net 14 / net 30",
+   "meaning": "Скільки днів клієнт має на **оплату** після інвойсу.",
+   "example": "Payment terms: **net 14** — оплата протягом 14 днів."
+  },
+  {
+   "type": "dialog",
+   "title": "Клієнт просить знижку",
+   "lines": [
+    {
+     "who": "client",
+     "text": "Can we get a discount? Our budget is tight."
+    },
+    {
+     "who": "bad",
+     "text": "Ok, no problem!!! I can do it 30% cheaper."
+    },
+    {
+     "who": "good",
+     "text": "I understand. To stay **within your budget**, I can keep the price and **adjust the scope**: we launch with 3 sections now and add the blog in March. **Would that work?**"
+    }
+   ]
+  },
+  {
+   "type": "term",
+   "term": "Scope",
+   "en": "scope of work",
+   "meaning": "Що саме **входить** у проєкт, а що — ні.",
+   "example": "This request is **outside the current scope**, happy to quote it separately."
+  },
+  {
+   "type": "question",
+   "title": "Пауза",
+   "text": "Яку фразу англійською тобі **найважче** написати клієнтові: про гроші, про затримку чи про «ні»?"
+  },
+  {
+   "type": "idea",
+   "title": "Коротко, тепло, конкретно",
+   "text": "Іноземний клієнт довіряє тому, хто пише **ясно**: одна мета, одне прохання, одна дата. AI шліфує тон, але **думка — твоя**."
+  }
+ ],
+ "summary": [
+  "Сучасний діловий лист англійською — **на ім'я**, 3–5 речень, одна мета, одне прохання з датою.",
+  "Перший лист і холодний контакт — **коротко**: 20–39 слів дають найвищий відсоток відповідей (Hunter).",
+  "Інвойс-лист: тема з **номером і датою**, «Please find attached…», посилання на оплату, номер у призначенні платежу (Stripe).",
+  "Нагадування **ескалюють поступово**: touch base → питання → умови договору → фінальний лист з датою.",
+  "Sage: у нагадуванні — **номер, сума, дата**, інвойс ще раз; якщо клієнт не може — запропонуй план платежів.",
+  "На прохання знижки міняй **обсяг (scope)**, а не ціну.",
+  "AI (Claude, Grammarly) перевіряє граматику і тон, але цифри, дати й обіцянки перевіряєш **ти**."
+ ],
+ "glossary": [
+  {
+   "term": "Follow-up",
+   "en": "follow-up",
+   "meaning": "Повторний лист без відповіді.",
+   "example": "Just following up on…"
+  },
+  {
+   "term": "Due date",
+   "en": "due date",
+   "meaning": "Кінцева дата оплати.",
+   "example": "Due 15 January."
+  },
+  {
+   "term": "Payment terms",
+   "en": "net 14 / net 30",
+   "meaning": "Скільки днів на оплату.",
+   "example": "Net 14."
+  },
+  {
+   "term": "Scope",
+   "en": "scope of work",
+   "meaning": "Межі робіт у проєкті.",
+   "example": "Outside the current scope."
+  },
+  {
+   "term": "Touch base",
+   "en": "to touch base",
+   "meaning": "Коротко вийти на зв'язок, нагадати.",
+   "example": "I wanted to touch base regarding…"
+  },
+  {
+   "term": "Kick-off",
+   "en": "kick-off call",
+   "meaning": "Стартова зустріч проєкту.",
+   "example": "Let's schedule a kick-off call."
+  }
+ ],
+ "quiz": [
+  {
+   "q": "Як найкраще почати лист новій клієнтці Anna зі США у 2026?",
+   "options": [
+    "Dear Sir or Madam,",
+    "Hi Anna,",
+    "To whom it may concern,"
+   ],
+   "answer": 1,
+   "why": "Сучасний діловий стиль — звертання на ім'я; безособові формули звучать холодно і застаріло."
+  },
+  {
+   "q": "Яка тема інвойс-листа найкраща?",
+   "options": [
+    "Hello!",
+    "Invoice #012 for Landing page – Due 15 Jan",
+    "FRIENDLY REMINDER!!!"
+   ],
+   "answer": 1,
+   "why": "Номер, проєкт і дата одразу видно в пошті; «friendly reminder» лишають для нагадувань (Stripe)."
+  },
+  {
+   "q": "Оплата прострочена на 2 дні. Яке перше нагадування доречне?",
+   "options": [
+    "This is my final payment request.",
+    "I wanted to touch base regarding Invoice #012, due on 15 January.",
+    "Мовчати ще місяць"
+   ],
+   "answer": 1,
+   "why": "Перше нагадування м'яке; фінальний лист — лише в кінці ескалації."
+  },
+  {
+   "q": "Клієнт просить знижку. Яка відповідь захищає і стосунки, і ціну?",
+   "options": [
+    "Погодитися на -30%",
+    "Запропонувати менший обсяг за ту саму ціну або етапи",
+    "Відмовити без пояснень"
+   ],
+   "answer": 1,
+   "why": "Міняєш scope, а не вартість своєї години — клієнт отримує вибір."
+  },
+  {
+   "q": "Що НЕ варто повністю довіряти AI при написанні листа?",
+   "options": [
+    "Граматику",
+    "Цифри, дати й обіцянки клієнтові",
+    "Тон"
+   ],
+   "answer": 1,
+   "why": "AI добре шліфує мову, але відповідальність за суми, терміни й обіцянки — твоя."
+  }
+ ],
+ "homework": {
+  "minutes": 25,
+  "tasks": [
+   {
+    "title": "Шаблони Stackup",
+    "text": "Напиши англійською 3 короткі шаблони: відповідь на першу заявку, оновлення «готово до перевірки» і інвойс-лист.",
+    "deliverable": "3 шаблони по 3–5 речень"
+   },
+   {
+    "title": "Ланцюжок нагадувань",
+    "text": "Напиши 3 нагадування про оплату для вигаданого клієнта з Берліна: м'яке, з проханням дати, фінальне.",
+    "deliverable": "3 листи з темами"
+   },
+   {
+    "title": "Скажи «ні» англійською",
+    "text": "Клієнт просить «маленьку» нову сторінку безкоштовно. Напиши відповідь, яка пояснює scope і пропонує оцінку.",
+    "deliverable": "Лист на 3–4 речення"
+   }
+  ],
+  "review": "Встав відповіді в чат зі мною (кнопка «Скопіювати відповіді для Claude»). Я дам зворотний зв'язок, як викладач на семінарі."
+ },
+ "sources": [
+  {
+   "title": "Stripe: Tips for writing a great invoice email",
+   "url": "https://stripe.com/en-hk/resources/more/tips-for-writing-a-great-invoice-email"
+  },
+  {
+   "title": "Sage: Your client still hasn't paid your freelance invoice (2026)",
+   "url": "https://www.sage.com/en-gb/blog/client-invoice-payment-creative-freelancers/"
+  },
+  {
+   "title": "Swydo: Lead Generation for Agencies (дані Hunter про довжину листів)",
+   "url": "https://www.swydo.com/blog/lead-generation-for-agencies/"
+  }
+ ]
+}
