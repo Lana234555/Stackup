@@ -153,16 +153,22 @@
     if (!tx) { pileSvg = null; return; }
     pile = new Float32Array(PCOLS); prof = new Float32Array(PCOLS).fill(-1);
     var build = function () {
-      var cs = getComputedStyle(tx), c = doc.createElement('canvas'); c.width = 500; c.height = 100;
-      var g = c.getContext('2d'); g.scale(.5, .5);
+      // кожну літеру малюємо рівно там, де її поставив SVG (textLength розтягує і зсуває літери)
+      var cs = getComputedStyle(tx), c = doc.createElement('canvas'); c.width = 1000; c.height = 200;
+      var g = c.getContext('2d'), txt = tx.textContent;
       g.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
-      try { g.letterSpacing = cs.letterSpacing; } catch (e) {}
-      var w0 = g.measureText(tx.textContent).width || 980;
-      g.translate(10, 0); g.scale(980 / w0, 1); g.fillText(tx.textContent, 0, 166);
-      var data = g.getImageData(0, 0, 500, 100).data;
+      // ширина літер — одна для всього слова (з кернінгом), позиція — з SVG, бо textLength зсуває літери
+      var ls = parseFloat(cs.letterSpacing) || 0, n = txt.length, a0, a1;
+      try { a0 = tx.getExtentOfChar(0); a1 = tx.getExtentOfChar(n - 1); } catch (e) { return; }
+      var k = (a1.x + a1.width - a0.x) / ((g.measureText(txt).width + ls * n) || 1);
+      for (var i = 0; i < n; i++) {
+        if (txt[i] === ' ') continue;
+        g.save(); g.translate(tx.getExtentOfChar(i).x, 0); g.scale(k, 1); g.fillText(txt[i], 0, 166); g.restore();
+      }
+      var data = g.getImageData(0, 0, 1000, 200).data;
       for (var col = 0; col < PCOLS; col++) {
-        var px0 = Math.min(499, Math.round((col + .5) * CW / 2)), top = -1;
-        for (var y = 0; y < 100; y++) if (data[(y * 500 + px0) * 4 + 3] > 120) { top = y * 2; break; }
+        var px0 = Math.min(999, Math.round((col + .5) * CW)), top = -1;
+        for (var y = 0; y < 200; y++) if (data[(y * 1000 + px0) * 4 + 3] > 120) { top = y; break; }
         prof[col] = top;
       }
       // сніг тримається лише на пологих верхівках, не на стрімких боках літер
