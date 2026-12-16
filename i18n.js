@@ -24,6 +24,12 @@
     'STACKUP® — Ideas into impact.': 'STACKUP® — Ідеї, що працюють.',
     'STACKUP — independent digital product studio. Strategy, design and development, from first spark to launch.': 'STACKUP — незалежна студія цифрових продуктів. Стратегія, дизайн і розробка: від першої іскри до запуску.',
 
+    /* season.js — новорічний сніг */
+    'SNOW: ON': 'СНІГ: ТАК',
+    'SNOW: OFF': 'СНІГ: НІ',
+    'Turn the snow off': 'Вимкнути сніг',
+    'Turn the snow on': 'Увімкнути сніг',
+
     /* header */
     'Stackup home': 'Stackup — на головну',
     'Main navigation': 'Головне меню',
