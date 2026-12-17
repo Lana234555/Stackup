@@ -62,6 +62,10 @@
   var cv = doc.createElement('canvas'); cv.className = 'ss-canvas'; cv.setAttribute('aria-hidden', 'true');
   var ctx = cv.getContext('2d');
   var W = 0, H = 0, DPR = 1, flakes = [], glitter = [], running = false, raf = 0, last = 0;
+  /* Якість під пристрій: сніг м'який, тож canvas малюємо в 1× (а не 1.5–3× ретини) — це в 2–4 рази
+     менше пікселів на кадр. Якщо кадри все одно не встигають, LEVEL автоматично знижується:
+     0 — повна якість, 1 — менше сніжинок і 30 кадр/с, 2 — ще менше, без іскор; 3 — сніг пауза. */
+  var LEVEL = 0, FPS_CAP = [0, 33, 33], DENSITY = [1, .6, .35], slowT = 0, goodSince = 0, lastDraw = 0;
   var COLORS = ['#c4b8ef', '#9fcbe6', '#8fd4ac', '#ffb38a', '#ffffff', '#ffffff', '#e3dcff'];
   var TYPES = ['crystal', 'crystal', 'spark', 'dot', 'orb', 'orb'];
   var sprites = {};
@@ -106,15 +110,16 @@
       color: COLORS[(Math.random() * COLORS.length) | 0], rot: rnd(0, 6.3), vr: rnd(-.6, .6), ph: rnd(0, 6.3),
       fall: 22 + d * 46, a: .55 + d * .45 };
   }
-  function count() { var n = Math.round(W * H / 15000); return Math.max(28, Math.min(W < 760 ? 45 : 95, n)); }
+  function count() { var n = Math.round(W * H / 20000); return Math.round(Math.max(20, Math.min(W < 760 ? 32 : 70, n)) * DENSITY[Math.min(LEVEL, 2)]); }
 
   function resize() {
-    DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+    DPR = 1;
     W = innerWidth; H = innerHeight;
     cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
     var n = count();
     while (flakes.length < n) flakes.push(makeFlake(false));
     flakes.length = n;
+    geoDirty = true;
   }
 
   /* курсор / тап */
@@ -140,6 +145,7 @@
   var sy = scrollY;
   addEventListener('scroll', function () {
     var dy = scrollY - sy; sy = scrollY;
+    geoDirty = true; heroDirty = true;
     if (!running) return;
     dy = Math.max(-120, Math.min(120, dy));
     for (var i = 0; i < flakes.length; i++) { var f = flakes[i]; f.y -= dy * (.15 + f.d * .35); f.vx += rnd(-1, 1) * Math.min(1.5, Math.abs(dy) / 40); }
@@ -183,10 +189,16 @@
     build();
     if (doc.fonts && doc.fonts.ready) doc.fonts.ready.then(build);
   }
-  function pileGeo() { // перетворення координат SVG → екран
+  // перетворення координат SVG → екран; рахуємо лише після скролу/ресайзу, а не щокадру
+  var geoDirty = true, geoM = null;
+  function pileGeo() {
     if (!pileSvg) return null;
-    var m = pileSvg.getScreenCTM(), r = pileSvg.getBoundingClientRect();
-    return m && r.bottom > 0 && r.top < H + 40 ? m : null;
+    if (geoDirty) {
+      geoDirty = false;
+      var m = pileSvg.getScreenCTM(), r = pileSvg.getBoundingClientRect();
+      geoM = m && r.bottom > 0 && r.top < H + 40 ? { a: m.a, d: m.d, e: m.e, f: m.f } : null;
+    }
+    return geoM;
   }
   function colAt(m, x) { var c = Math.floor((x - m.e) / m.a / CW); return c >= 0 && c < PCOLS && prof[c] >= 0 ? c : -1; }
   function surfaceY(m, c) { return m.f + m.d * prof[c] - pile[c]; }
@@ -194,7 +206,7 @@
     for (var k = -3; k <= 3; k++) { var c = col + k; if (c < 0 || c >= PCOLS || prof[c] < 0) continue; pile[c] = Math.min(PMAX, pile[c] + amt * (1 - Math.abs(k) / 4)); }
   }
   function carve(x, y) {
-    if (!pile || !running) return;
+    if (!pile || !running || LEVEL > 1) return;
     var m = pileGeo(); if (!m) return;
     var col = colAt(m, x); if (col < 0) return;
     var surface = surfaceY(m, col);
@@ -206,7 +218,7 @@
 
   /* іскри (з саней, від струшування, з кучугури) */
   function spawnGlitter(x, y, vx, vy, kind) {
-    if (glitter.length > 160) return;
+    if (glitter.length > (LEVEL ? 40 : 120) || LEVEL > 1) return;
     glitter.push({ x: x, y: y, vx: vx, vy: vy, life: 1, size: kind ? rnd(5, 11) : rnd(3, 6), type: kind ? (Math.random() < .5 ? 'spark' : 'crystal') : 'orb',
       color: kind ? COLORS[(Math.random() * 4) | 0] : '#ffffff', rot: rnd(0, 6), vr: rnd(-4, 4) });
   }
@@ -214,7 +226,13 @@
   function frame(now) {
     if (!running) return;
     raf = requestAnimationFrame(frame);
+    var gap = now - (lastDraw || now);
+    if (FPS_CAP[LEVEL] && gap < 1000 / FPS_CAP[LEVEL] - 2) return; // знижена якість — 30 кадр/с
+    lastDraw = now;
+    if (gap) govern(now, gap);
+    if (!running) return;
     var dt = Math.min(.05, (now - (last || now)) / 1000); last = now;
+    if (now - geoT > 600) { geoT = now; geoDirty = heroDirty = true; } // страховка: макет міг зсунутися без скролу
     var t = now / 1000;
     var wind = Math.sin(t * .23) * 14 + Math.sin(t * .071) * 10;
     pvx *= .9; pvy *= .9;
@@ -266,9 +284,10 @@
       var l = prof[i - 1] >= 0 ? pile[i - 1] : pile[i], rr = prof[i + 1] >= 0 ? pile[i + 1] : pile[i], avg = (l + rr) / 2;
       if (pile[i] - avg > 1.5) pile[i] -= .05 * (pile[i] - avg);
     }
+    // без shadowBlur (він розмивав увесь шар щокадру — найдорожча операція); тінь — тонкий контур
     var gr = ctx.createLinearGradient(0, m.f + m.d * 20 - PMAX, 0, m.f + m.d * 60);
     gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#e3dcfb');
-    ctx.globalAlpha = 1; ctx.fillStyle = gr; ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 6;
+    ctx.globalAlpha = 1; ctx.fillStyle = gr; ctx.strokeStyle = 'rgba(40,34,80,.28)'; ctx.lineWidth = 1.2;
     ctx.beginPath();
     var c = 0;
     while (c < PCOLS) {
@@ -281,11 +300,23 @@
       for (k = e0; k >= s0; k--) ctx.lineTo(x(k + .5), m.f + m.d * prof[k] + 4);
       ctx.closePath();
     }
-    ctx.fill(); ctx.shadowBlur = 0;
+    ctx.fill(); ctx.stroke();
+  }
+
+  /* автоматична якість: якщо ~1.5 с поспіль кадри повільніші за ~40 кадр/с — знижуємо рівень */
+  function govern(now, gap) {
+    if (now - startedAt < 2500) return; // перші секунди сторінка ще вантажиться
+    if (gap > (FPS_CAP[LEVEL] ? 60 : 26)) { slowT += gap; goodSince = 0; } else { slowT = Math.max(0, slowT - gap * .5); }
+    if (slowT > 1500) {
+      slowT = 0; LEVEL++;
+      if (LEVEL >= 3) { enabled = false; paintToggle(); stop(); return; } // пристрій не тягне — пауза, без запису в налаштування
+      glitter.length = 0; resize();
+    }
   }
 
   /* ---------- сани Діда Мороза ---------- */
-  var sleigh = null, heroEl = null, flight = null, nextFlight = 0, heroVisible = true;
+  var sleigh = null, heroEl = null, flight = null, nextFlight = 0, heroVisible = true, heroDirty = true, heroR = null, sw = 0, sh = 0;
+  function heroRect() { if (heroDirty || !heroR) { heroDirty = false; heroR = heroEl.getBoundingClientRect(); } return heroR; }
   function buildSleigh() {
     heroEl = doc.querySelector('.hero');
     if (!heroEl) return;
@@ -334,29 +365,33 @@
   function sleighStep(now) {
     if (!sleigh) return;
     if (!flight) {
-      if (now > nextFlight && heroVisible) flight = { t0: now, dur: W < 760 ? 6000 : 8000 };
+      if (now > nextFlight && heroVisible && LEVEL < 2) {
+        flight = { t0: now, dur: W < 760 ? 6000 : 8000 };
+        sleigh.classList.add('fly'); sw = sleigh.offsetWidth; sh = sleigh.offsetHeight; // розмір читаємо раз на політ
+      }
       return;
     }
     var p = (now - flight.t0) / flight.dur;
-    if (p >= 1 || !heroVisible) { flight = null; sleigh.style.opacity = 0; nextFlight = now + 16000; return; }
-    var a = arc(p, heroEl.getBoundingClientRect());
+    if (p >= 1 || !heroVisible) { flight = null; sleigh.classList.remove('fly'); nextFlight = now + 16000; return; }
+    var a = arc(p, heroRect());
     var ang = Math.max(-16, Math.min(16, Math.atan2(a.dy, a.dx) * 180 / Math.PI));
     var bob = Math.sin(now / 260) * 3;
-    sleigh.style.opacity = 1;
     sleigh.style.transform = 'translate3d(' + a.x + 'px,' + (a.y + bob) + 'px,0) rotate(' + ang + 'deg)';
-    if (Math.random() < .55) spawnGlitter(a.x - sleigh.offsetWidth * .42, a.y + sleigh.offsetHeight * .2, rnd(-1.6, -.4), rnd(-1.2, .4), 1);
+    if (Math.random() < .55) spawnGlitter(a.x - sw * .42, a.y + sh * .2, rnd(-1.6, -.4), rnd(-1.2, .4), 1);
   }
 
+  var startedAt = 0, geoT = 0;
   function start() {
     if (running) return;
-    running = true; cv.style.display = ''; last = 0;
+    running = true; cv.style.display = ''; last = 0; lastDraw = 0; startedAt = performance.now();
+    if (LEVEL >= 3) { LEVEL = 2; resize(); } // увімкнули вручну після автопаузи — найлегший режим
     if (!flakes.length) resize();
     raf = requestAnimationFrame(frame);
   }
   function stop() {
     running = false; cancelAnimationFrame(raf);
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); cv.style.display = 'none';
-    if (sleigh) sleigh.style.opacity = 0; flight = null;
+    if (sleigh) sleigh.classList.remove('fly'); flight = null;
   }
 
   function init() {
@@ -364,8 +399,8 @@
     doc.body.appendChild(cv); doc.body.appendChild(toggle); paintToggle();
     resize(); initPile();
     if (!reduce) buildSleigh();
-    addEventListener('resize', resize);
-    doc.addEventListener('visibilitychange', function () { if (doc.hidden) { cancelAnimationFrame(raf); } else if (running) { last = 0; raf = requestAnimationFrame(frame); } });
+    addEventListener('resize', function () { resize(); heroDirty = true; });
+    doc.addEventListener('visibilitychange', function () { if (doc.hidden) { cancelAnimationFrame(raf); } else if (running) { last = 0; lastDraw = 0; startedAt = performance.now(); raf = requestAnimationFrame(frame); } });
     if (enabled) start(); else stop();
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', init); else init();
