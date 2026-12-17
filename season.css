@@ -23,7 +23,10 @@
 @keyframes ssCap{to{transform:scaleY(1)}}
 
 /* сани з оленем, що летять по пунктирній траєкторії героя */
-.ss-sleigh{position:fixed;left:0;top:0;width:200px;height:82px;margin:-41px 0 0 -100px;pointer-events:none;z-index:46;opacity:0;will-change:transform,opacity}
+.ss-sleigh{position:fixed;left:0;top:0;width:200px;height:82px;margin:-41px 0 0 -100px;pointer-events:none;z-index:46;visibility:hidden}
+.ss-sleigh.fly{visibility:visible;will-change:transform}
+/* поки сани не летять — їхні SVG-анімації на паузі (інакше браузер перемальовує їх щокадру) */
+.ss-sleigh:not(.fly) *{animation-play-state:paused!important}
 .ss-sleigh svg{width:100%;height:100%;overflow:visible}
 .ss-sleigh .deer{animation:ssBob .42s ease-in-out infinite alternate}
 .ss-sleigh .legs-a{animation:ssGallop .42s ease-in-out infinite alternate}
