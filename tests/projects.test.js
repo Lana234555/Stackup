@@ -71,6 +71,15 @@ t('етап, «Що робимо» і хід роботи зберігаютьс
   ok(r2.item.extra.stage === 'CRM' && r2.item.extra.work.length === 3, 'без extra у запиті — не губиться');
   ok(['link', 'kpi', 'docs'].every(k => g.post({ action: 'projectSave', token, id: p.id, name: 'T-card', materials: [{ kind: k, name: k, url: 'https://a.b' }] }).item.materials[0].kind === k), 'нові види матеріалів');
 });
+t('задачі: група, примітка і чия черга зберігаються й чистяться', () => {
+  const p = g.post({ action: 'projects', token }).items.find(x => x.name === 'T-card');
+  const work = [{ title: 'Ключ GitHub', state: 'todo', group: 'Безпека', note: 'після PR', who: 'me' }, { title: 'Анкета', state: 'doing', group: 'CRM', who: 'client' }, { title: 'Етап', who: 'boss', group: 'x'.repeat(90), note: 'n'.repeat(400) }];
+  for (let i = 0; i < 160; i++) work.push({ title: 'T' + i });
+  const e = g.post({ action: 'projectSave', token, ...p, extra: { ...p.extra, work } }).item.extra;
+  ok(e.work.length === 150, 'ліміт ' + e.work.length);
+  ok(e.work[0].group === 'Безпека' && e.work[0].note === 'після PR' && e.work[0].who === 'me' && e.work[1].who === 'client', JSON.stringify(e.work.slice(0, 2)));
+  ok(e.work[2].who === '' && e.work[2].group.length === 60 && e.work[2].note.length === 300 && e.work[3].group === '' && e.work[3].who === '', JSON.stringify(e.work[2]));
+});
 t('видалення', () => {
   ok(g.post({ action: 'projectDelete', token, id: eng.id }).ok);
   ok(g.post({ action: 'projects', token }).items.length === 2);
