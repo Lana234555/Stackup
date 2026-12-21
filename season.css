@@ -1,0 +1,48 @@
+/* STACKUP — новорічний шар (сніг, шапка на лого, сани Діда Мороза, снігові шапки).
+   Вмикається/вимикається в season.js (SEASON.on / SEASON.until). Без season.js цей файл нічого не робить. */
+.ss-canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:90}
+
+/* перемикач снігу — скляна пігулка */
+.ss-toggle{position:fixed;left:18px;bottom:18px;z-index:95;display:inline-flex;align-items:center;gap:9px;padding:9px 14px 9px 10px;border-radius:99px;font:500 11px/1 'IBM Plex Mono',monospace;letter-spacing:.08em;color:#181917;background:linear-gradient(135deg,#ffffffb8,#eee9fbb0);border:1px solid #ffffffcc;box-shadow:0 10px 28px #2a24451f,inset 0 1px 0 #fff;-webkit-backdrop-filter:blur(14px) saturate(1.4);backdrop-filter:blur(14px) saturate(1.4);transition:transform .25s,opacity .3s}
+.ss-toggle:hover{transform:translateY(-2px)}
+.ss-toggle svg{width:18px;height:18px;flex:none;transition:transform .8s cubic-bezier(.2,.8,.2,1)}
+.ss-toggle:hover svg{transform:rotate(60deg)}
+.ss-toggle[aria-pressed=false]{opacity:.7}
+.ss-toggle[aria-pressed=false] svg{opacity:.45}
+
+/* шапка Діда Мороза на логотипі */
+.ss-brand{position:relative;display:inline-block}
+.ss-hat{position:absolute;left:-11px;top:-15px;width:31px;height:25px;transform:rotate(-18deg);transform-origin:70% 90%;pointer-events:none;transition:transform .5s cubic-bezier(.3,1.6,.4,1)}
+.ss-brand:hover .ss-hat{transform:rotate(-30deg) translateY(-3px)}
+
+/* снігові шапки на картках героя і кнопці */
+.ss-cap{position:absolute;left:-5px;right:-5px;top:-11px;height:20px;pointer-events:none;z-index:3;transform-origin:50% 100%;transform:scaleY(0);animation:ssCap 2.6s cubic-bezier(.3,.9,.3,1) forwards;filter:drop-shadow(0 3px 3px #4b3f8a24)}
+.ss-cap svg{display:block;width:100%;height:100%}
+.ss-cap.btn{left:16px;right:16px;top:-9px;height:15px}
+.hero-actions .button.primary{position:relative;overflow:visible}
+@keyframes ssCap{to{transform:scaleY(1)}}
+
+/* сани з оленем, що летять по пунктирній траєкторії героя */
+.ss-sleigh{position:fixed;left:0;top:0;width:200px;height:82px;margin:-41px 0 0 -100px;pointer-events:none;z-index:46;visibility:hidden}
+.ss-sleigh.fly{visibility:visible;will-change:transform}
+/* поки сани не летять — їхні SVG-анімації на паузі (інакше браузер перемальовує їх щокадру) */
+.ss-sleigh:not(.fly) *{animation-play-state:paused!important}
+.ss-sleigh svg{width:100%;height:100%;overflow:visible}
+.ss-sleigh .deer{animation:ssBob .42s ease-in-out infinite alternate}
+.ss-sleigh .legs-a{animation:ssGallop .42s ease-in-out infinite alternate}
+.ss-sleigh .legs-b{animation:ssGallop .42s ease-in-out infinite alternate-reverse}
+.ss-sleigh .wave{transform-origin:69px 31px;animation:ssWave .5s ease-in-out infinite alternate}
+@keyframes ssBob{to{transform:translateY(-2.5px)}}
+@keyframes ssGallop{from{transform:rotate(-7deg)}to{transform:rotate(9deg)}}
+@keyframes ssWave{from{transform:rotate(-12deg)}to{transform:rotate(14deg)}}
+.ss-sleigh .legs-a{transform-origin:180px 55px}.ss-sleigh .legs-b{transform-origin:162px 55px}
+
+@media(max-width:760px){
+ .ss-toggle{left:12px;bottom:12px;padding:8px 12px 8px 9px;font-size:10px}
+ .ss-sleigh{width:140px;height:57px;margin:-28px 0 0 -70px}
+ .ss-hat{left:-9px;top:-13px;width:26px;height:21px}
+}
+@media(prefers-reduced-motion:reduce){
+ .ss-cap{animation:none;transform:none}
+ .ss-sleigh{display:none}
+}
