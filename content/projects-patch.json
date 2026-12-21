@@ -1,6 +1,6 @@
 {
  "version": 1,
- "note": "Правки до розділу «Проєкти» від Claude. Кожна застосовується до проєкту один раз (extra.applied). Поля з «was» міняються, лише якщо там досі заготовка. Формат: id, match (частина назви), set, was, stage, work, log, pay, materials, kinds {url: вид}. У work можна group, note, who (me | client); order: true ставить задачі в порядку правки.",
+ "note": "Правки до розділу «Проєкти» від Claude. Кожна застосовується до проєкту один раз (extra.applied). Поля з «was» міняються, лише якщо там досі заготовка. Формат: id, match (частина назви), set, was, stage, work, log, pay, materials, kinds {url: вид}, names {url: нова назва}. У work можна group, note, who (me | client); order: true ставить задачі в порядку правки.",
  "patches": [
   {
    "id": "2026-12-12-lina",
@@ -558,6 +558,309 @@
      "text": "Адмінку до сайту оплатили: $250. Тепер працюємо над CRM — загальною адмінкою компанії."
     }
    ]
+  },
+  {
+   "id": "2026-12-21-lina",
+   "match": "Lina",
+   "set": {
+    "next": "Доробити самозапис і перенести демо в робочу CRM"
+   },
+   "was": {
+    "next": "Узгодити зі студією суму CRM і варіант оплати"
+   },
+   "work": [
+    {
+     "title": "Доступ до Cloudflare: база D1, вхід з кодом на пошту, домен crm.linasmusicgroup.org",
+     "state": "done",
+     "note": "CRM працює на linasmusicgroup.org/crm/ за входом Cloudflare (код на пошту)"
+    },
+    {
+     "title": "Вхід в адмінку з кодом на пошту (Cloudflare Access)",
+     "state": "done",
+     "note": "12 грудня: пароль + 6-значний код на пошту, вхід лише за запрошенням"
+    },
+    {
+     "title": "Абонементи, знижки і «нульові» учні",
+     "state": "done",
+     "group": "CRM: розробка",
+     "note": "13 грудня, поки тільки в демо"
+    },
+    {
+     "title": "Вікно «Оформити абонемент», ціни з сайту, знижки й акції, нове бронювання, дошка заявок, довідка",
+     "state": "done",
+     "group": "CRM: розробка",
+     "note": "Звіт за 15 грудня, поки тільки в демо"
+    },
+    {
+     "title": "Сторінка самозапису для учнів",
+     "state": "doing",
+     "group": "CRM: розробка",
+     "note": "Кроки → підсумок з ціною і знижкою; особисте посилання для постійних учнів"
+    },
+    {
+     "title": "50–60 наскрізних перевірок усієї CRM і виправлення багів",
+     "state": "todo",
+     "group": "CRM: розробка"
+    },
+    {
+     "title": "Позначка «прочитано» у сповіщеннях зберігати на сервері",
+     "state": "todo",
+     "group": "CRM: розробка"
+    },
+    {
+     "title": "Сказати «публікуй»: перенести все з демо в робочу CRM (спершу копія бази)",
+     "state": "todo",
+     "group": "CRM: розробка",
+     "who": "me"
+    },
+    {
+     "title": "Відповісти: ціна гарячого вікна для KIDS — 70 zł чи 120 zł",
+     "state": "todo",
+     "group": "CRM: розробка",
+     "who": "me"
+    },
+    {
+     "title": "Відповісти: скільки діє абонемент (зараз 4 уроки — 6 тижнів, 8 уроків — 10 тижнів)",
+     "state": "todo",
+     "group": "CRM: розробка",
+     "who": "me"
+    },
+    {
+     "title": "Відповісти: чи згорає урок при пізньому скасуванні або неявці",
+     "state": "todo",
+     "group": "CRM: розробка",
+     "who": "me"
+    },
+    {
+     "title": "Один вхід для адмінки і CRM: команда в Terminal і «деплой» PR 25 у linas-studio",
+     "state": "todo",
+     "group": "CRM: розробка",
+     "who": "me"
+    },
+    {
+     "title": "Ключі для підключення CRM: Telegram-бот, Meta (Instagram), Google, Anthropic",
+     "state": "todo",
+     "group": "CRM: розробка",
+     "who": "me"
+    },
+    {
+     "title": "Фото викладачів без заглушок: токен Cloudflare і «деплой» PR 26 у linas-studio",
+     "state": "todo",
+     "group": "Адмінка сайту",
+     "who": "me"
+    },
+    {
+     "title": "Вирішити, коли вмикати онлайн-запис на сайті",
+     "state": "todo",
+     "group": "Сайт",
+     "who": "me"
+    }
+   ],
+   "log": [
+    {
+     "date": "2026-12-13",
+     "text": "У демо CRM додали абонементи, знижки і «нульових» учнів."
+    },
+    {
+     "date": "2026-12-15",
+     "text": "У демо CRM: вікно «Оформити абонемент», ціни з сайту, знижки й акції, нове бронювання, оновлена дошка заявок і довідка. Далі сторінка самозапису."
+    },
+    {
+     "date": "2026-12-21",
+     "text": "Оновили звіти й посилання: сайт, адмінка, робоча CRM і демо в Claude."
+    }
+   ],
+   "materials": [
+    {
+     "kind": "link",
+     "name": "CRM — робоча (linasmusicgroup.org/crm)",
+     "url": "https://linasmusicgroup.org/crm/"
+    },
+    {
+     "kind": "link",
+     "name": "Адмінка сайту (linasmusicgroup.org/admin)",
+     "url": "https://linasmusicgroup.org/admin/"
+    },
+    {
+     "kind": "link",
+     "name": "Адмінка — демо в Claude",
+     "url": "https://claude.ai/artifact/XV2uW3a32CsbH7ZK3QrCqx"
+    },
+    {
+     "kind": "report",
+     "name": "CRM: звіт за 15 грудня",
+     "url": "https://claude.ai/artifact/BA74vv7vGKvKNrZwNHtW3g"
+    },
+    {
+     "kind": "report",
+     "name": "Звіт по всій платформі (сайт, адмінка, CRM), 14 грудня",
+     "url": "https://claude.ai/artifact/BsxrghazhY2mFeM9BCrgZF"
+    },
+    {
+     "kind": "report",
+     "name": "Звіт: сайт і адмінка, 24 листопада",
+     "url": "https://claude.ai/artifact/Vs9KJw2oJUzv8vF18MJhHB"
+    },
+    {
+     "kind": "report",
+     "name": "Звіт: ціни й адмінка, 24 листопада",
+     "url": "https://claude.ai/artifact/Qehm7fwsbEauk7NCGR1fjj"
+    },
+    {
+     "kind": "report",
+     "name": "Звіт: афіша і банер, 24 листопада",
+     "url": "https://claude.ai/artifact/X3fAX5NssDrpmh97rF7sBj"
+    },
+    {
+     "kind": "report",
+     "name": "Звіт: афіша, банер і запис через контакти",
+     "url": "https://claude.ai/artifact/LDns4CC5DXoZciNXfGbfua"
+    }
+   ],
+   "kinds": {
+    "https://linasmusicgroup.org/": "link"
+   },
+   "names": {
+    "https://linasmusicgroup.org/": "Сайт (linasmusicgroup.org)",
+    "https://claude.ai/artifact/Mugng1voKW5YMaK4G2MWaJ": "CRM — демо в Claude (усе найновіше)"
+   }
+  },
+  {
+   "id": "2026-12-21-english",
+   "match": "English",
+   "set": {
+    "site": "https://claude.ai/artifact/VPt2H1mmcHDZ2pc89r6znK",
+    "next": "Погодити нові пози Лі"
+   },
+   "was": {
+    "site": "",
+    "next": "Підключити домен",
+    "stage": "Підключення домену і доопрацювання"
+   },
+   "stage": "Спрощення навігації і талісман Лі",
+   "work": [
+    {
+     "title": "Підключити домен",
+     "group": "Запуск"
+    },
+    {
+     "title": "Доопрацювати деталі",
+     "group": "Запуск"
+    },
+    {
+     "title": "Розмови з героєм, «Я вмію», бібліотека, зошит слів, 60 сцен, батьківський режим",
+     "state": "done",
+     "group": "Функції",
+     "note": "Звіт за 12 грудня"
+    },
+    {
+     "title": "Кліпи: 16 відео і 30 фраз з кіно",
+     "state": "todo",
+     "group": "Функції",
+     "who": "me",
+     "note": "Чекає на «так, кліпи»"
+    },
+    {
+     "title": "Мультяшні герої в новому стилі: ще 7 героїв",
+     "state": "todo",
+     "group": "Функції",
+     "who": "me",
+     "note": "Чекає на «так, цей стиль»"
+    },
+    {
+     "title": "Аудит усіх 49 сторінок на телефоні й комп'ютері",
+     "state": "done",
+     "group": "Навігація",
+     "note": "17 грудня: дублі і 9 помилок"
+    },
+    {
+     "title": "Спростити меню до 4 розділів: Головна · Вчитися · Практика · Я",
+     "state": "todo",
+     "group": "Навігація",
+     "note": "З 49 сторінок лишається ~20"
+    },
+    {
+     "title": "Виправити 9 помилок з аудиту (фони сцен, вкладки уроку на телефоні, «Привіт, Лано» для всіх…)",
+     "state": "todo",
+     "group": "Навігація"
+    },
+    {
+     "title": "Тест очима новачка (шлях A1 від першого відкриття до міста)",
+     "state": "done",
+     "group": "Навігація",
+     "note": "19 грудня"
+    },
+    {
+     "title": "Лі на головній, в уроках, на результаті, у серії і 18 стікерів",
+     "state": "done",
+     "group": "Талісман Лі"
+    },
+    {
+     "title": "Подивитись 3 нові пози Лі (point, trophy, clock) і сказати «так»",
+     "state": "todo",
+     "group": "Талісман Лі",
+     "who": "me"
+    },
+    {
+     "title": "Ще 4 пози Лі: mic, gift, map, write",
+     "state": "todo",
+     "group": "Талісман Лі"
+    },
+    {
+     "title": "Поставити Лі в розділи за пріоритетом 1 → 2 → 3",
+     "state": "todo",
+     "group": "Талісман Лі"
+    }
+   ],
+   "log": [
+    {
+     "date": "2026-12-17",
+     "text": "Перевірили всі 49 сторінок: головна проблема — дублі; план спростити меню до 4 розділів."
+    },
+    {
+     "date": "2026-12-19",
+     "text": "Тест очима новачка і демо «Кліпи»."
+    },
+    {
+     "date": "2026-12-21",
+     "text": "Карта, де потрібен талісман Лі, і зразки нових поз."
+    }
+   ],
+   "materials": [
+    {
+     "kind": "report",
+     "name": "Lailish: усі сторінки — звіт, 17 грудня",
+     "url": "https://claude.ai/artifact/N4TQ3tQzjKLNNY8FP9yaPv"
+    },
+    {
+     "kind": "report",
+     "name": "Lailish очима новачка, 19 грудня",
+     "url": "https://claude.ai/artifact/RtH2ab2HG6jk3Pxtjkyywf"
+    },
+    {
+     "kind": "docs",
+     "name": "Lailish на телефоні: 4 розділи",
+     "url": "https://claude.ai/artifact/29hJcUhcePDyvH5pBuME67"
+    },
+    {
+     "kind": "docs",
+     "name": "Де в Lailish потрібен Лі, 21 грудня",
+     "url": "https://claude.ai/artifact/PXuPuWAwRd2X4dC4eEHoWJ"
+    },
+    {
+     "kind": "design",
+     "name": "Лі: нові пози",
+     "url": "https://claude.ai/artifact/NXCpgMKK1aS4SUb6h17oRk"
+    },
+    {
+     "kind": "link",
+     "name": "Демо «Кліпи»",
+     "url": "https://claude.ai/artifact/VyFa6M7zCscjWKyVBDXKki"
+    }
+   ],
+   "names": {
+    "https://claude.ai/artifact/VPt2H1mmcHDZ2pc89r6znK": "Lailish — платформа (демо в Claude)"
+   }
   }
  ]
 }

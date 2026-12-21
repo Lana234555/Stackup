@@ -69,14 +69,16 @@ const theme = (page, mode) => page.evaluate(m => localStorage.setItem('stackup-t
     const L = g.ctx.projectsList().items, by = n => L.find(x => x.name.includes(n));
     ok(by('T-card').status === 'paused' && by('T-card').extra.stage === 'На паузі', 'tcard');
     const li = by('Lina');
-    ok(li.extra.stage === 'CRM для студії' && li.extra.work.length === 55 && li.extra.work[0].title === 'CRM для студії' && li.extra.work[0].state === 'doing' && li.extra.work[0].group === 'CRM: розробка' && li.extra.work.filter(w => w.who === 'me').length > 5, 'lina work');
+    ok(li.extra.stage === 'CRM — загальна адмінка компанії' && li.extra.work.length === 68 && li.extra.work[0].title === 'CRM для студії' && li.extra.work[0].state === 'doing' && li.extra.work[0].group === 'CRM: розробка' && li.extra.work.filter(w => w.who === 'me').length > 5, 'lina work');
     ok(li.materials.some(m => m.kind === 'link' && /linasmusicgroup/.test(m.url)), 'lina link');
-    ok(by('English').client === 'Свій проєкт' && by('English').extra.work.length === 2, 'english');
+    ok(by('English').client === 'Свій проєкт' && by('English').extra.work.length === 13 && by('English').extra.stage === 'Спрощення навігації і талісман Лі', 'english');
+    ok(/VPt2H1mmcHDZ2pc89r6znK/.test(by('English').site) && by('English').materials.some(m => m.name === 'Lailish — платформа (демо в Claude)'), 'english: платформа');
+    ok(li.materials.some(m => m.url === 'https://linasmusicgroup.org/crm/' && m.kind === 'link') && li.materials.some(m => m.name === 'CRM — демо в Claude (усе найновіше)'), 'lina: CRM робоча і демо');
     await page.goto(`http://localhost:${WEB}/admin.html?s=projects`); await page.waitForSelector('.pj-card[data-pjopen]', { timeout: 8000 });
     await page.waitForTimeout(800);
-    ok(g.ctx.projectsList().items.find(x => x.name.includes('Lina')).extra.log.length === 2 && g.ctx.projectsList().items.find(x => x.name.includes('Lina')).extra.work.length === 55, 'не дублює');
+    ok(g.ctx.projectsList().items.find(x => x.name.includes('Lina')).extra.log.length === 6 && g.ctx.projectsList().items.find(x => x.name.includes('Lina')).extra.work.length === 68, 'не дублює');
     const c = await page.textContent('.pj-card:has-text("Lina")');
-    ok(/CRM для студії/.test(c) && /32%/.test(c) && /\$280/.test(c) && /\$500–700/.test(c) && /НАСТУПНИЙ КРОК/.test(c) && /Живий сайт/.test(c) && /ВІДКРИТИ/.test(c) && !/Сайт музичної студії/.test(c), c.replace(/\s+/g, " "));
+    ok(/CRM — загальна адмінка компанії/.test(c) && /самозапис/.test(c) && /32%/.test(c) && /\$280/.test(c) && /\$500–700/.test(c) && /НАСТУПНИЙ КРОК/.test(c) && /Сайт \(linasmusicgroup\.org\)/.test(c) && /CRM — робоча/.test(c) && /ВІДКРИТИ/.test(c) && !/Сайт музичної студії/.test(c), c.replace(/\s+/g, " "));
     ok(li.extra.pay.length === 2 && li.price === '$500–700', 'lina pay');
   });
   await t('фільтр «На паузі» показує лише T-card', async () => {
@@ -197,7 +199,7 @@ const theme = (page, mode) => page.evaluate(m => localStorage.setItem('stackup-t
     await page.click('.pj-work [data-pjtab="tasks"][data-pjwf="all"]');
     const hs = await page.$$eval('.pj-tg h2', a => a.map(x => x.textContent));
     ok(hs.join('|') === 'CRM: розробка|CRM: продаж і договір|Безпека|Передача студії|Сайт|Адмінка сайту', hs.join('|'));
-    ok(/Задачі\s*38/.test(await page.textContent('[data-pjtab="tasks"]')), 'лічильник відкритих');
+    ok(/Задачі\s*47/.test(await page.textContent('[data-pjtab="tasks"]')), 'лічильник відкритих');
     await page.waitForTimeout(400); await page.screenshot({ path: path.join(SHOTS, 'projects-lina-tasks-dark.png'), fullPage: true });
     await page.click('[data-pjwf="me"]');
     const me = await page.$$eval('.pj-tg li', a => a.length);

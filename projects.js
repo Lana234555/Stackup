@@ -84,7 +84,7 @@ async function load0() {
   await applyPatches().catch(() => {});
 }
 // Правки від Claude (content/projects-patch.json): кожна застосовується до проєкту один раз (extra.applied),
-// поля з «was» міняємо лише якщо там досі заготовка — твоє власне не перезаписуємо
+// поля з «was» міняємо лише якщо там досі заготовка — твоє власне не перезаписуємо; names {url: назва} перейменовує матеріал
 async function saveItem(body) {
   if (mode === 'server') return (await C.call({ action: 'projectSave', ...body })).item;
   const item = { ...body, id: body.id || localId(), created: body.created || new Date().toISOString(), updated: new Date().toISOString() };
@@ -110,6 +110,7 @@ async function applyPatches() {
     (pt.log || []).forEach(l => { if (!ex.log.some(x => x.text === l.text)) ex.log.push(l); });
     (pt.materials || []).forEach(m => { if (!(n.materials || []).some(x => x.url === m.url)) n.materials = (n.materials || []).concat({ id: 'm' + Math.random().toString(36).slice(2, 10), note: '', added: new Date().toISOString(), file: false, ...m }); });
     Object.entries(pt.kinds || {}).forEach(([u, k]) => (n.materials || []).forEach(m => { if (m.url === u && KINDS.some(x => x[0] === k)) m.kind = k; }));
+    Object.entries(pt.names || {}).forEach(([u, t]) => (n.materials || []).forEach(m => { if (m.url === u && t) m.name = String(t).slice(0, 160); }));
     ex.applied = ex.applied.concat(pt.id);
     try { const item = await saveItem(n); const i = list.findIndex(x => x.id === item.id); if (i >= 0) list[i] = item; } catch (e) { /* наступного разу */ }
   }
