@@ -30,7 +30,13 @@ const KINDS = [
 ];
 const KIND_ICO = { link: 'globe', report: 'list', kpi: 'chart', presentation: 'layers', price: 'money', docs: 'book', design: 'edit', other: 'library' };
 const ico = n => (window.StackupIcons && window.StackupIcons.svg(n)) || '';
-const WORK = { todo: ['Заплановано', '○'], doing: ['Робимо', '◐'], done: ['Готово', '●'] };
+const WORK = { todo: ['Не зроблено', '○'], doing: ['Робимо', '◐'], done: ['Готово', '●'] };
+// чия черга в задачі: '' — робимо ми, me — потрібна дія Лани (доступи, рішення), client — чекаємо клієнта
+const WHO = { '': ['·', 'Чия черга: натисни, щоб позначити «твоя дія» або «чекає клієнта»'], me: ['ТВОЯ ДІЯ', 'Потрібна твоя дія'], client: ['ЧЕКАЄ КЛІЄНТА', 'Чекаємо відповідь або рішення клієнта'] };
+const WF = [['all', 'Усі'], ['doing', 'Робимо'], ['todo', 'Не зроблено'], ['done', 'Готово'], ['me', 'Твоя дія'], ['client', 'Чекає клієнта']];
+let wf = store.get('stackup-pj-wf', 'all');
+const wMatch = (w, f) => f === 'all' ? true : f === 'me' || f === 'client' ? w.who === f && w.state !== 'done' : w.state === f;
+const pct = w => w.length ? Math.round(w.reduce((a, x) => a + (x.state === 'done' ? 1 : x.state === 'doing' ? .5 : 0), 0) / w.length * 100) : null;
 const EX0 = () => ({ stage: '', work: [], log: [], pay: [], applied: [] });
 const money = n => '$' + Math.round(n).toLocaleString('uk-UA').replace(/\u00a0/g, ' ');
 const earned = p => exOf(p).pay.reduce((a, x) => a + (Number(x.amount) || 0), 0);
@@ -39,7 +45,7 @@ const dueInfo = d => { if (!d) return null; const n = Math.round((new Date(d + '
 let ptab = store.get('stackup-pj-tab', 'overview');
 const exOf = p => ({ ...EX0(), ...(p.extra || {}) });
 const today = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
-const progress = p => { const w = exOf(p).work; return w.length ? Math.round(w.reduce((a, x) => a + (x.state === 'done' ? 1 : x.state === 'doing' ? .5 : 0), 0) / w.length * 100) : null; };
+const progress = p => pct(exOf(p).work);
 const COLORS = ['peach', 'mint', 'blue', 'lav', 'rose', 'stone'];
 const LOCAL = 'stackup-projects-local', DEMO = 'stackup-demo-projects';
 
@@ -78,7 +84,7 @@ async function load0() {
   await applyPatches().catch(() => {});
 }
 // Правки від Claude (content/projects-patch.json): кожна застосовується до проєкту один раз (extra.applied),
-// поля з «was» міняємо лише якщо там досі заготовка — твоє власне не перезаписуємо
+// поля з «was» міняємо лише якщо там досі заготовка — твоє власне не перезаписуємо; names {url: назва} перейменовує матеріал
 async function saveItem(body) {
   if (mode === 'server') return (await C.call({ action: 'projectSave', ...body })).item;
   const item = { ...body, id: body.id || localId(), created: body.created || new Date().toISOString(), updated: new Date().toISOString() };
@@ -93,14 +99,18 @@ async function applyPatches() {
   for (const pt of P) {
     const p = list.find(x => String(x.name || '').toLowerCase().includes(String(pt.match || '').toLowerCase()));
     if (!p || !pt.id || exOf(p).applied.includes(pt.id) || (open && open === p.id)) continue;
+    // задачі з групами: сервер на старому коді їх обрізав би, тож чекаємо оновлення
+    const w0 = exOf(p).work[0]; if (mode === 'server' && (pt.work || []).some(w => w.group) && w0 && !('group' in w0)) continue;
     const n = JSON.parse(JSON.stringify(p)), ex = n.extra = exOf(n), was = pt.was || {};
     Object.entries(pt.set || {}).forEach(([k, v]) => { if (!(k in was) || !n[k] || n[k] === was[k]) n[k] = v; });
     if (pt.stage && (!ex.stage || ex.stage === was.stage)) ex.stage = pt.stage;
-    (pt.work || []).forEach(w => { const cur = ex.work.find(x => x.title.toLowerCase() === w.title.toLowerCase()); if (cur) cur.state = w.state || cur.state; else ex.work.push({ id: 'w' + Math.random().toString(36).slice(2, 9), state: 'todo', date: '', ...w }); });
+    (pt.work || []).forEach(w => { const cur = ex.work.find(x => x.title.toLowerCase() === w.title.toLowerCase()); if (cur) { cur.state = w.state || cur.state; ['group', 'note', 'who'].forEach(k => { if (w[k] && !cur[k]) cur[k] = w[k]; }); } else ex.work.push({ id: 'w' + Math.random().toString(36).slice(2, 9), state: 'todo', date: '', ...w }); });
+    if (pt.order && pt.work) { const at = t => { const i = pt.work.findIndex(w => w.title.toLowerCase() === String(t).toLowerCase()); return i < 0 ? 1e9 : i; }; ex.work.sort((a, b) => at(a.title) - at(b.title)); }
     (pt.pay || []).forEach(x => { if (!ex.pay.some(y => y.amount === x.amount && y.note === x.note)) ex.pay.push({ id: '$' + Math.random().toString(36).slice(2, 9), date: '', note: '', ...x }); });
     (pt.log || []).forEach(l => { if (!ex.log.some(x => x.text === l.text)) ex.log.push(l); });
     (pt.materials || []).forEach(m => { if (!(n.materials || []).some(x => x.url === m.url)) n.materials = (n.materials || []).concat({ id: 'm' + Math.random().toString(36).slice(2, 10), note: '', added: new Date().toISOString(), file: false, ...m }); });
     Object.entries(pt.kinds || {}).forEach(([u, k]) => (n.materials || []).forEach(m => { if (m.url === u && KINDS.some(x => x[0] === k)) m.kind = k; }));
+    Object.entries(pt.names || {}).forEach(([u, t]) => (n.materials || []).forEach(m => { if (m.url === u && t) m.name = String(t).slice(0, 160); }));
     ex.applied = ex.applied.concat(pt.id);
     try { const item = await saveItem(n); const i = list.findIndex(x => x.id === item.id); if (i >= 0) list[i] = item; } catch (e) { /* наступного разу */ }
   }
@@ -177,15 +187,15 @@ function matBox([k, l, hint]) {
     ${addKind === k ? addForm(k)
     : `<div class="pj-box-acts"><button type="button" class="link mono" data-pjadd="${k}">＋ ПОСИЛАННЯ</button>${files ? `<label class="link mono pj-up">⇧ ФАЙЛ<input type="file" data-pjfile="${k}" multiple hidden></label>` : ''}</div>`}</section>`;
 }
-const PTABS = [['overview', 'Огляд'], ['files', 'Матеріали'], ['settings', 'Налаштування']];
+const PTABS = [['overview', 'Огляд'], ['tasks', 'Задачі'], ['files', 'Матеріали'], ['settings', 'Налаштування']];
 function renderEditor(el) {
   const p = ed, isNew = !p.id, ex = p.extra, [sl, st] = STATUS[p.status] || STATUS.active;
   const tab = isNew ? 'settings' : PTABS.some(x => x[0] === ptab) ? ptab : 'overview';
-  const nFiles = (p.materials || []).length;
+  const nFiles = (p.materials || []).length, nOpen = exOf(p).work.filter(w => w.state !== 'done').length;
   el.innerHTML = `<button type="button" class="link mono cp-back" data-pjback>← УСІ ПРОЄКТИ</button>` +
     `<header class="hub-top pj-head c-${esc(p.color)}"><div class="top-title"><h1>${esc(p.name || 'Новий проєкт')}</h1><span class="pill ${st}">${esc(sl.toUpperCase())}</span>${p.client ? `<span class="mono">${esc(p.client.toUpperCase())}</span>` : ''}</div><div class="hub-tools"><span class="mono cp-save" id="pjSave">${isNew ? 'ЗБЕРЕЖЕТЬСЯ, ЩОЙНО ДОДАСИ НАЗВУ' : 'ЗМІНИ ЗБЕРІГАЮТЬСЯ САМІ'}</span></div></header>` + banner() +
-    `<div class="pj-tabs" role="tablist">${PTABS.map(([k, l]) => `<button type="button" role="tab" data-pjtab="${k}" aria-selected="${tab === k}"${isNew && k !== 'settings' ? ' disabled' : ''}>${l}${k === 'files' && nFiles ? ` <sup>${nFiles}</sup>` : ''}</button>`).join('')}</div>
-    <div class="pj-body c-${esc(p.color)}">${tab === 'overview' ? overview() : tab === 'files' ? files() : settings(isNew)}</div>`;
+    `<div class="pj-tabs" role="tablist">${PTABS.map(([k, l]) => `<button type="button" role="tab" data-pjtab="${k}" aria-selected="${tab === k}"${isNew && k !== 'settings' ? ' disabled' : ''}>${l}${k === 'files' && nFiles ? ` <sup>${nFiles}</sup>` : ''}${k === 'tasks' && nOpen ? ` <sup>${nOpen}</sup>` : ''}</button>`).join('')}</div>
+    <div class="pj-body c-${esc(p.color)}">${tab === 'overview' ? overview() : tab === 'tasks' ? tasks() : tab === 'files' ? files() : settings(isNew)}</div>`;
   H.subnav();
 }
 function overview() {
@@ -234,13 +244,36 @@ function settings(isNew) {
       ${field('pjNotes', 'НОТАТКИ', p.notes, { rows: 4, max: 5000, ph: 'Доступи, домовленості, ідеї' })}
     </div>${isNew ? '' : '<div class="pj-danger"><button type="button" class="dm-del" data-pjdel>Видалити проєкт</button></div>'}</section>`;
 }
+function taskLi(x, full) {
+  const who = WHO[x.who || ''] || WHO[''];
+  return `<li class="w-${x.state}${x.who ? ' who-' + x.who : ''}"><button type="button" class="pj-ws" data-pjws="${esc(x.id)}" title="${esc(WORK[x.state][0])} — натисни, щоб змінити" aria-label="${esc(x.title)}: ${esc(WORK[x.state][0])}"><i aria-hidden="true"></i></button>
+    <div class="pj-wtx"><div class="pj-wtt" contenteditable="plaintext-only" role="textbox" spellcheck="false" data-pjwt="${esc(x.id)}" aria-label="Задача">${esc(x.title)}</div>${full ? `<input type="text" class="pj-wn" data-pjwn="${esc(x.id)}" maxlength="300" value="${esc(x.note || '')}" placeholder="примітка" aria-label="Примітка до задачі">` : x.note ? `<small>${esc(x.note)}</small>` : ''}</div>
+    ${full || x.who ? `<button type="button" class="pj-who mono" data-pjwho="${esc(x.id)}" title="${esc(who[1])}">${esc(who[0])}</button>` : ''}<span class="mono pj-wst">${esc(WORK[x.state][0].toUpperCase())}</span>${full ? `<button type="button" class="link mono" data-pjwdel="${esc(x.id)}" aria-label="Прибрати ${esc(x.title)}">×</button>` : ''}</li>`;
+}
+// «Огляд»: коротко — скільки готово, що робимо зараз, що чекає на Лану; усе інше на вкладці «Задачі»
 function workPanel() {
-  const w = ed.extra.work, pr = progress(ed), done = w.filter(x => x.state === 'done').length;
-  return `<section class="panel pj-work"><div class="panel-h"><h2>Що робимо</h2>${pr != null ? `<span class="mono">${done}/${w.length} ГОТОВО · ${pr}%</span>` : ''}</div>
-    ${pr != null ? `<span class="pj-prog big"><i style="width:${pr}%"></i></span>` : '<p class="lib-note">Етапи й частини роботи: сайт, адмінка, CRM, домен… Натискай на кружечок, щоб змінити стан: заплановано → робимо → готово.</p>'}
-    <ul class="pj-wl">${w.map(x => `<li class="w-${x.state}"><button type="button" class="pj-ws" data-pjws="${esc(x.id)}" title="${esc(WORK[x.state][0])} — натисни, щоб змінити" aria-label="${esc(x.title)}: ${esc(WORK[x.state][0])}"><i aria-hidden="true"></i></button>
-      <input type="text" data-pjwt="${esc(x.id)}" maxlength="200" value="${esc(x.title)}" aria-label="Назва пункту"><span class="mono pj-wst">${esc(WORK[x.state][0].toUpperCase())}</span><button type="button" class="link mono" data-pjwdel="${esc(x.id)}" aria-label="Прибрати ${esc(x.title)}">×</button></li>`).join('')}</ul>
-    <div class="pj-wadd"><input type="text" id="pjWorkNew" maxlength="200" placeholder="Новий пункт, наприклад: CRM для студії"><button type="button" class="button primary sm" data-pjwadd><b>Додати</b><span>＋</span></button></div></section>`;
+  const w = ed.extra.work, pr = progress(ed), done = w.filter(x => x.state === 'done').length, doing = w.filter(x => x.state === 'doing'),
+    left = w.filter(x => x.state === 'todo').length, mine = w.filter(x => x.who === 'me' && x.state !== 'done');
+  return `<section class="panel pj-work"><div class="panel-h"><h2>Задачі</h2>${pr != null ? `<span class="mono">${done}/${w.length} ГОТОВО · ${pr}%</span>` : ''}</div>
+    ${pr != null ? `<span class="pj-prog big"><i style="width:${pr}%"></i></span>
+    <div class="pj-tsum"><button type="button" data-pjtab="tasks" data-pjwf="done"><b>${done}</b>готово</button><button type="button" data-pjtab="tasks" data-pjwf="doing"><b>${doing.length}</b>робимо</button><button type="button" data-pjtab="tasks" data-pjwf="todo"><b>${left}</b>не зроблено</button>${mine.length ? `<button type="button" class="me" data-pjtab="tasks" data-pjwf="me"><b>${mine.length}</b>твоя дія</button>` : ''}</div>
+    ${doing.length ? `<h3 class="mono pj-wh">ЗАРАЗ РОБИМО</h3><ul class="pj-wl">${doing.map(x => taskLi(x)).join('')}</ul>` : ''}` : '<p class="lib-note">Усі задачі проєкту в одному місці: що готово, що робимо, що лишилось. Додавай їх на вкладці «Задачі».</p>'}
+    <button type="button" class="button sm pj-tall" data-pjtab="tasks" data-pjwf="all"><b>${w.length ? 'Усі задачі' : 'Додати задачі'}</b><span>→</span></button></section>`;
+}
+// «Задачі»: повний список по групах (Сайт, Адмінка, Безпека, CRM…), фільтр за станом і чиєю чергою
+function tasks() {
+  const w = ed.extra.work, pr = progress(ed), groups = [];
+  w.forEach(x => { const k = x.group || ''; if (!groups.includes(k)) groups.push(k); });
+  const sec = groups.map(g => {
+    const all = w.filter(x => (x.group || '') === g), vis = all.filter(x => wMatch(x, wf)); if (!vis.length) return '';
+    const d = all.filter(x => x.state === 'done').length, gp = pct(all);
+    return `<section class="panel pj-tg"><div class="panel-h"><h2>${esc(g || (groups.length > 1 ? 'Інше' : 'Усі задачі'))}</h2><span class="mono">${d}/${all.length} ГОТОВО</span></div><span class="pj-prog"><i style="width:${gp}%"></i></span><ul class="pj-wl">${vis.map(x => taskLi(x, true)).join('')}</ul></section>`;
+  }).join('');
+  return `<div class="pj-tasks"><div class="pj-tbar"><div class="chips" role="radiogroup" aria-label="Показати">${WF.map(([k, l]) => { const n = w.filter(x => wMatch(x, k)).length; return k === 'all' || n || wf === k ? `<button type="button" role="radio" data-pjwf="${k}" aria-checked="${wf === k}" aria-pressed="${wf === k}">${l} <sup>${n}</sup></button>` : ''; }).join('')}</div>${pr != null ? `<span class="mono">${pr}% ВИКОНАНО</span>` : ''}</div>
+    ${pr != null ? `<span class="pj-prog big"><i style="width:${pr}%"></i></span>` : ''}
+    ${sec ? `<div class="pj-tgrid">${sec}</div>` : `<p class="lib-note">${w.length ? 'Тут нічого немає з цим фільтром.' : 'Задач ще немає. Додай першу нижче.'}</p>`}
+    <section class="panel pj-tadd"><div class="panel-h"><h2>Нова задача</h2></div><div class="pj-wadd"><input type="text" id="pjWorkNew" maxlength="200" placeholder="Що треба зробити"><input type="text" id="pjWorkGroup" list="pjGroups" maxlength="60" placeholder="Група, наприклад CRM" value="${esc(store.get('stackup-pj-wg', '') || '')}"><datalist id="pjGroups">${groups.filter(Boolean).map(g => `<option value="${esc(g)}">`).join('')}</datalist><button type="button" class="button primary sm" data-pjwadd><b>Додати</b><span>＋</span></button></div>
+    <p class="lib-note">Кружечок змінює стан: не зроблено → робимо → готово. Мітка праворуч показує, чия черга: «твоя дія» чи «чекає клієнта».</p></section></div>`;
 }
 function logPanel() {
   const L = ed.extra.log.map((l, k) => ({ ...l, k })).sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.k - a.k);
@@ -310,7 +343,9 @@ document.addEventListener('click', e => {
   if (!ed) return;
   const s = t.closest('[data-pjst]'); if (s) { ed.status = s.dataset.pjst; render(); later(); return; }
   const c = t.closest('[data-pjcolor]'); if (c) { ed.color = c.dataset.pjcolor; render(); later(); return; }
-  const tb = t.closest('[data-pjtab]'); if (tb && !tb.disabled) { ptab = tb.dataset.pjtab; store.set('stackup-pj-tab', ptab); addKind = null; render(); return; }
+  const tb = t.closest('[data-pjtab]'); if (tb && !tb.disabled) { ptab = tb.dataset.pjtab; store.set('stackup-pj-tab', ptab); if (tb.dataset.pjwf) { wf = tb.dataset.pjwf; store.set('stackup-pj-wf', wf); } addKind = null; render(); return; }
+  const wfb = t.closest('[data-pjwf]'); if (wfb) { wf = wfb.dataset.pjwf; store.set('stackup-pj-wf', wf); render(); return; }
+  const wh = t.closest('[data-pjwho]'); if (wh) { const w = ed.extra.work.find(x => x.id === wh.dataset.pjwho); if (w) { w.who = { '': 'me', me: 'client', client: '' }[w.who || '']; render(); later(); } return; }
   if (t.closest('[data-pjpadd]')) { addPay(); return; }
   const pd = t.closest('[data-pjpdel]'); if (pd) { const x = ed.extra.pay[+pd.dataset.pjpdel]; if (!x || !confirm(`Видалити оплату ${money(x.amount)}?`)) return; ed.extra.pay.splice(+pd.dataset.pjpdel, 1); render(); later(); return; }
   const ws = t.closest('[data-pjws]'); if (ws) { const w = ed.extra.work.find(x => x.id === ws.dataset.pjws); if (w) { w.state = { todo: 'doing', doing: 'done', done: 'todo' }[w.state]; if (w.state === 'done') w.date = today(); render(); later(); } return; }
@@ -343,7 +378,9 @@ function addPay() {
 }
 function addWork() {
   const i = $('#pjWorkNew'), v = i ? i.value.trim() : ''; if (!v) { i && i.focus(); return; }
-  ed.extra.work.push({ id: 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), title: v, state: 'todo', date: '' });
+  const g = (($('#pjWorkGroup') || {}).value || '').trim().slice(0, 60); store.set('stackup-pj-wg', g);
+  ed.extra.work.push({ id: 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), title: v, state: 'todo', date: '', group: g, note: '', who: '' });
+  if (!wMatch({ state: 'todo', who: '' }, wf)) { wf = 'all'; store.set('stackup-pj-wf', wf); }
   render(); later(); const n = $('#pjWorkNew'); n && n.focus();
 }
 function addLog() {
@@ -360,7 +397,8 @@ const FIELDS = { pjName: 'name', pjClient: 'client', pjSummary: 'summary', pjNex
 document.addEventListener('input', e => {
   if (!ed) return;
   if (e.target.id === 'pjStage') { ed.extra.stage = e.target.value; later(); return; }
-  const wt = e.target.dataset && e.target.dataset.pjwt; if (wt) { const w = ed.extra.work.find(x => x.id === wt); if (w) { w.title = e.target.value; later(); } return; }
+  const wt = e.target.dataset && e.target.dataset.pjwt; if (wt) { const w = ed.extra.work.find(x => x.id === wt); if (w) { w.title = e.target.textContent.replace(/\s+/g, ' ').trim().slice(0, 200); later(); } return; }
+  const wn = e.target.dataset && e.target.dataset.pjwn; if (wn) { const w = ed.extra.work.find(x => x.id === wn); if (w) { w.note = e.target.value; later(); } return; }
   const k = FIELDS[e.target.id]; if (!k) return;
   ed[k] = e.target.value;
   if (k === 'name') { const h = $('#secProjects .hub-top h1'); if (h) h.textContent = ed.name || 'Новий проєкт'; }
@@ -368,7 +406,8 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && ['pjPayAmt', 'pjPayNote'].includes(e.target.id)) { e.preventDefault(); addPay(); return; }
-  if (e.key === 'Enter' && e.target.id === 'pjWorkNew') { e.preventDefault(); addWork(); return; }
+  if (e.key === 'Enter' && e.target.dataset && e.target.dataset.pjwt) { e.preventDefault(); e.target.blur(); return; }
+  if (e.key === 'Enter' && (e.target.id === 'pjWorkNew' || e.target.id === 'pjWorkGroup')) { e.preventDefault(); addWork(); return; }
   if (e.key === 'Enter' && !e.shiftKey && e.target.id === 'pjLogText') { e.preventDefault(); addLog(); return; }
   if (e.key === 'Enter' && e.target.matches && e.target.matches('article.pj-card')) { startEdit(e.target.dataset.pjopen); return; }
   if (e.key === 'Enter' && (e.target.id === 'pjAddUrl' || e.target.id === 'pjAddName') && addKind) { e.preventDefault(); addLink(addKind); } });
