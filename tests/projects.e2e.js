@@ -69,14 +69,14 @@ const theme = (page, mode) => page.evaluate(m => localStorage.setItem('stackup-t
     const L = g.ctx.projectsList().items, by = n => L.find(x => x.name.includes(n));
     ok(by('T-card').status === 'paused' && by('T-card').extra.stage === 'На паузі', 'tcard');
     const li = by('Lina');
-    ok(li.extra.stage === 'CRM для студії' && li.extra.work.length === 3 && li.extra.work.find(w => /CRM/.test(w.title)).state === 'doing', 'lina work');
+    ok(li.extra.stage === 'CRM для студії' && li.extra.work.length === 55 && li.extra.work[0].title === 'CRM для студії' && li.extra.work[0].state === 'doing' && li.extra.work[0].group === 'CRM: розробка' && li.extra.work.filter(w => w.who === 'me').length > 5, 'lina work');
     ok(li.materials.some(m => m.kind === 'link' && /linasmusicgroup/.test(m.url)), 'lina link');
     ok(by('English').client === 'Свій проєкт' && by('English').extra.work.length === 2, 'english');
     await page.goto(`http://localhost:${WEB}/admin.html?s=projects`); await page.waitForSelector('.pj-card[data-pjopen]', { timeout: 8000 });
     await page.waitForTimeout(800);
-    ok(g.ctx.projectsList().items.find(x => x.name.includes('Lina')).extra.log.length === 1, 'не дублює');
+    ok(g.ctx.projectsList().items.find(x => x.name.includes('Lina')).extra.log.length === 2 && g.ctx.projectsList().items.find(x => x.name.includes('Lina')).extra.work.length === 55, 'не дублює');
     const c = await page.textContent('.pj-card:has-text("Lina")');
-    ok(/CRM для студії/.test(c) && /83%/.test(c) && /\$280/.test(c) && /\$500–700/.test(c) && /НАСТУПНИЙ КРОК/.test(c) && /Живий сайт/.test(c) && /ВІДКРИТИ/.test(c) && !/Сайт музичної студії/.test(c), c.replace(/\s+/g, " "));
+    ok(/CRM для студії/.test(c) && /32%/.test(c) && /\$280/.test(c) && /\$500–700/.test(c) && /НАСТУПНИЙ КРОК/.test(c) && /Живий сайт/.test(c) && /ВІДКРИТИ/.test(c) && !/Сайт музичної студії/.test(c), c.replace(/\s+/g, " "));
     ok(li.extra.pay.length === 2 && li.price === '$500–700', 'lina pay');
   });
   await t('фільтр «На паузі» показує лише T-card', async () => {
@@ -143,10 +143,11 @@ const theme = (page, mode) => page.evaluate(m => localStorage.setItem('stackup-t
     await page.screenshot({ path: path.join(SHOTS, 'projects-edit-dark.png'), fullPage: true });
   });
   await t('«Що робимо»: додати пункт, змінити стан, прогрес; «Хід роботи»: запис', async () => {
-    await page.click('[data-pjtab="overview"]');
+    await page.click('[data-pjtab="tasks"]');
     await page.fill('#pjWorkNew', 'Сторінка оплати'); await page.press('#pjWorkNew', 'Enter');
-    await page.click('.pj-wl li:has(input[value="Сторінка оплати"]) .pj-ws');
-    await page.click('.pj-wl li:has(input[value="Сторінка оплати"]) .pj-ws');
+    await page.click('.pj-wl li:has(.pj-wtt:text-is("Сторінка оплати")) .pj-ws');
+    await page.click('.pj-wl li:has(.pj-wtt:text-is("Сторінка оплати")) .pj-ws');
+    await page.click('[data-pjtab="overview"]');
     await page.fill('#pjLogText', 'Додали сторінку оплати'); await page.click('[data-pjladd]');
     await page.fill('#pjStage', 'Оплата');
     await page.waitForFunction(() => /ЗБЕРЕЖЕНО/.test(document.querySelector('#pjSave').textContent), null, { timeout: 6000 });
@@ -190,6 +191,26 @@ const theme = (page, mode) => page.evaluate(m => localStorage.setItem('stackup-t
     await page.click('.pj-card:has-text("Lina")'); await page.waitForSelector('.pj-stats');
     await page.waitForTimeout(500); await page.screenshot({ path: path.join(SHOTS, 'projects-lina-dark.png'), fullPage: true });
   });
+  await t('Lina: вкладка «Задачі» — групи, фільтри, чия черга', async () => {
+    const ov = await page.textContent('.pj-work');
+    ok(/ЗАРАЗ РОБИМО/.test(ov) && /твоя дія/.test(ov) && /Усі задачі/.test(ov), ov.replace(/\s+/g, ' '));
+    await page.click('.pj-work [data-pjtab="tasks"][data-pjwf="all"]');
+    const hs = await page.$$eval('.pj-tg h2', a => a.map(x => x.textContent));
+    ok(hs.join('|') === 'CRM: розробка|CRM: продаж і договір|Безпека|Передача студії|Сайт|Адмінка сайту', hs.join('|'));
+    ok(/Задачі\s*38/.test(await page.textContent('[data-pjtab="tasks"]')), 'лічильник відкритих');
+    await page.waitForTimeout(400); await page.screenshot({ path: path.join(SHOTS, 'projects-lina-tasks-dark.png'), fullPage: true });
+    await page.click('[data-pjwf="me"]');
+    const me = await page.$$eval('.pj-tg li', a => a.length);
+    ok(me > 5 && await page.$$eval('.pj-tg li', a => a.every(li => li.classList.contains('who-me'))), 'фільтр «твоя дія» ' + me);
+    await page.click('[data-pjwf="all"]');
+    const li = '.pj-tg li:has(.pj-wtt:text-is("Підписати договір з переліком етапів"))';
+    await page.click(li + ' .pj-who'); ok(await page.locator(li + '.who-me').count() === 1, 'who → me');
+    await page.fill(li + ' .pj-wn', 'після вибору оплати');
+    await page.waitForFunction(() => /ЗБЕРЕЖЕНО/.test(document.querySelector('#pjSave').textContent), null, { timeout: 6000 }); await page.waitForTimeout(300);
+    const w = g.ctx.projectsList().items.find(x => x.name.includes('Lina')).extra.work.find(x => /договір/.test(x.title));
+    ok(w.who === 'me' && w.note === 'після вибору оплати' && w.group === 'CRM: продаж і договір', JSON.stringify(w));
+    await page.click('[data-pjtab="overview"]');
+  });
   await t('світла тема', async () => {
     await theme(page, 'light'); await page.reload();
     await page.waitForSelector('.pj-card[data-pjopen]', { timeout: 8000 });
@@ -197,6 +218,9 @@ const theme = (page, mode) => page.evaluate(m => localStorage.setItem('stackup-t
     await page.waitForTimeout(900); await page.screenshot({ path: path.join(SHOTS, 'projects-list-light.png') });
     await page.click('.pj-card:has-text("Lina")'); await page.waitForSelector('.pj-stats');
     await page.screenshot({ path: path.join(SHOTS, 'projects-edit-light.png'), fullPage: true });
+    await page.click('[data-pjtab="tasks"]'); await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(SHOTS, 'projects-lina-tasks-light.png'), fullPage: true });
+    await page.click('[data-pjtab="overview"]');
   });
   await t('телефон: список і проєкт без горизонтальної прокрутки', async () => {
     const ph = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, storageState: await ctx.storageState() })).newPage();
@@ -208,6 +232,10 @@ const theme = (page, mode) => page.evaluate(m => localStorage.setItem('stackup-t
     await ph.click('.pj-card:has-text("Lina")'); await ph.waitForSelector('.pj-stats');
     ok(await ph.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'edit overflow');
     await ph.screenshot({ path: path.join(SHOTS, 'projects-phone-edit.png'), fullPage: true });
+    await ph.click('[data-pjtab="tasks"]'); await ph.waitForTimeout(300);
+    ok(await ph.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'tasks overflow');
+    await ph.screenshot({ path: path.join(SHOTS, 'projects-phone-tasks.png'), fullPage: true });
+    await ph.click('[data-pjtab="overview"]');
   });
   await t('старий сервер: працює на пристрої і пояснює, що оновити', async () => {
     OLD = true;

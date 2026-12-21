@@ -21,7 +21,7 @@
  */
 
 // Версія коду сервера. Кабінет перевіряє її через ?action=ping і показує банер, якщо розгортання працює на старому коді.
-const BACKEND_VERSION = '2026-12-12s';
+const BACKEND_VERSION = '2026-12-14';
 const ROOT_NAME = 'Stackup — Брифи';
 const SHEET_NAME = 'Заявки';
 const LOG_SHEET = 'Журнал';
@@ -1498,8 +1498,10 @@ function projExtra(e) {
   const day = v => /^\d{4}-\d{2}-\d{2}$/.test(str(v, 10)) ? str(v, 10) : '';
   return {
     stage: str(e.stage, 200),
-    work: (Array.isArray(e.work) ? e.work : []).slice(0, 60).map(w => ({ id: /^w[\w-]{2,30}$/.test(str(w && w.id, 32)) ? str(w.id, 32) : 'w' + Date.now().toString(36) + randomDigits(3),
-      title: str(w && w.title, 200), state: ['todo', 'doing', 'done'].indexOf(w && w.state) >= 0 ? w.state : 'todo', date: day(w && w.date) })).filter(w => w.title),
+    // задачі: група (Сайт, CRM…), коротка примітка і чия черга (me — Лана, client — клієнт, '' — робимо ми)
+    work: (Array.isArray(e.work) ? e.work : []).slice(0, 150).map(w => ({ id: /^w[\w-]{2,30}$/.test(str(w && w.id, 32)) ? str(w.id, 32) : 'w' + Date.now().toString(36) + randomDigits(3),
+      title: str(w && w.title, 200), state: ['todo', 'doing', 'done'].indexOf(w && w.state) >= 0 ? w.state : 'todo', date: day(w && w.date),
+      group: str(w && w.group, 60), note: str(w && w.note, 300), who: ['me', 'client'].indexOf(w && w.who) >= 0 ? w.who : '' })).filter(w => w.title),
     log: (Array.isArray(e.log) ? e.log : []).slice(0, 120).map(l => ({ date: day(l && l.date), text: str(l && l.text, 600) })).filter(l => l.text),
     pay: (Array.isArray(e.pay) ? e.pay : []).slice(0, 100).map(x => ({ id: /^\$[\w-]{2,30}$/.test(str(x && x.id, 32)) ? str(x.id, 32) : '$' + Date.now().toString(36) + randomDigits(3),
       date: day(x && x.date), amount: Math.max(0, Math.min(1e7, Math.round((Number(x && x.amount) || 0) * 100) / 100)), note: str(x && x.note, 200) })).filter(x => x.amount > 0),
